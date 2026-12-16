@@ -1,0 +1,182 @@
+---
+import { Search, Menu, X } from "@lucide/astro";
+import SearchBar from "@/components/SearchBar.astro";
+import { primaryNav, site } from "@/data/site";
+
+const pathname = Astro.url.pathname;
+
+function isActive(href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+---
+
+<header class="sticky top-0 z-50 border-b border-line bg-canvas/85 backdrop-blur-md" data-header>
+  <div class="container-page flex h-16 items-center gap-3">
+    <a
+      href="/"
+      class="group flex items-center gap-2.5 rounded-md focus-visible:outline-none"
+      aria-label={`${site.name} home`}
+    >
+      <span
+        class="flex size-7 items-center justify-center rounded-[9px] bg-ink text-white shadow-[0_1px_0_rgb(255_255_255/0.12)_inset]"
+        aria-hidden="true"
+      >
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="8.25" />
+          <path d="M12 8.5V12l2.5 1.75" />
+        </svg>
+      </span>
+      <span class="text-[17px] font-semibold tracking-[-0.02em] text-ink">
+        {site.name}
+      </span>
+    </a>
+
+    <nav class="ml-4 hidden items-center gap-0.5 md:flex" aria-label="Primary">
+      {primaryNav.map((link) => (
+        <a
+          href={link.href}
+          aria-current={isActive(link.href) ? "page" : undefined}
+          class:list={[
+            "rounded-md px-3 py-2 text-sm font-medium transition-colors",
+            isActive(link.href)
+              ? "bg-surface-hover text-ink"
+              : "text-ink-secondary hover:bg-surface-hover hover:text-ink",
+          ]}
+        >
+          {link.label}
+        </a>
+      ))}
+    </nav>
+
+    <div class="ml-auto flex items-center gap-1.5">
+      <button
+        type="button"
+        data-search-toggle
+        class="hidden items-center gap-2 rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink-muted shadow-soft transition-colors hover:border-line-strong hover:text-ink sm:inline-flex"
+        aria-expanded="false"
+        aria-controls="header-search-panel"
+      >
+        <Search class="size-4" aria-hidden="true" />
+        <span class="pr-6">Search</span>
+        <kbd class="kbd" aria-hidden="true">/</kbd>
+      </button>
+
+      <button
+        type="button"
+        data-search-toggle
+        class="btn-ghost size-9 p-0 sm:hidden"
+        aria-label="Search tools"
+        aria-expanded="false"
+        aria-controls="header-search-panel"
+      >
+        <Search class="size-[18px]" aria-hidden="true" />
+      </button>
+
+      <button
+        type="button"
+        data-menu-toggle
+        class="btn-ghost size-9 p-0 md:hidden"
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="mobile-menu"
+      >
+        <Menu class="size-[18px]" data-menu-icon aria-hidden="true" />
+        <X class="hidden size-[18px]" data-close-icon aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+
+  <div id="header-search-panel" data-search-panel hidden class="border-t border-line bg-surface">
+    <div class="container-page py-3">
+      <SearchBar id="header-search" size="md" placeholder="Search time and date tools..." />
+      <p class="mt-2 text-xs text-ink-muted">
+        Tip: press <kbd class="kbd">/</kbd> anywhere to jump to search.
+      </p>
+    </div>
+  </div>
+
+  <div id="mobile-menu" data-menu-panel hidden class="border-t border-line bg-surface md:hidden">
+    <nav class="container-page flex flex-col gap-0.5 py-3" aria-label="Mobile">
+      {primaryNav.map((link) => (
+        <a
+          href={link.href}
+          aria-current={isActive(link.href) ? "page" : undefined}
+          class:list={[
+            "rounded-control px-3 py-2.5 text-sm font-medium",
+            isActive(link.href)
+              ? "bg-surface-hover text-ink"
+              : "text-ink-secondary hover:bg-surface-hover hover:text-ink",
+          ]}
+        >
+          {link.label}
+        </a>
+      ))}
+    </nav>
+  </div>
+</header>
+
+<script>
+  const header = document.querySelector<HTMLElement>("[data-header]");
+  if (header) {
+    const searchPanel = header.querySelector<HTMLElement>("[data-search-panel]");
+    const menuPanel = header.querySelector<HTMLElement>("[data-menu-panel]");
+    const searchToggles = header.querySelectorAll<HTMLButtonElement>("[data-search-toggle]");
+    const menuToggle = header.querySelector<HTMLButtonElement>("[data-menu-toggle]");
+    const menuIcon = header.querySelector<SVGElement>("[data-menu-icon]");
+    const closeIcon = header.querySelector<SVGElement>("[data-close-icon]");
+
+    const setExpanded = (panel: HTMLElement | null, expanded: boolean) => {
+      if (!panel) return;
+      panel.hidden = !expanded;
+    };
+
+    const closeSearch = () => {
+      setExpanded(searchPanel, false);
+      searchToggles.forEach((toggle) => toggle.setAttribute("aria-expanded", "false"));
+    };
+
+    const closeMenu = () => {
+      setExpanded(menuPanel, false);
+      menuToggle?.setAttribute("aria-expanded", "false");
+      menuToggle?.setAttribute("aria-label", "Open menu");
+      menuIcon?.classList.remove("hidden");
+      closeIcon?.classList.add("hidden");
+    };
+
+    searchToggles.forEach((toggle) => {
+      toggle.addEventListener("click", () => {
+        const expanded = toggle.getAttribute("aria-expanded") === "true";
+        if (expanded) {
+          closeSearch();
+          return;
+        }
+        closeMenu();
+        setExpanded(searchPanel, true);
+        searchToggles.forEach((item) => item.setAttribute("aria-expanded", "true"));
+        searchPanel?.querySelector<HTMLInputElement>("input[type='search']")?.focus();
+      });
+    });
+
+    menuToggle?.addEventListener("click", () => {
+      const expanded = menuToggle.getAttribute("aria-expanded") === "true";
+      if (expanded) {
+        closeMenu();
+        return;
+      }
+      closeSearch();
+      setExpanded(menuPanel, true);
+      menuToggle.setAttribute("aria-expanded", "true");
+      menuToggle.setAttribute("aria-label", "Close menu");
+      menuIcon?.classList.add("hidden");
+      closeIcon?.classList.remove("hidden");
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeSearch();
+        closeMenu();
+      }
+    });
+  }
+</script>

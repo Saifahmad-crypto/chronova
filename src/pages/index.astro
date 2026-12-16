@@ -1,0 +1,152 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import SearchBar from "@/components/SearchBar.astro";
+import LocalClock from "@/components/LocalClock.astro";
+import SectionHeading from "@/components/SectionHeading.astro";
+import ToolCard from "@/components/ToolCard.astro";
+import CategoryCard from "@/components/CategoryCard.astro";
+import { ShieldCheck, Zap, Layers } from "@lucide/astro";
+import { site } from "@/data/site";
+import { categories } from "@/data/categories";
+import { tools } from "@/data/tools";
+
+const popularTools = tools.slice(0, 6);
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: site.name,
+  url: site.url,
+  description: site.description,
+  inLanguage: "en",
+};
+
+const whyChronova = [
+  {
+    icon: Zap,
+    title: "Instant by design",
+    body: "Every tool opens straight to the point. No setup, no accounts, no detours between you and the answer.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Private by default",
+    body: "Clocks and calculations run entirely in your browser. Your location and inputs never leave your device.",
+  },
+  {
+    icon: Layers,
+    title: "One clear standard",
+    body: "A single, considered interface across every tool — so each new utility already feels familiar.",
+  },
+];
+---
+
+<BaseLayout jsonLd={jsonLd}>
+  <!-- Hero -->
+  <section class="relative isolate border-b border-line bg-surface">
+    <div
+      class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(55%_65%_at_88%_0%,var(--color-accent-soft)_0%,transparent_72%)]"
+      aria-hidden="true"
+    ></div>
+
+    <div class="container-page grid gap-12 py-14 sm:py-20 lg:grid-cols-[1.12fr_0.88fr] lg:items-center lg:gap-16 lg:py-24">
+      <div>
+        <p class="eyebrow">
+          <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+          Time &amp; date toolkit
+        </p>
+
+        <h1 class="mt-5 text-balance text-[2.75rem] font-semibold leading-[1.03] tracking-[-0.045em] text-ink sm:text-6xl lg:text-[4.25rem]">
+          Time, made simple.
+        </h1>
+
+        <p class="mt-5 max-w-xl text-pretty text-base leading-relaxed text-ink-secondary sm:text-lg">
+          World clocks, date calculators, timers, and developer utilities — carefully
+          designed, instantly useful, and free of clutter.
+        </p>
+
+        <div class="mt-8 max-w-xl">
+          <SearchBar id="home-search" size="lg" placeholder="Search time and date tools..." />
+        </div>
+
+        <p class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+          <span>No sign-up</span>
+          <span aria-hidden="true" class="text-line-strong">·</span>
+          <span>Runs in your browser</span>
+          <span aria-hidden="true" class="text-line-strong">·</span>
+          <span>Free to use</span>
+        </p>
+      </div>
+
+      <div class="mx-auto w-full max-w-md lg:max-w-none">
+        <LocalClock />
+      </div>
+    </div>
+  </section>
+
+  <!-- Popular tools -->
+  <section class="container-page pt-16 sm:pt-20" aria-labelledby="popular-tools-heading">
+    <SectionHeading
+      id="popular-tools-heading"
+      eyebrow="Popular tools"
+      title="The essentials, ready when you need them"
+      description="The tools people reach for most — each one focused, quick, and easy to read at a glance."
+      href="/tools"
+      linkLabel="View all tools"
+    />
+    <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        popularTools.map((tool) => (
+          <ToolCard tool={tool} />
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Categories -->
+  <section class="container-page pt-16 sm:pt-24" aria-labelledby="categories-heading">
+    <SectionHeading
+      id="categories-heading"
+      eyebrow="Browse by category"
+      title="Find the right tool for the moment"
+      description="Seven clear families of time utilities, organised so you never have to dig."
+      href="/categories"
+      linkLabel="All categories"
+    />
+    <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        categories.map((category) => (
+          <CategoryCard category={category} />
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Why Chronova -->
+  <section class="container-page pt-16 sm:pt-24" aria-labelledby="why-chronova-heading">
+    <SectionHeading
+      id="why-chronova-heading"
+      eyebrow="Why Chronova"
+      title="A calmer way to work with time"
+      description="Most date tools make a simple question feel complicated. Chronova is built on the opposite idea."
+      align="center"
+    />
+    <div class="card mt-8 grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      {
+        whyChronova.map(({ icon: Icon, title, body }) => (
+          <div class="p-6 sm:p-7">
+            <span
+              class="flex size-10 items-center justify-center rounded-[10px] border border-line bg-surface-subtle text-ink-secondary"
+              aria-hidden="true"
+            >
+              <Icon class="size-[18px]" />
+            </span>
+            <h3 class="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-ink">
+              {title}
+            </h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-ink-secondary">{body}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+</BaseLayout>

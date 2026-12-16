@@ -1,0 +1,45 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import ToolCard from "@/components/ToolCard.astro";
+import Breadcrumbs from "@/components/Breadcrumbs.astro";
+import { tools } from "@/data/tools";
+
+const categoryCount = new Set(tools.map((tool) => tool.category)).size;
+---
+
+<BaseLayout
+  title="All tools"
+  description="Browse every tool in the Chronova time and date toolkit — world clocks, date calculators, timers, meeting planners, and developer utilities."
+>
+  <div class="container-page pt-10 sm:pt-14">
+    <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Tools" }]} />
+
+    <div class="mt-6 max-w-2xl">
+      <p class="eyebrow">
+        <span class="h-px w-5 bg-accent-line" aria-hidden="true"></span>
+        Tools
+      </p>
+      <h1 class="mt-3 text-balance text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
+        All tools
+      </h1>
+      <p class="mt-3 text-pretty text-[15px] leading-relaxed text-ink-secondary">
+        The complete Chronova collection, grouped by what you're trying to do. Currently
+        {tools.length} tools across {categoryCount} categories — with more on the way.
+      </p>
+    </div>
+
+    <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {tools.map((tool) => <ToolCard tool={tool} />)}
+    </div>
+
+    <div class="card mt-10 flex flex-col items-start justify-between gap-4 bg-surface-subtle p-6 sm:flex-row sm:items-center">
+      <div>
+        <h2 class="text-[15px] font-semibold text-ink">Looking for something else?</h2>
+        <p class="mt-1 text-sm text-ink-secondary">
+          Explore the full category list — new utilities are added to each family over time.
+        </p>
+      </div>
+      <a href="/categories" class="btn-secondary shrink-0">Browse categories</a>
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,58 @@
+---
+import { site, footerColumns } from "@/data/site";
+
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-24 border-t border-line bg-surface">
+  <div class="container-page py-14">
+    <div class="grid gap-10 md:grid-cols-[1.4fr_repeat(3,minmax(0,1fr))] md:gap-8">
+      <div class="max-w-xs">
+        <a href="/" class="inline-flex items-center gap-2.5 rounded-md" aria-label={`${site.name} home`}>
+          <span
+            class="flex size-7 items-center justify-center rounded-[9px] bg-ink text-white"
+            aria-hidden="true"
+          >
+            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="12" cy="12" r="8.25" />
+              <path d="M12 8.5V12l2.5 1.75" />
+            </svg>
+          </span>
+          <span class="text-[17px] font-semibold tracking-[-0.02em] text-ink">{site.name}</span>
+        </a>
+        <p class="mt-4 text-sm leading-relaxed text-ink-secondary">
+          {site.tagline} A focused toolkit for time zones, dates, timers, and developer timestamps.
+        </p>
+      </div>
+
+      {
+        footerColumns.map((column) => (
+          <nav aria-label={column.title}>
+            <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
+              {column.title}
+            </h2>
+            <ul class="mt-4 space-y-2.5">
+              {column.links.map((link) => (
+                <li>
+                  <a
+                    href={link.href}
+                    class="text-sm text-ink-secondary transition-colors hover:text-ink"
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))
+      }
+    </div>
+
+    <div class="mt-12 flex flex-col gap-3 border-t border-line pt-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
+      <p>© {year} {site.name}. All rights reserved.</p>
+      <p class="inline-flex items-center gap-2">
+        Made for people who keep track of time.
+      </p>
+    </div>
+  </div>
+</footer>

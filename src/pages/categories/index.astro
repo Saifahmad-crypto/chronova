@@ -1,0 +1,33 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import CategoryCard from "@/components/CategoryCard.astro";
+import Breadcrumbs from "@/components/Breadcrumbs.astro";
+import { categories } from "@/data/categories";
+---
+
+<BaseLayout
+  title="Categories"
+  description="Explore Chronova's seven categories of time and date tools: world time, date calculators, timers, meeting planning, calendars, developer timestamps, and personal utilities."
+>
+  <div class="container-page pt-10 sm:pt-14">
+    <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Categories" }]} />
+
+    <div class="mt-6 max-w-2xl">
+      <p class="eyebrow">
+        <span class="h-px w-5 bg-accent-line" aria-hidden="true"></span>
+        Categories
+      </p>
+      <h1 class="mt-3 text-balance text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
+        Browse by category
+      </h1>
+      <p class="mt-3 text-pretty text-[15px] leading-relaxed text-ink-secondary">
+        Seven focused families of utilities. Pick the area you're working in and find the
+        right tool without hunting through menus.
+      </p>
+    </div>
+
+    <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {categories.map((category) => <CategoryCard category={category} />)}
+    </div>
+  </div>
+</BaseLayout>

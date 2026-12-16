@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   Chronova design tokens
+   Tailwind CSS 4 theme variables. Anything defined here becomes a
+   first-class utility (bg-canvas, text-ink, border-line, rounded-card…).
+------------------------------------------------------------------- */
+@theme {
+  /* Typography */
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Mono", monospace;
+
+  /* Surfaces */
+  --color-canvas: #fafafa;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f5f6f8;
+  --color-surface-hover: #f2f4f7;
+
+  /* Ink */
+  --color-ink: #0c0e13;
+  --color-ink-secondary: #464c5a;
+  --color-ink-muted: #717786;
+
+  /* Lines */
+  --color-line: #e7e8ec;
+  --color-line-strong: #d8dae1;
+
+  /* Accent */
+  --color-accent: #2563eb;
+  --color-accent-strong: #1d4ed8;
+  --color-accent-soft: #eef4ff;
+  --color-accent-line: #cddcff;
+
+  /* Radii */
+  --radius-card: 14px;
+  --radius-control: 10px;
+
+  /* Shadows */
+  --shadow-soft: 0 1px 2px rgb(12 14 19 / 0.04), 0 8px 24px -12px rgb(12 14 19 / 0.08);
+  --shadow-lifted: 0 1px 2px rgb(12 14 19 / 0.05), 0 16px 40px -20px rgb(12 14 19 / 0.16);
+}
+
+/* ------------------------------------------------------------------
+   Base
+------------------------------------------------------------------- */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  ::selection {
+    @apply bg-accent-soft text-accent-strong;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------
+   Layout + component primitives
+------------------------------------------------------------------- */
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-6 lg:px-8;
+  }
+
+  .container-narrow {
+    @apply mx-auto w-full max-w-3xl px-5 sm:px-6;
+  }
+
+  /* Buttons — shared base, then colour variants */
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 rounded-control px-4 py-2.5
+      text-sm font-medium leading-none transition-colors duration-150
+      disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .btn-primary {
+    @apply bg-ink text-white hover:bg-ink-secondary;
+  }
+
+  .btn-secondary {
+    @apply border border-line-strong bg-surface text-ink hover:bg-surface-hover;
+  }
+
+  .btn-ghost {
+    @apply text-ink-secondary hover:bg-surface-hover hover:text-ink;
+  }
+
+  .btn-accent {
+    @apply bg-accent text-white hover:bg-accent-strong;
+  }
+
+  /* Inputs */
+  .input {
+    @apply w-full rounded-control border border-line bg-surface px-3.5 py-2.5
+      text-sm text-ink placeholder:text-ink-muted
+      transition-colors duration-150 hover:border-line-strong
+      focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15;
+  }
+
+  /* Cards */
+  .card,
+  .card-interactive {
+    @apply rounded-card border border-line bg-surface;
+  }
+
+  .card-interactive {
+    @apply transition-all duration-150 hover:border-line-strong hover:shadow-soft;
+  }
+
+  /* Small labels */
+  .eyebrow {
+    @apply inline-flex items-center gap-2 text-xs font-semibold uppercase
+      tracking-[0.14em] text-accent-strong;
+  }
+
+  .kbd {
+    @apply inline-flex min-w-5 items-center justify-center rounded border border-line
+      bg-surface px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-muted;
+  }
+
+  .prose-doc {
+    @apply max-w-2xl text-[15px] leading-relaxed text-ink-secondary;
+  }
+
+  .prose-doc h2 {
+    @apply mt-10 text-lg font-semibold tracking-[-0.015em] text-ink;
+  }
+
+  .prose-doc p {
+    @apply mt-3;
+  }
+
+  .prose-doc ul {
+    @apply mt-3 list-disc space-y-2 pl-5 marker:text-ink-muted;
+  }
+
+  .prose-doc a {
+    @apply text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink-muted;
+  }
+}
