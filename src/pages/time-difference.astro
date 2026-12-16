@@ -1,0 +1,277 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+import ZoneSelect from "@/components/ZoneSelect.astro";
+---
+
+<ToolLayout
+  slug="time-difference"
+  seoTitle="Time Difference Calculator — Hours Between Two Timezones"
+  seoDescription="Find the exact time difference between two cities or timezones on any date. Shows hours and minutes ahead or behind, with daylight saving taken into account."
+  intro="Find out how far apart two timezones are — in hours and minutes — on any date. Because several regions switch to daylight saving on different dates, the gap between two places can change through the year; pick a date and the difference is calculated from the actual UTC offsets in effect that day."
+  howTo={[
+    "Pick the first timezone in “Timezone A” and the second in “Timezone B”.",
+    "Choose the date you want to compare. Offsets are evaluated at 12:00 UTC on that date, after any clock change that morning.",
+    "Read the difference: the result says which timezone is ahead and by how many hours and minutes.",
+    "Use Swap to reverse the comparison, or Today to jump back to the current date.",
+  ]}
+  faqs={[
+    {
+      question: "Why can the difference between two cities change during the year?",
+      answer:
+        "Not every region changes clocks on the same date — or at all. For example, New York and London are usually 5 hours apart, but for a few weeks in March 2026 (after US daylight saving begins on 8 March and before UK summer time begins on 29 March) they are 4 hours apart. Selecting a date shows the difference that applies then.",
+    },
+    {
+      question: "Which date's offsets are used?",
+      answer:
+        "The tool evaluates both timezones at 12:00 UTC on the date you pick. Daylight saving transitions happen in the early hours of local time, so midday UTC on that date reflects the offsets in force for that day.",
+    },
+    {
+      question: "How do half-hour and 45-minute timezones work?",
+      answer:
+        "They are handled exactly. India is UTC+05:30 and Nepal is UTC+05:45, so the calculator can return differences such as 5 hours 30 minutes or 15 minutes — and the result is shown in hours and minutes rather than rounded.",
+    },
+    {
+      question: "Does the result tell me the time in each place?",
+      answer:
+        "Yes. Below the difference you also see the local time in both timezones at 12:00 UTC on the chosen date, which makes the offset easy to sanity-check.",
+    },
+  ]}
+  related={["timezone-converter", "world-clock", "meeting-planner"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="td-a" class="field-label">Timezone A</label>
+        <ZoneSelect id="td-a" selected="America/New_York" />
+      </div>
+      <div>
+        <label for="td-b" class="field-label">Timezone B</label>
+        <ZoneSelect id="td-b" selected="Europe/London" />
+      </div>
+    </div>
+
+    <div class="mt-4 grid gap-4 sm:grid-cols-[1fr_auto_auto] sm:items-end">
+      <div>
+        <label for="td-date" class="field-label">Date to compare</label>
+        <input id="td-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <button type="button" id="td-today" class="btn-secondary">Today</button>
+      <button type="button" id="td-swap" class="btn-secondary">Swap A ↔ B</button>
+    </div>
+
+    <p id="td-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section id="td-result" class="mt-5" aria-live="polite" aria-label="Time difference result">
+    <div id="td-empty" class="result-box">
+      <p class="result-label">Difference</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Choose two timezones to see how many hours apart they are on a given date.
+      </p>
+    </div>
+
+    <div id="td-valid" class="result-box" hidden>
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="result-label">Time difference</p>
+          <p
+            id="td-out-value"
+            class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl"
+          >
+            --
+          </p>
+          <p id="td-out-lead" class="mt-2 text-[15px] leading-relaxed text-ink-secondary"></p>
+        </div>
+        <CopyButton target="#td-copy-summary" label="Copy result" />
+      </div>
+      <p id="td-copy-summary" class="sr-only"></p>
+
+      <dl class="mt-5 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label" id="td-out-a-label">Timezone A</dt>
+          <dd id="td-out-a" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label" id="td-out-b-label">Timezone B</dt>
+          <dd id="td-out-b" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Difference in minutes</dt>
+          <dd id="td-out-minutes" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+
+      <p id="td-out-sample" class="mt-4 text-sm text-ink-secondary"></p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { labelForZone } from "../lib/cities";
+  import { formatCivilDate, parseISODate, type DateParts } from "../lib/date-math";
+  import {
+    formatClock,
+    formatMinutesDuration,
+    formatOffsetLabel,
+    getLocalTimeZone,
+    getOffsetMinutes,
+    getZonedParts,
+    isValidTimeZone,
+  } from "../lib/timezone";
+  import {
+    byId,
+    localISODate,
+    setInvalid,
+    setSelectValue,
+    setText,
+  } from "../lib/tool-ui";
+
+  const selectA = byId<HTMLSelectElement>("td-a");
+  const selectB = byId<HTMLSelectElement>("td-b");
+  const dateInput = byId<HTMLInputElement>("td-date");
+  const todayBtn = byId<HTMLButtonElement>("td-today");
+  const swapBtn = byId<HTMLButtonElement>("td-swap");
+  const errorEl = byId("td-error");
+
+  const empty = byId("td-empty");
+  const valid = byId("td-valid");
+
+  function zoneName(zone: string): string {
+    return labelForZone(zone).title;
+  }
+
+  function showEmpty(message: string) {
+    const body = empty?.querySelector("p:last-child");
+    if (body) body.textContent = message;
+    if (empty) empty.hidden = false;
+    if (valid) valid.hidden = true;
+  }
+
+  function setError(message: string | null, field?: HTMLElement | null) {
+    if (errorEl) {
+      errorEl.textContent = message ?? "";
+      errorEl.hidden = !message;
+    }
+    setInvalid(field ?? null, Boolean(message));
+  }
+
+  function calculate() {
+    if (!selectA || !selectB || !dateInput) return;
+    setError(null);
+    setInvalid(dateInput, false);
+
+    const zoneA = selectA.value;
+    const zoneB = selectB.value;
+
+    if (!isValidTimeZone(zoneA) || !isValidTimeZone(zoneB)) {
+      setError("Choose a valid timezone for both A and B.");
+      showEmpty("Fix the highlighted field to see the time difference.");
+      return;
+    }
+
+    const date: DateParts | null = parseISODate(dateInput.value);
+    if (!date) {
+      setError("Enter a valid date to compare.", dateInput);
+      showEmpty("Pick a valid date and the difference will appear here.");
+      return;
+    }
+
+    // Noon UTC on the selected civil date is a stable reference instant.
+    const reference = new Date(0);
+    reference.setUTCHours(12, 0, 0, 0);
+    reference.setUTCFullYear(date.year, date.month - 1, date.day);
+
+    const offsetA = getOffsetMinutes(reference, zoneA);
+    const offsetB = getOffsetMinutes(reference, zoneB);
+    const diff = offsetB - offsetA;
+
+    const nameA = zoneName(zoneA);
+    const nameB = zoneName(zoneB);
+    const dateText = formatCivilDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+    const valueEl = byId("td-out-value");
+    const leadEl = byId("td-out-lead");
+    const aLabel = byId("td-out-a-label");
+    const bLabel = byId("td-out-b-label");
+
+    let headline: string;
+    let lead: string;
+
+    if (diff === 0) {
+      headline = "Same time";
+      lead = `${nameA} and ${nameB} are on the same clock offset (${formatOffsetLabel(offsetA)}) on ${dateText}.`;
+    } else {
+      const amount = formatMinutesDuration(Math.abs(diff));
+      const ahead = diff > 0 ? nameB : nameA;
+      const behind = diff > 0 ? nameA : nameB;
+      headline = `${amount} apart`;
+      lead = `${ahead} is ${amount} ahead of ${behind} on ${dateText}.`;
+    }
+
+    setText(valueEl, headline);
+    setText(leadEl, lead);
+    setText(aLabel, `${nameA} offset`);
+    setText(bLabel, `${nameB} offset`);
+    setText(byId("td-out-a"), formatOffsetLabel(offsetA));
+    setText(byId("td-out-b"), formatOffsetLabel(offsetB));
+    setText(byId("td-out-minutes"), `${Math.abs(diff)} ${Math.abs(diff) === 1 ? "minute" : "minutes"}`);
+
+    const partsA = getZonedParts(reference, zoneA);
+    const partsB = getZonedParts(reference, zoneB);
+    const sample = `At 12:00 UTC on this date it is ${formatClock(partsA.hour, partsA.minute, false)} in ${nameA} and ${formatClock(
+      partsB.hour,
+      partsB.minute,
+      false,
+    )} in ${nameB}.`;
+    setText(byId("td-out-sample"), sample);
+
+    setText(
+      byId("td-copy-summary"),
+      diff === 0
+        ? `${nameA} and ${nameB} have the same offset (${formatOffsetLabel(offsetA)}) on ${dateText}. ${sample}`
+        : `${lead} ${nameA}: ${formatOffsetLabel(offsetA)}; ${nameB}: ${formatOffsetLabel(offsetB)}. ${sample}`,
+    );
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  function resetDateToToday() {
+    if (dateInput) dateInput.value = localISODate();
+  }
+
+  resetDateToToday();
+
+  const localZone = getLocalTimeZone();
+  if (selectA) {
+    if (!setSelectValue(selectA, localZone)) setSelectValue(selectA, "America/New_York");
+  }
+  if (selectB) {
+    if (selectA && selectB.value === selectA.value) {
+      if (!setSelectValue(selectB, "Europe/London") && selectA.value === "Europe/London") {
+        setSelectValue(selectB, "America/New_York");
+      }
+    }
+  }
+
+  selectA?.addEventListener("change", calculate);
+  selectB?.addEventListener("change", calculate);
+  dateInput?.addEventListener("input", calculate);
+
+  todayBtn?.addEventListener("click", () => {
+    resetDateToToday();
+    calculate();
+  });
+
+  swapBtn?.addEventListener("click", () => {
+    if (!selectA || !selectB) return;
+    const a = selectA.value;
+    const b = selectB.value;
+    setSelectValue(selectA, b);
+    setSelectValue(selectB, a);
+    calculate();
+  });
+
+  calculate();
+</script>

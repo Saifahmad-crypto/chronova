@@ -1,0 +1,241 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="stopwatch"
+  seoTitle="Online Stopwatch — Precise Start, Pause, Lap & Reset"
+  seoDescription="A free online stopwatch with start, pause, resume, lap and reset. Elapsed time is calculated from real timestamps, so it stays accurate in background tabs."
+  intro="A clean, precise stopwatch that runs entirely in your browser. Start it, pause and resume without losing time, record laps to see each split, and reset when you're done. Elapsed time is derived from timestamps rather than counted ticks, so switching tabs or minimising the window never makes it drift."
+  howTo={[
+    "Press Start to begin timing. The display shows hours, minutes, seconds, and hundredths of a second.",
+    "Press Pause at any point to freeze the time; press Resume to continue from exactly where you stopped.",
+    "While running, press Lap to record a split. Each lap lists its own duration and the total elapsed time, newest first.",
+    "Press Reset to clear the elapsed time and all laps.",
+  ]}
+  faqs={[
+    {
+      question: "Does the stopwatch stay accurate if I switch tabs?",
+      answer:
+        "Yes. The stopwatch does not count frames or add a fixed amount per tick. It records the timestamp when you press Start (or Resume) and always displays the current time minus that timestamp, so throttled timers in a background tab cannot cause drift. The display re-syncs the moment you return.",
+    },
+    {
+      question: "How precise is it?",
+      answer:
+        "Time is measured with the browser's high-resolution monotonic clock (performance.now()), which is typically accurate to well under a millisecond. The display updates on each animation frame, showing hundredths of a second, though the true elapsed time is always computed at full precision when you pause or record a lap.",
+    },
+    {
+      question: "What is the difference between lap time and total time?",
+      answer:
+        "Total time is everything since the stopwatch started. Lap time is the duration of just that segment — the gap between the previous lap and this one. So lap 1's lap time equals its total, and each later lap's time is its total minus the previous lap's total.",
+    },
+    {
+      question: "Is my timing data saved or sent anywhere?",
+      answer:
+        "No. The stopwatch runs entirely in your browser and nothing is uploaded. Closing or reloading the page clears the elapsed time and lap list, so keep the tab open while you time.",
+    },
+  ]}
+  related={["timer", "countdown", "world-clock"]}
+>
+  <div class="panel">
+    <div class="flex flex-col items-center py-6 text-center sm:py-8">
+      <p class="result-label">Elapsed time</p>
+      <p
+        id="sw-display"
+        role="timer"
+        aria-label="Elapsed time"
+        class="mt-3 font-mono text-[2.6rem] font-semibold leading-none tracking-[-0.04em] text-ink tabular-nums sm:text-7xl"
+      >
+        00:00:00.00
+      </p>
+      <p id="sw-status" class="mt-4 text-sm text-ink-muted">Ready — press Start</p>
+    </div>
+
+    <div class="flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
+      <button type="button" id="sw-toggle" class="btn-primary min-w-28">Start</button>
+      <button type="button" id="sw-lap" class="btn-secondary min-w-28" disabled>Lap</button>
+      <button type="button" id="sw-reset" class="btn-secondary min-w-28" disabled>Reset</button>
+    </div>
+    <p class="mt-3 text-center text-xs text-ink-muted">
+      Elapsed time is computed from real timestamps, so background tabs can't cause drift.
+    </p>
+  </div>
+
+  <section id="sw-laps-section" class="mt-5" aria-labelledby="sw-laps-heading" hidden>
+    <div class="panel">
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 id="sw-laps-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">Laps</h2>
+        <span id="sw-laps-count" class="text-xs text-ink-muted"></span>
+      </div>
+      <div class="mt-3 max-h-80 overflow-y-auto">
+        <table class="w-full text-sm">
+          <thead class="sticky top-0 bg-surface">
+            <tr class="border-b border-line text-left text-xs uppercase tracking-[0.08em] text-ink-muted">
+              <th scope="col" class="py-2 pr-3 font-semibold">Lap</th>
+              <th scope="col" class="py-2 pr-3 text-right font-semibold">Lap time</th>
+              <th scope="col" class="py-2 text-right font-semibold">Total time</th>
+            </tr>
+          </thead>
+          <tbody id="sw-laps"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { formatStopwatch } from "../lib/tool-ui";
+
+  const display = document.getElementById("sw-display");
+  const statusEl = document.getElementById("sw-status");
+  const toggleBtn = document.getElementById("sw-toggle") as HTMLButtonElement | null;
+  const lapBtn = document.getElementById("sw-lap") as HTMLButtonElement | null;
+  const resetBtn = document.getElementById("sw-reset") as HTMLButtonElement | null;
+  const lapsSection = document.getElementById("sw-laps-section");
+  const lapsBody = document.getElementById("sw-laps");
+  const lapsCount = document.getElementById("sw-laps-count");
+  const announcer = document.getElementById("tool-announcer");
+
+  let running = false;
+  let startedAt = 0;
+  let accumulated = 0;
+  let rafId = 0;
+  let laps: Array<{ index: number; lapMs: number; totalMs: number }> = [];
+  let lastRendered = "";
+
+  function now(): number {
+    return typeof performance !== "undefined" ? performance.now() : Date.now();
+  }
+
+  function announce(message: string): void {
+    if (!announcer) return;
+    announcer.textContent = "";
+    window.setTimeout(() => {
+      announcer.textContent = message;
+    }, 30);
+  }
+
+  function elapsed(): number {
+    return running ? accumulated + Math.max(0, now() - startedAt) : accumulated;
+  }
+
+  function renderDisplay(): void {
+    const text = formatStopwatch(elapsed());
+    if (display && text !== lastRendered) {
+      display.textContent = text;
+      lastRendered = text;
+    }
+  }
+
+  function renderControls(): void {
+    const current = elapsed();
+    if (toggleBtn) {
+      toggleBtn.textContent = running ? "Pause" : current > 0 ? "Resume" : "Start";
+    }
+    if (lapBtn) lapBtn.disabled = !running;
+    if (resetBtn) resetBtn.disabled = current === 0 && laps.length === 0;
+    if (statusEl) {
+      statusEl.textContent = running
+        ? laps.length > 0
+          ? `Running — lap ${laps.length + 1} in progress`
+          : "Running"
+        : current > 0
+          ? "Paused"
+          : "Ready — press Start";
+    }
+  }
+
+  function frame(): void {
+    renderDisplay();
+    if (running) rafId = window.requestAnimationFrame(frame);
+  }
+
+  function renderLaps(): void {
+    if (!lapsSection || !lapsBody || !lapsCount) return;
+    lapsSection.hidden = laps.length === 0;
+    lapsCount.textContent = laps.length === 0 ? "" : `${laps.length} ${laps.length === 1 ? "lap" : "laps"}`;
+    lapsBody.replaceChildren();
+
+    // Newest lap on top so it is always visible.
+    for (const lap of [...laps].reverse()) {
+      const row = document.createElement("tr");
+      row.className = "border-b border-line/70 last:border-b-0";
+
+      const number = document.createElement("td");
+      number.className = "py-2.5 pr-3 text-ink-secondary tabular-nums";
+      number.textContent = String(lap.index);
+
+      const lapCell = document.createElement("td");
+      lapCell.className = "py-2.5 pr-3 text-right font-mono text-ink tabular-nums";
+      lapCell.textContent = formatStopwatch(lap.lapMs);
+
+      const totalCell = document.createElement("td");
+      totalCell.className = "py-2.5 text-right font-mono text-ink-secondary tabular-nums";
+      totalCell.textContent = formatStopwatch(lap.totalMs);
+
+      row.append(number, lapCell, totalCell);
+      lapsBody.append(row);
+    }
+  }
+
+  function startOrResume(): void {
+    if (running) return;
+    running = true;
+    startedAt = now();
+    window.cancelAnimationFrame(rafId);
+    rafId = window.requestAnimationFrame(frame);
+    renderControls();
+    announce(accumulated > 0 ? "Stopwatch resumed" : "Stopwatch started");
+  }
+
+  function pause(): void {
+    if (!running) return;
+    accumulated = elapsed();
+    running = false;
+    window.cancelAnimationFrame(rafId);
+    renderDisplay();
+    renderControls();
+    announce(`Stopwatch paused at ${formatStopwatch(accumulated)}`);
+  }
+
+  function reset(): void {
+    running = false;
+    window.cancelAnimationFrame(rafId);
+    accumulated = 0;
+    laps = [];
+    lastRendered = "";
+    renderDisplay();
+    renderLaps();
+    renderControls();
+    announce("Stopwatch reset");
+  }
+
+  function recordLap(): void {
+    if (!running) return;
+    const total = elapsed();
+    const previousTotal = laps.length > 0 ? laps[laps.length - 1].totalMs : 0;
+    const lapMs = Math.max(0, total - previousTotal);
+    laps.push({ index: laps.length + 1, lapMs, totalMs: total });
+    renderLaps();
+    renderControls();
+    announce(`Lap ${laps.length}: ${formatStopwatch(lapMs)} — total ${formatStopwatch(total)}`);
+  }
+
+  toggleBtn?.addEventListener("click", () => {
+    if (running) pause();
+    else startOrResume();
+  });
+  lapBtn?.addEventListener("click", recordLap);
+  resetBtn?.addEventListener("click", reset);
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && running) {
+      renderDisplay();
+      window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(frame);
+    }
+  });
+
+  renderDisplay();
+  renderControls();
+</script>

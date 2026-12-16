@@ -1,0 +1,331 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="date-calculator"
+  seoTitle="Date Calculator — Add or Subtract Days, Months and Years"
+  seoDescription="Add or subtract years, months, weeks and days from any date. Month-end and leap-day clamping explained, with an exact result date and ISO format."
+  intro="Add or subtract a length of time from any date to find the date that lands a set number of years, months, weeks, or days away. Calendar rules are applied properly: months are added first, then days, and results are clamped to the end of shorter months and February in non-leap years."
+  howTo={[
+    "Pick the starting date — it defaults to today.",
+    "Choose Add or Subtract and enter how many years, months, weeks, and days to shift. Leave a field empty or zero to skip it.",
+    "The resulting date, its weekday, and the ISO date appear immediately.",
+    "Press Reset to return to today with a one-month shift.",
+  ]}
+  faqs={[
+    {
+      question: "In what order are years, months, weeks, and days applied?",
+      answer:
+        "Whole years are added first, then months, then the combined weeks and days. Each step is normalised against the calendar before the next one runs. For example, 31 January 2024 + 1 month + 1 day = 29 February 2024 + 1 day = 1 March 2024.",
+    },
+    {
+      question: "What happens at month-end, such as 31 January plus one month?",
+      answer:
+        "The day is clamped to the last valid day of the target month, because 31 February does not exist. 31 January 2024 + 1 month is 29 February 2024 (28 February in a non-leap year); 31 March − 1 month is 29 February 2024. Day counts are never silently rolled over into the next month.",
+    },
+    {
+      question: "How is adding one year to 29 February handled?",
+      answer:
+        "It lands on 28 February in a non-leap year and back on 29 February in the next leap year. For example, 29 February 2024 + 1 year is 28 February 2025, and + 4 years is 29 February 2028.",
+    },
+    {
+      question: "Is the result affected by the time of day or timezone?",
+      answer:
+        "No. The calculation works on plain calendar dates, so daylight saving and timezone offsets never change the resulting date. Only the date you choose and the whole-number shifts you enter matter.",
+    },
+  ]}
+  related={["days-between-dates", "business-days-calculator", "age-calculator"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="dc-start" class="field-label">Starting date</label>
+        <input id="dc-start" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <span class="field-label" id="dc-op-label">Operation</span>
+        <div class="segmented" role="group" aria-labelledby="dc-op-label">
+          <button type="button" data-dc-op="add" aria-pressed="true">Add</button>
+          <button type="button" data-dc-op="subtract" aria-pressed="false">Subtract</button>
+        </div>
+      </div>
+    </div>
+
+    <fieldset class="mt-4">
+      <legend class="field-label">Shift amount</legend>
+      <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div>
+          <label for="dc-years" class="mb-1 block text-xs font-medium text-ink-muted">Years</label>
+          <input id="dc-years" type="number" class="input" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" value="0" />
+        </div>
+        <div>
+          <label for="dc-months" class="mb-1 block text-xs font-medium text-ink-muted">Months</label>
+          <input id="dc-months" type="number" class="input" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" value="1" />
+        </div>
+        <div>
+          <label for="dc-weeks" class="mb-1 block text-xs font-medium text-ink-muted">Weeks</label>
+          <input id="dc-weeks" type="number" class="input" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" value="0" />
+        </div>
+        <div>
+          <label for="dc-days" class="mb-1 block text-xs font-medium text-ink-muted">Days</label>
+          <input id="dc-days" type="number" class="input" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" value="0" />
+        </div>
+      </div>
+      <p class="field-hint">Fields apply in the order years → months → weeks and days. Leave a field at 0 to skip it.</p>
+    </fieldset>
+
+    <p id="dc-error" class="field-error" role="alert" hidden></p>
+
+    <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
+      <button type="button" id="dc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset</button>
+      <span class="text-xs text-ink-muted">Results update as you type.</span>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Date calculator result">
+    <div id="dc-empty" class="result-box">
+      <p class="result-label">Result</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Choose a starting date and a shift to see the resulting date.
+      </p>
+    </div>
+
+    <div id="dc-valid" class="result-box" hidden>
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="result-label">Resulting date</p>
+          <p
+            id="dc-out-value"
+            class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl"
+          >
+            --
+          </p>
+          <p id="dc-out-lead" class="mt-2 max-w-xl text-[15px] leading-relaxed text-ink-secondary"></p>
+        </div>
+        <CopyButton target="#dc-copy-summary" label="Copy result" />
+      </div>
+      <p id="dc-copy-summary" class="sr-only"></p>
+
+      <dl class="mt-5 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">ISO 8601</dt>
+          <dd id="dc-out-iso" class="mt-1 font-mono text-sm font-medium text-ink"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Weekday</dt>
+          <dd id="dc-out-weekday" class="mt-1 text-sm font-medium text-ink"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Days moved</dt>
+          <dd id="dc-out-moved" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import {
+    addDays,
+    addMonths,
+    addYears,
+    diffDays,
+    formatCivilDate,
+    isValidDateParts,
+    parseISODate,
+    toISO,
+    weekdayName,
+    type DateParts,
+  } from "../lib/date-math";
+  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+
+  type Operation = "add" | "subtract";
+
+  const MAX_OFFSET = 1_000_000;
+  const startInput = byId<HTMLInputElement>("dc-start");
+  const yearsInput = byId<HTMLInputElement>("dc-years");
+  const monthsInput = byId<HTMLInputElement>("dc-months");
+  const weeksInput = byId<HTMLInputElement>("dc-weeks");
+  const daysInput = byId<HTMLInputElement>("dc-days");
+  const resetBtn = byId<HTMLButtonElement>("dc-reset");
+  const errorEl = byId("dc-error");
+  const empty = byId("dc-empty");
+  const valid = byId("dc-valid");
+  const offsetInputs = [yearsInput, monthsInput, weeksInput, daysInput].filter(
+    (input): input is HTMLInputElement => input !== null,
+  );
+
+  let operation: Operation = "add";
+
+  const longDate = (parts: DateParts) =>
+    formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  function plural(count: number, unit: string): string {
+    return `${count.toLocaleString("en-US")} ${unit}${count === 1 ? "" : "s"}`;
+  }
+
+  function joinParts(parts: string[]): string {
+    if (parts.length === 0) return "0 days";
+    if (parts.length === 1) return parts[0];
+    if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
+    return `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
+  }
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function showEmpty(message: string) {
+    const body = empty?.querySelector("p:last-child");
+    if (body) body.textContent = message;
+    if (empty) empty.hidden = false;
+    if (valid) valid.hidden = true;
+  }
+
+  function readOffset(input: HTMLInputElement | null): number | null {
+    if (!input) return 0;
+    const raw = input.value.trim();
+    if (raw === "") return 0;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0 || value > MAX_OFFSET) {
+      return null;
+    }
+    return value;
+  }
+
+  function setOperation(next: Operation) {
+    operation = next;
+    document.querySelectorAll<HTMLButtonElement>("[data-dc-op]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.dcOp === next));
+    });
+  }
+
+  function applyShift(start: DateParts, years: number, months: number, weeks: number, days: number, op: Operation): DateParts | null {
+    const sign = op === "add" ? 1 : -1;
+    let result = addYears(start, sign * years);
+    if (!isValidDateParts(result)) return null;
+    result = addMonths(result, sign * months);
+    if (!isValidDateParts(result)) return null;
+    const totalDays = weeks * 7 + days;
+    if (totalDays > 0) {
+      result = addDays(result, sign * totalDays);
+      if (!isValidDateParts(result)) return null;
+    }
+    return result;
+  }
+
+  function calculate() {
+    if (!startInput) return;
+    setError(null);
+    setInvalid(startInput, false);
+    offsetInputs.forEach((input) => setInvalid(input, false));
+
+    const startRaw = startInput.value;
+    if (!startRaw) {
+      showEmpty("Pick a starting date and a shift — the resulting date will appear here.");
+      return;
+    }
+
+    const start = parseISODate(startRaw);
+    if (!start) {
+      setInvalid(startInput, true);
+      setError("The starting date isn't valid. Check the day and month and try again.");
+      showEmpty("Fix the highlighted date to see the result.");
+      return;
+    }
+
+    const years = readOffset(yearsInput);
+    const months = readOffset(monthsInput);
+    const weeks = readOffset(weeksInput);
+    const days = readOffset(daysInput);
+
+    if (years === null || months === null || weeks === null || days === null) {
+      [yearsInput, monthsInput, weeksInput, daysInput].forEach((input, index) => {
+        const value = [years, months, weeks, days][index];
+        setInvalid(input, value === null);
+      });
+      setError(
+        "Enter whole numbers from 0 to 1,000,000 for years, months, weeks, and days. Negative values are not supported — use Subtract instead.",
+      );
+      showEmpty("Fix the highlighted fields to see the result.");
+      return;
+    }
+
+    const result = applyShift(start, years, months, weeks, days, operation);
+    if (!result) {
+      setError(
+        "The result falls outside the supported calendar range (years 1 to 9999). Try a smaller shift.",
+      );
+      showEmpty("Use a smaller shift so the result stays between the years 1 and 9999.");
+      return;
+    }
+
+    const shiftParts: string[] = [];
+    if (years > 0) shiftParts.push(plural(years, "year"));
+    if (months > 0) shiftParts.push(plural(months, "month"));
+    if (weeks > 0) shiftParts.push(plural(weeks, "week"));
+    if (days > 0) shiftParts.push(plural(days, "day"));
+    const hasShift = shiftParts.length > 0;
+    const shiftText = joinParts(shiftParts);
+
+    setText(byId("dc-out-value"), longDate(result));
+    setText(
+      byId("dc-out-lead"),
+      hasShift
+        ? `Starting from ${longDate(start)} · ${operation === "add" ? "Adding" : "Subtracting"} ${shiftText}.`
+        : `No shift entered — this is the starting date itself, ${longDate(start)}.`,
+    );
+    setText(byId("dc-out-iso"), toISO(result));
+
+    const moved = diffDays(start, result);
+    const weekdayStart = weekdayName(start);
+    const weekdayResult = weekdayName(result);
+    setText(
+      byId("dc-out-weekday"),
+      hasShift ? `${weekdayStart} → ${weekdayResult}` : weekdayResult,
+    );
+    setText(
+      byId("dc-out-moved"),
+      moved === 0
+        ? "0 days"
+        : `${moved > 0 ? "+" : "−"}${plural(Math.abs(moved), "day")} (${moved > 0 ? "forward" : "backward"})`,
+    );
+
+    setText(
+      byId("dc-copy-summary"),
+      hasShift
+        ? `${longDate(start)} ${operation === "add" ? "+" : "−"} ${shiftText} = ${longDate(result)} (${toISO(result)}).`
+        : `${longDate(result)} (${toISO(result)}) — no shift applied.`,
+    );
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  function reset() {
+    if (startInput) startInput.value = localISODate();
+    if (yearsInput) yearsInput.value = "0";
+    if (monthsInput) monthsInput.value = "1";
+    if (weeksInput) weeksInput.value = "0";
+    if (daysInput) daysInput.value = "0";
+    setOperation("add");
+    calculate();
+  }
+
+  document.querySelectorAll<HTMLButtonElement>("[data-dc-op]").forEach((button) => {
+    button.addEventListener("click", () => {
+      setOperation(button.dataset.dcOp === "subtract" ? "subtract" : "add");
+      calculate();
+    });
+  });
+
+  startInput?.addEventListener("input", calculate);
+  offsetInputs.forEach((input) => input.addEventListener("input", calculate));
+  resetBtn?.addEventListener("click", reset);
+
+  reset();
+</script>

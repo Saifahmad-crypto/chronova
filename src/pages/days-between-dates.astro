@@ -1,0 +1,277 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="days-between-dates"
+  seoTitle="Days Between Dates — Count Days, Weeks and Months"
+  seoDescription="Count the exact number of days between two dates, including weeks, months and years. Choose whether to include the end date. Calendar maths, independent of timezones."
+  intro="Count exactly how many days lie between two calendar dates, with optional inclusive counting. You also get the distance expressed in weeks, and as years, months, and days. All arithmetic happens on calendar dates rather than clock times, so timezones and daylight saving can never shift the result."
+  howTo={[
+    "Pick the start date and the end date.",
+    "Tick “Include end date” if you want to count both the first and last day — useful for hotel nights versus trip days, or project durations.",
+    "Read the total days, the same distance in weeks and days, and the calendar span in years, months, and days.",
+    "If the dates are the wrong way round, press Swap dates; the tool shows the absolute distance and tells you the order.",
+  ]}
+  faqs={[
+    {
+      question: "Should I include the end date?",
+      answer:
+        "It depends what you are counting. The time from 1 January to 3 January is 2 days (exclusive counting, as with elapsed time), but a 3-day event covering 1–3 January counts both ends. The toggle adds one day to the total; the calendar span always describes the distance between the two dates.",
+    },
+    {
+      question: "Does daylight saving time affect the number of days?",
+      answer:
+        "No. The calculator works with civil dates only and treats every day as a calendar day, so a 23-hour spring-forward day or a 25-hour fall-back day still counts as one day. That is what you want for date questions.",
+    },
+    {
+      question: "How are leap years handled?",
+      answer:
+        "February always has its real length for the year in question — 29 days in leap years such as 2024 and 2028, 28 days otherwise. For example, 28 February 2024 to 1 March 2024 is 2 days, while in 2023 the same dates are 1 day apart.",
+    },
+    {
+      question: "How is the calendar span calculated for month-end dates?",
+      answer:
+        "Months and years are counted by stepping through the calendar and clamping to the end of shorter months. From 31 January 2024, one month lands on 29 February 2024 (28 February in a non-leap year). The remaining days are then counted precisely from that anchor.",
+    },
+  ]}
+  related={["age-calculator", "business-days-calculator", "date-calculator"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="db-start" class="field-label">Start date</label>
+        <input id="db-start" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="db-end" class="field-label">End date</label>
+        <input id="db-end" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+      <label for="db-include-end" class="inline-flex cursor-pointer items-center gap-2 text-sm text-ink-secondary">
+        <input id="db-include-end" type="checkbox" class="size-4 accent-accent" />
+        Include end date (count both days)
+      </label>
+    </div>
+
+    <p id="db-error" class="field-error" role="alert" hidden></p>
+
+    <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
+      <button type="button" id="db-swap" class="btn-secondary px-3 py-1.5 text-xs">Swap dates</button>
+      <button type="button" id="db-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset</button>
+      <span class="text-xs text-ink-muted">Results update as you pick dates.</span>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Days between dates result">
+    <div id="db-empty" class="result-box">
+      <p class="result-label">Result</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Pick a start date and an end date to count the days between them.
+      </p>
+    </div>
+
+    <div id="db-valid" class="result-box" hidden>
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="result-label">Days between</p>
+          <p
+            id="db-out-value"
+            class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl"
+          >
+            --
+          </p>
+          <p id="db-out-lead" class="mt-2 max-w-xl text-[15px] leading-relaxed text-ink-secondary"></p>
+        </div>
+        <CopyButton target="#db-copy-summary" label="Copy result" />
+      </div>
+      <p id="db-copy-summary" class="sr-only"></p>
+
+      <dl class="mt-5 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">In weeks and days</dt>
+          <dd id="db-out-weeks" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Calendar span</dt>
+          <dd id="db-out-span" class="mt-1 text-sm font-medium text-ink"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Counting method</dt>
+          <dd id="db-out-method" class="mt-1 text-sm font-medium text-ink"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import {
+    addDays,
+    calendarSpan,
+    compareDates,
+    diffDays,
+    formatCivilDate,
+    parseISODate,
+    toISO,
+    type DateParts,
+  } from "../lib/date-math";
+  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+
+  const startInput = byId<HTMLInputElement>("db-start");
+  const endInput = byId<HTMLInputElement>("db-end");
+  const includeEnd = byId<HTMLInputElement>("db-include-end");
+  const swapBtn = byId<HTMLButtonElement>("db-swap");
+  const resetBtn = byId<HTMLButtonElement>("db-reset");
+  const errorEl = byId("db-error");
+  const empty = byId("db-empty");
+  const valid = byId("db-valid");
+
+  const longDate = (parts: DateParts) =>
+    formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  function plural(count: number, unit: string): string {
+    return `${count.toLocaleString("en-US")} ${unit}${count === 1 ? "" : "s"}`;
+  }
+
+  function joinParts(parts: string[]): string {
+    if (parts.length === 0) return "0 days";
+    if (parts.length === 1) return parts[0];
+    if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
+    return `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
+  }
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function showEmpty(message: string) {
+    const body = empty?.querySelector("p:last-child");
+    if (body) body.textContent = message;
+    if (empty) empty.hidden = false;
+    if (valid) valid.hidden = true;
+  }
+
+  function defaults() {
+    const now = new Date();
+    const today = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+    if (startInput) startInput.value = localISODate(now);
+    if (endInput) endInput.value = toISO(addDays(today, 30));
+    if (includeEnd) includeEnd.checked = false;
+  }
+
+  function calculate() {
+    if (!startInput || !endInput) return;
+    setError(null);
+    setInvalid(startInput, false);
+    setInvalid(endInput, false);
+
+    const startRaw = startInput.value;
+    const endRaw = endInput.value;
+
+    if (!startRaw || !endRaw) {
+      showEmpty("Pick both a start date and an end date — the day count will appear here.");
+      return;
+    }
+
+    const start = parseISODate(startRaw);
+    const end = parseISODate(endRaw);
+
+    if (!start) {
+      setInvalid(startInput, true);
+      setError("The start date isn't valid. Check the day and month and try again.");
+      showEmpty("Fix the highlighted date to see the result.");
+      return;
+    }
+    if (!end) {
+      setInvalid(endInput, true);
+      setError("The end date isn't valid. Check the day and month and try again.");
+      showEmpty("Fix the highlighted date to see the result.");
+      return;
+    }
+
+    const reversed = compareDates(end, start) < 0;
+    const earlier = reversed ? end : start;
+    const later = reversed ? start : end;
+    const baseDays = Math.abs(diffDays(start, end));
+    const inclusive = Boolean(includeEnd?.checked);
+    const totalDays = baseDays + (inclusive ? 1 : 0);
+
+    const valueEl = byId("db-out-value");
+    setText(valueEl, plural(totalDays, "day"));
+
+    let lead: string;
+    if (baseDays === 0) {
+      lead = inclusive
+        ? `Both dates are ${longDate(start)}. Counting that day once gives 1 day.`
+        : `Both dates are ${longDate(start)}. There are no full days between them — tick “Include end date” to count the day itself.`;
+    } else if (reversed) {
+      lead = `The end date is earlier than the start date, so this is the distance between ${longDate(earlier)} and ${longDate(later)}.${
+        inclusive ? " Both boundary dates are counted." : ""
+      }`;
+    } else {
+      lead = `From ${longDate(earlier)} to ${longDate(later)}${
+        inclusive ? ", counting both the start and end dates." : "."
+      }`;
+    }
+    setText(byId("db-out-lead"), lead);
+
+    const weeks = Math.floor(totalDays / 7);
+    const remainder = totalDays % 7;
+    const weekParts: string[] = [];
+    if (weeks > 0) weekParts.push(plural(weeks, "week"));
+    if (remainder > 0) weekParts.push(plural(remainder, "day"));
+    setText(byId("db-out-weeks"), joinParts(weekParts));
+
+    const span = calendarSpan(earlier, later);
+    if (span) {
+      const spanParts: string[] = [];
+      if (span.years > 0) spanParts.push(plural(span.years, "year"));
+      if (span.months > 0) spanParts.push(plural(span.months, "month"));
+      if (span.days > 0 || spanParts.length === 0) spanParts.push(plural(span.days, "day"));
+      setText(byId("db-out-span"), joinParts(spanParts));
+    } else {
+      setText(byId("db-out-span"), "—");
+    }
+
+    setText(
+      byId("db-out-method"),
+      inclusive ? "Start and end dates both counted" : "Start date not counted; ends at midnight",
+    );
+
+    setText(
+      byId("db-copy-summary"),
+      `${plural(totalDays, "day")} ${
+        baseDays === 0 ? `on ${longDate(start)}` : `between ${longDate(earlier)} and ${longDate(later)}`
+      }${inclusive ? " (end date included)" : ""}. ${joinParts(weekParts)}. Calendar span: ${byId("db-out-span")?.textContent ?? ""}.`,
+    );
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  defaults();
+  calculate();
+
+  startInput?.addEventListener("input", calculate);
+  endInput?.addEventListener("input", calculate);
+  includeEnd?.addEventListener("change", calculate);
+
+  swapBtn?.addEventListener("click", () => {
+    if (!startInput || !endInput) return;
+    const a = startInput.value;
+    startInput.value = endInput.value;
+    endInput.value = a;
+    calculate();
+  });
+
+  resetBtn?.addEventListener("click", () => {
+    defaults();
+    calculate();
+  });
+</script>

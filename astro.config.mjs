@@ -7,12 +7,7 @@ const site = process.env.SITE_URL ?? "https://chronova.example.com";
 
 export default defineConfig({
   site,
-  integrations: [
-    sitemap({
-      // Placeholder tool detail pages are noindex until their tools ship.
-      filter: (page) => !/\/tools\/[^/]+\/$/.test(new URL(page).pathname),
-    }),
-  ],
+  integrations: [sitemap()],
   vite: {
     plugins: [tailwindcss()],
   },

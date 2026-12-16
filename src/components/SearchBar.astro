@@ -21,7 +21,7 @@ const {
 const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
 
 const index = tools.map((tool) => ({
-  slug: tool.slug,
+  href: tool.route,
   name: tool.name,
   summary: tool.summary,
   category: categoryNames.get(tool.category) ?? "Tool",
@@ -37,7 +37,6 @@ const listboxId = `${id}-listbox`;
   class="relative"
   data-search-root
   data-search-size={size}
-  data-search-url={"/tools/"}
 >
   <form class="relative" role="search" data-search-form>
     <label for={inputId} class="sr-only">Search tools</label>
@@ -109,7 +108,7 @@ const listboxId = `${id}-listbox`;
 
 <script>
   type SearchEntry = {
-    slug: string;
+    href: string;
     name: string;
     summary: string;
     category: string;
@@ -175,7 +174,7 @@ const listboxId = `${id}-listbox`;
         item.className = "scroll-my-1";
 
         const link = document.createElement("a");
-        link.href = `/tools/${entry.slug}/`;
+        link.href = entry.href;
         link.className =
           "flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover";
         if (position === activeIndex) link.classList.add("bg-surface-hover");
@@ -242,7 +241,7 @@ const listboxId = `${id}-listbox`;
       } else if (event.key === "Enter") {
         if (activeIndex >= 0 && matches[activeIndex]) {
           event.preventDefault();
-          window.location.href = `/tools/${matches[activeIndex].slug}/`;
+          window.location.href = matches[activeIndex].href;
         }
       } else if (event.key === "Escape") {
         setExpanded(false);
@@ -254,7 +253,7 @@ const listboxId = `${id}-listbox`;
       event.preventDefault();
       const target = matches[activeIndex] ?? matches[0];
       if (target) {
-        window.location.href = `/tools/${target.slug}/`;
+        window.location.href = target.href;
       }
     });
 

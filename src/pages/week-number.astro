@@ -1,0 +1,230 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="week-number"
+  seoTitle="Week Number Calculator — ISO Week Number for Any Date"
+  seoDescription="Find the ISO-8601 week number and week-year for any date, with the Monday–Sunday range of that week, day of the year, and weekdays remaining. Handles year-boundary weeks correctly."
+  intro="Find the ISO week number for any calendar date. The calculator uses the ISO-8601 rule — weeks start on Monday, and week 1 is the week containing the first Thursday of the year — so dates near New Year are assigned to the correct week and week-year, including the 53-week years that trip up simpler formulas."
+  howTo={[
+    "Pick a date — it defaults to today. The ISO week number and its week-year appear straight away.",
+    "Check the week range to see the Monday and Sunday that bound the week.",
+    "Look for the week-year note when the ISO week-year differs from the calendar year — this happens around 1 January and at the end of December.",
+    "Use the stats to see the day of the year, how many days remain, and whether the ISO year has 52 or 53 weeks.",
+  ]}
+  faqs={[
+    {
+      question: "What is an ISO week number?",
+      answer:
+        "ISO 8601 numbers the weeks of each year from 1 to 52 or 53. Weeks run from Monday to Sunday, and week 1 is the week that contains the first Thursday of the year (equivalently, the week containing 4 January). This makes week numbers consistent across countries and software systems.",
+    },
+    {
+      question: "Why does the week-year sometimes differ from the calendar year?",
+      answer:
+        "Because a week belongs to the year that contains its Thursday. A date in late December that falls in the week containing 1 January's Thursday can belong to the next week-year — for example, 30 December 2024 is in ISO week 1 of 2025. Similarly, 1 January 2021 falls in week 53 of 2020.",
+    },
+    {
+      question: "Which years have 53 ISO weeks?",
+      answer:
+        "A year has 53 ISO weeks when 1 January is a Thursday, or when it is a leap year starting on a Wednesday. Recent examples are 2015, 2020, 2026, and 2032. The calculator shows how many weeks the ISO week-year of your date has.",
+    },
+    {
+      question: "How is the day of the year counted?",
+      answer:
+        "Simply by counting from 1 January as day 1. In a leap year 31 December is day 366; otherwise it is day 365. Dates are treated as plain calendar dates, so timezones and daylight saving do not affect the week number.",
+    },
+  ]}
+  related={["monthly-calendar", "leap-year", "days-between-dates"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="wn-date" class="field-label">Date</label>
+        <input id="wn-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <button type="button" id="wn-today" class="btn-secondary">Today</button>
+    </div>
+    <p id="wn-error" class="field-error" role="alert" hidden></p>
+    <p class="mt-3 text-xs leading-relaxed text-ink-muted">
+      Uses ISO 8601: weeks start on Monday and week 1 is the week containing the first Thursday
+      of the year.
+    </p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Week number result">
+    <div id="wn-empty" class="result-box">
+      <p class="result-label">Week number</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Pick a date to see its ISO week number and the Monday–Sunday range of that week.
+      </p>
+    </div>
+
+    <div id="wn-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">ISO week number</p>
+            <p
+              id="wn-out-value"
+              class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl"
+            >
+              --
+            </p>
+            <p id="wn-out-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#wn-copy-summary" label="Copy result" />
+        </div>
+        <p id="wn-copy-summary" class="sr-only"></p>
+
+        <p
+          id="wn-out-note"
+          class="mt-4 rounded-control border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm leading-relaxed text-ink"
+          hidden
+        ></p>
+
+        <dl class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="result-stat">
+            <dt class="result-label">ISO week-year</dt>
+            <dd id="wn-out-weekyear" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+          </div>
+          <div class="result-stat">
+            <dt class="result-label">Day of the year</dt>
+            <dd id="wn-out-dayofyear" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+          </div>
+          <div class="result-stat">
+            <dt class="result-label">Days remaining in the year</dt>
+            <dd id="wn-out-remaining" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+          </div>
+          <div class="result-stat">
+            <dt class="result-label">Weeks in ISO week-year</dt>
+            <dd id="wn-out-weeksinyear" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import {
+    dayOfYear,
+    daysInYear,
+    formatCivilDate,
+    isoWeek,
+    isoWeekRange,
+    parseISODate,
+    type DateParts,
+  } from "../lib/date-math";
+  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+
+  const dateInput = byId<HTMLInputElement>("wn-date");
+  const todayBtn = byId<HTMLButtonElement>("wn-today");
+  const errorEl = byId("wn-error");
+  const empty = byId("wn-empty");
+  const valid = byId("wn-valid");
+
+  const longDate = (parts: DateParts) =>
+    formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const shortDate = (parts: DateParts) =>
+    formatCivilDate(parts, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+  function plural(count: number, unit: string): string {
+    return `${count.toLocaleString("en-US")} ${unit}${count === 1 ? "" : "s"}`;
+  }
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function showEmpty(message: string) {
+    const body = empty?.querySelector("p:last-child");
+    if (body) body.textContent = message;
+    if (empty) empty.hidden = false;
+    if (valid) valid.hidden = true;
+  }
+
+  function calculate() {
+    if (!dateInput) return;
+    setError(null);
+    setInvalid(dateInput, false);
+
+    if (!dateInput.value) {
+      showEmpty("Pick a date to see its ISO week number and week range.");
+      return;
+    }
+
+    const date = parseISODate(dateInput.value);
+    if (!date) {
+      setInvalid(dateInput, true);
+      setError("That date isn't valid. Check the day and month and try again.");
+      showEmpty("Fix the highlighted date to see its week number.");
+      return;
+    }
+
+    const { week, year: weekYear } = isoWeek(date);
+    const range = isoWeekRange(date);
+    const totalDays = daysInYear(date.year);
+    const doy = dayOfYear(date);
+    const remaining = totalDays - doy;
+    // 28 December always falls in the last ISO week of its week-year.
+    const weeksInYear = isoWeek({ year: weekYear, month: 12, day: 28 }).week;
+
+    const weekText = `Week ${week}`;
+    setText(byId("wn-out-value"), weekText);
+    setText(
+      byId("wn-out-lead"),
+      `${longDate(date)} falls in ISO week ${week} of ${weekYear}. That week runs from ${shortDate(
+        range.start,
+      )} to ${shortDate(range.end)}.`,
+    );
+
+    const noteEl = byId("wn-out-note");
+    if (noteEl) {
+      if (weekYear !== date.year) {
+        noteEl.textContent = `Heads-up: this date is in calendar year ${date.year}, but its ISO week number belongs to week-year ${weekYear}. ISO weeks belong to the year that contains their Thursday: the first week of a year can begin in December of the previous year, and the last week can end in January of the next year.`;
+        noteEl.hidden = false;
+      } else if (week === 1 && range.start.year !== date.year) {
+        noteEl.textContent = `Week 1 of ${weekYear} starts on ${shortDate(range.start)} in ${range.start.year} and contains the first Thursday of the year.`;
+        noteEl.hidden = false;
+      } else {
+        noteEl.textContent = "";
+        noteEl.hidden = true;
+      }
+    }
+
+    setText(
+      byId("wn-out-weekyear"),
+      weekYear === date.year ? `${weekYear} (same as the calendar year)` : `${weekYear} (not ${date.year})`,
+    );
+    setText(byId("wn-out-dayofyear"), `Day ${doy} of ${totalDays}`);
+    setText(byId("wn-out-remaining"), `${plural(remaining, "day")} after this date`);
+    setText(
+      byId("wn-out-weeksinyear"),
+      `${weeksInYear} weeks (${week} of ${weeksInYear})`,
+    );
+
+    setText(
+      byId("wn-copy-summary"),
+      `${longDate(date)} is in ISO ${weekText}, week-year ${weekYear}. Week range: ${longDate(range.start)} to ${longDate(
+        range.end,
+      )}. Day ${doy} of ${totalDays}; ${weeksInYear} ISO weeks in ${weekYear}.`,
+    );
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  function setToday() {
+    if (dateInput) dateInput.value = localISODate();
+    calculate();
+  }
+
+  dateInput?.addEventListener("input", calculate);
+  todayBtn?.addEventListener("click", setToday);
+
+  setToday();
+</script>

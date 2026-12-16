@@ -10,7 +10,7 @@ import { site } from "@/data/site";
 import { categories } from "@/data/categories";
 import { tools } from "@/data/tools";
 
-const popularTools = tools.slice(0, 6);
+const popularTools = tools.filter((tool) => tool.featured).slice(0, 6);
 
 const jsonLd = {
   "@context": "https://schema.org",

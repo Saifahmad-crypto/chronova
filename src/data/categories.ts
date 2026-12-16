@@ -10,10 +10,19 @@ export type Category = {
 
 export type IconName =
   | "globe"
+  | "globe-lines"
+  | "clock"
   | "calendar-days"
-  | "timer"
-  | "users"
+  | "calendar-range"
+  | "calendar-plus"
+  | "calendar-clock"
   | "calendar-check"
+  | "timer"
+  | "hourglass"
+  | "alarm-clock"
+  | "users"
+  | "briefcase"
+  | "cake"
   | "code"
   | "sparkles";
 
@@ -23,63 +32,63 @@ export const categories: Category[] = [
     name: "World Time & Timezones",
     shortName: "World Time",
     description:
-      "Compare local times across cities and convert between timezones without the mental math.",
+      "Compare local times across cities and convert between IANA timezones, with daylight saving handled.",
     icon: "globe",
-    example: "City clocks & timezone converters",
+    example: "World clock, timezone converter & time difference",
   },
   {
     slug: "date-calculators",
     name: "Date Calculators",
     shortName: "Date Calculators",
     description:
-      "Work out durations, deadlines, and differences between any two dates in seconds.",
+      "Work out durations, deadlines, ages, and differences between dates — using calendar dates, independent of timezone.",
     icon: "calendar-days",
-    example: "Date difference & age calculators",
+    example: "Days between dates, age & business days",
   },
   {
     slug: "timers-clocks",
     name: "Timers & Clocks",
     shortName: "Timers & Clocks",
     description:
-      "Focused countdowns, stopwatches, and interval timers that stay out of your way.",
+      "A stopwatch, a countdown timer, and a date countdown — accurate even when the tab is in the background.",
     icon: "timer",
-    example: "Countdown timers & stopwatches",
+    example: "Stopwatch, timer & event countdown",
   },
   {
     slug: "meeting-scheduling",
     name: "Meeting & Scheduling",
     shortName: "Scheduling",
     description:
-      "Find the overlap between calendars and pick meeting times that work for everyone.",
+      "Overlay working hours across timezones and pick a meeting time that works for everyone.",
     icon: "users",
-    example: "Meeting planners & time overlap",
+    example: "Meeting planner & working-hour overlap",
   },
   {
     slug: "calendar-holidays",
     name: "Calendar & Holidays",
     shortName: "Calendar & Holidays",
     description:
-      "Browse calendars, week numbers, and public holidays for countries around the world.",
+      "Browse months, check ISO week numbers, and understand the calendar rules behind every date.",
     icon: "calendar-check",
-    example: "Holiday calendars & week numbers",
+    example: "Monthly calendar & ISO week numbers",
   },
   {
     slug: "developer-tools",
     name: "Timestamp & Developer Tools",
     shortName: "Developer Tools",
     description:
-      "Convert Unix timestamps, format ISO dates, and handle time in code with confidence.",
+      "Convert Unix timestamps to ISO dates and back, with explicit timezone handling for date inputs.",
     icon: "code",
-    example: "Unix timestamps & ISO 8601",
+    example: "Unix timestamp converter",
   },
   {
     slug: "personal-time",
     name: "Personal Time Utilities",
     shortName: "Personal Time",
     description:
-      "Small everyday helpers — sleep, routines, and time-of-day planning made simple.",
+      "Small everyday helpers for routines and time-of-day planning. New utilities are planned here.",
     icon: "sparkles",
-    example: "Sleep & routine planners",
+    example: "Coming in a future phase",
   },
 ];
 

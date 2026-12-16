@@ -1,0 +1,24 @@
+---
+import { Copy } from "@lucide/astro";
+
+interface Props {
+  /** CSS selector for an element whose text should be copied. */
+  target?: string;
+  /** Static text to copy instead of a target. */
+  value?: string;
+  label?: string;
+  class?: string;
+}
+
+const { target, value, label = "Copy", class: className } = Astro.props;
+---
+
+<button
+  type="button"
+  class:list={["btn-secondary px-2.5 py-1.5 text-xs", className]}
+  data-copy-target={target}
+  data-copy-value={value}
+>
+  <Copy class="size-3.5" aria-hidden="true" />
+  <span data-copy-label>{label}</span>
+</button>

@@ -32,10 +32,10 @@ export const footerColumns: { title: string; links: NavLink[] }[] = [
   {
     title: "Popular",
     links: [
-      { label: "World clock", href: "/tools/world-clock" },
-      { label: "Date difference", href: "/tools/date-difference" },
-      { label: "Countdown timer", href: "/tools/countdown-timer" },
-      { label: "Unix timestamp", href: "/tools/unix-timestamp" },
+      { label: "World clock", href: "/world-clock/" },
+      { label: "Timezone converter", href: "/timezone-converter/" },
+      { label: "Days between dates", href: "/days-between-dates/" },
+      { label: "Unix timestamp", href: "/unix-timestamp-converter/" },
     ],
   },
   {

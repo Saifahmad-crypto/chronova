@@ -1,0 +1,279 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="leap-year"
+  seoTitle="Leap Year Calculator — Check Any Year (Gregorian Rule)"
+  seoDescription="Check instantly whether any year is a leap year and see why, using the divisible-by-4, 100 and 400 rule. Includes days in the year, February length, and nearby leap years."
+  intro="Find out whether any year is a leap year — and exactly why. The calculator applies the Gregorian rule step by step (divisible by 4, century years only when divisible by 400), then shows what it means for the calendar: the length of the year and February, plus the leap years on either side."
+  howTo={[
+    "Type the year you want to check. The current year is filled in for you.",
+    "Read the headline verdict and the plain-language explanation beneath it.",
+    "Use the “Why” checklist to see how the year performs against each part of the rule.",
+    "Check the neighbouring leap years and the upcoming list — useful for spotting exceptions like 1900 and 2100.",
+  ]}
+  faqs={[
+    {
+      question: "What is the leap year rule?",
+      answer:
+        "A year is a leap year if it is divisible by 4, except for century years (divisible by 100), which are leap years only when they are also divisible by 400. So 2024 and 2028 are leap years, 1900 and 2100 are not, and 2000 and 2400 are.",
+    },
+    {
+      question: "Why is 1900 not a leap year?",
+      answer:
+        "Because 1900 is divisible by 100 but not by 400. The 100-year exception exists because a year is not exactly 365.25 days long — it is closer to 365.2422 days. Skipping three century leap days every 400 years keeps the calendar aligned with the seasons.",
+    },
+    {
+      question: "Which calendar does this use for years before 1582?",
+      answer:
+        "The proleptic Gregorian calendar — the same rule extended backwards, which is the standard for historical and astronomical date calculations. It is consistent with the ISO 8601 date system used elsewhere in Chronova.",
+    },
+    {
+      question: "How many days are in a leap year?",
+      answer:
+        "366 instead of 365, because February has 29 days instead of 28. The extra day is why leap-day birthdays exist and why dates after February shift weekday by two days instead of one from the previous year.",
+    },
+  ]}
+  related={["date-calculator", "days-between-dates", "week-number"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="ly-year" class="field-label">Year</label>
+        <input id="ly-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder="e.g. 2026" />
+      </div>
+      <button type="button" id="ly-reset" class="btn-secondary">Reset to this year</button>
+    </div>
+    <p class="field-hint">
+      Uses the Gregorian rule (divisible by 4, century years only when divisible by 400), extended
+      prolepticly for years 1–9999.
+    </p>
+    <p id="ly-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Leap year result">
+    <div id="ly-empty" class="result-box">
+      <p class="result-label">Result</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Enter a year to check whether it is a leap year.
+      </p>
+    </div>
+
+    <div id="ly-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Gregorian calendar</p>
+            <p id="ly-out-title" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
+              --
+            </p>
+            <p id="ly-out-explain" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#ly-copy-summary" label="Copy result" />
+        </div>
+        <p id="ly-copy-summary" class="sr-only"></p>
+      </div>
+
+      <div class="mt-4 grid gap-4 lg:grid-cols-2">
+        <div class="panel">
+          <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Why: the rule step by step</h2>
+          <ul id="ly-steps" class="mt-3 space-y-2.5"></ul>
+        </div>
+
+        <div class="panel">
+          <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">What it means</h2>
+          <dl class="mt-3 grid gap-3 sm:grid-cols-2">
+            <div class="result-stat">
+              <dt class="result-label">Days in the year</dt>
+              <dd id="ly-out-days" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+            </div>
+            <div class="result-stat">
+              <dt class="result-label">Days in February</dt>
+              <dd id="ly-out-feb" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+            </div>
+            <div class="result-stat">
+              <dt class="result-label">Previous leap year</dt>
+              <dd id="ly-out-prev" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+            </div>
+            <div class="result-stat">
+              <dt class="result-label">Next leap year</dt>
+              <dd id="ly-out-next" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="panel mt-4">
+        <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Upcoming leap years</h2>
+        <div id="ly-upcoming" class="mt-3 flex flex-wrap gap-2"></div>
+        <p id="ly-upcoming-note" class="mt-3 text-xs leading-relaxed text-ink-muted"></p>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import {
+    daysInMonth,
+    daysInYear,
+    isLeapYear,
+    nextLeapYear,
+    previousLeapYear,
+  } from "../lib/date-math";
+  import { byId, el, readInteger, setInvalid, setText } from "../lib/tool-ui";
+
+  const yearInput = byId<HTMLInputElement>("ly-year");
+  const resetBtn = byId<HTMLButtonElement>("ly-reset");
+  const errorEl = byId("ly-error");
+  const empty = byId("ly-empty");
+  const valid = byId("ly-valid");
+  const stepsEl = byId("ly-steps");
+
+  const MIN_YEAR = 1;
+  const MAX_YEAR = 9999;
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function showEmpty(message: string) {
+    const body = empty?.querySelector("p:last-child");
+    if (body) body.textContent = message;
+    if (empty) empty.hidden = false;
+    if (valid) valid.hidden = true;
+  }
+
+  function inRange(year: number): boolean {
+    return year >= MIN_YEAR && year <= MAX_YEAR;
+  }
+
+  function addStep(label: string, answer: boolean, detail: string) {
+    if (!stepsEl) return;
+    const item = el("li", "flex items-start justify-between gap-3");
+    const text = el("div", "min-w-0");
+    text.append(el("p", "text-sm font-medium text-ink", label));
+    text.append(el("p", "mt-0.5 text-xs leading-relaxed text-ink-muted", detail));
+    const badge = el(
+      "span",
+      answer ? "badge-accent shrink-0 tabular-nums" : "badge shrink-0 tabular-nums",
+      answer ? "Yes" : "No",
+    );
+    item.append(text, badge);
+    stepsEl.append(item);
+  }
+
+  function calculate() {
+    if (!yearInput) return;
+    setError(null);
+    setInvalid(yearInput, false);
+
+    if (yearInput.value.trim() === "") {
+      showEmpty("Enter a year — for example 2024 or 2026 — to check whether it is a leap year.");
+      return;
+    }
+
+    const year = readInteger(yearInput);
+    if (year === null) {
+      setInvalid(yearInput, true);
+      setError(`Enter a whole year between ${MIN_YEAR} and ${MAX_YEAR} — for example 2024.`);
+      showEmpty("Fix the year above to check it.");
+      return;
+    }
+    if (!inRange(year)) {
+      setInvalid(yearInput, true);
+      setError(
+        `Year ${year} is outside the supported range. Enter a year from ${MIN_YEAR} to ${MAX_YEAR}.`,
+      );
+      showEmpty("Fix the year above to check it.");
+      return;
+    }
+
+    const leap = isLeapYear(year);
+    const div4 = year % 4 === 0;
+    const div100 = year % 100 === 0;
+    const div400 = year % 400 === 0;
+
+    setText(byId("ly-out-title"), leap ? `${year} is a leap year` : `${year} is not a leap year`);
+
+    let explanation: string;
+    if (!div4) {
+      explanation = `${year} is not divisible by 4, so it is a common year with 365 days and 28 days in February.`;
+    } else if (div100 && div400) {
+      explanation = `${year} is divisible by 4 and is a century year — and because it is also divisible by 400, it is a leap year with 366 days and 29 days in February.`;
+    } else if (div100) {
+      explanation = `${year} is divisible by 4, but it is a century year that is not divisible by 400. Century years are only leap years when divisible by 400, so ${year} is a common year with 365 days.`;
+    } else {
+      explanation = `${year} is divisible by 4 and is not a century year, so it is a leap year with 366 days and 29 days in February.`;
+    }
+    setText(byId("ly-out-explain"), explanation);
+
+    if (stepsEl) {
+      stepsEl.replaceChildren();
+      addStep("Divisible by 4?", div4, `${year} ÷ 4 = ${(year / 4).toLocaleString("en-US")}${div4 ? "" : " remainder " + (year % 4)}`);
+      addStep(
+        "Divisible by 100? (century year)",
+        div100,
+        div100 ? `${year} is a century year, so the stricter rule applies.` : `${year} is not a century year, so divisibility by 4 decides it.`,
+      );
+      addStep(
+        "Divisible by 400? (century leap exception)",
+        div400,
+        div400 ? `${year} passes the century exception.` : div100 ? `${year} fails the century exception, so it is not a leap year.` : "Only matters for century years — this year is not one.",
+      );
+    }
+
+    setText(byId("ly-out-days"), `${daysInYear(year)} days`);
+    setText(byId("ly-out-feb"), `${daysInMonth(year, 2)} days`);
+
+    const previous = previousLeapYear(year);
+    const next = nextLeapYear(year);
+    setText(byId("ly-out-prev"), inRange(previous) ? String(previous) : "Before year 1");
+    setText(byId("ly-out-next"), inRange(next) ? String(next) : "After year 9999");
+
+    const upcoming: number[] = [];
+    let cursor = next;
+    while (upcoming.length < 5 && inRange(cursor)) {
+      upcoming.push(cursor);
+      cursor = nextLeapYear(cursor);
+    }
+    const upcomingEl = byId("ly-upcoming");
+    if (upcomingEl) {
+      upcomingEl.replaceChildren();
+      upcoming.forEach((value) => {
+        upcomingEl.append(el("span", "badge-accent tabular-nums", String(value)));
+      });
+      if (upcoming.length === 0) {
+        upcomingEl.append(el("span", "text-sm text-ink-secondary", "No later leap years fall within the supported range."));
+      }
+    }
+    const nearSkippedCentury = year >= 2097 && year <= 2103;
+    setText(
+      byId("ly-upcoming-note"),
+      nearSkippedCentury
+        ? "Notice the gap around 2100: century years not divisible by 400 are not leap years, which is why 2096 is followed by 2104."
+        : "Century years such as 1900 or 2100 are skipped because they are not divisible by 400 — which is why 2096 is followed by 2104, not 2100.",
+    );
+
+    setText(
+      byId("ly-copy-summary"),
+      `${year} is ${leap ? "" : "not "}a leap year — ${daysInYear(year)} days, February has ${daysInMonth(year, 2)} days. Divisible by 4: ${div4 ? "yes" : "no"}; by 100: ${div100 ? "yes" : "no"}; by 400: ${div400 ? "yes" : "no"}.`,
+    );
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  function resetToThisYear() {
+    if (yearInput) yearInput.value = String(new Date().getFullYear());
+    calculate();
+  }
+
+  yearInput?.addEventListener("input", calculate);
+  resetBtn?.addEventListener("click", resetToThisYear);
+
+  resetToThisYear();
+</script>

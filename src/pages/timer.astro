@@ -1,0 +1,442 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+
+const presets = [
+  { label: "1 min", seconds: 60 },
+  { label: "3 min", seconds: 180 },
+  { label: "5 min", seconds: 300 },
+  { label: "10 min", seconds: 600 },
+  { label: "15 min", seconds: 900 },
+  { label: "25 min", seconds: 1500 },
+  { label: "30 min", seconds: 1800 },
+  { label: "1 hour", seconds: 3600 },
+];
+---
+
+<ToolLayout
+  slug="timer"
+  seoTitle="Online Timer — Countdown Timer with Alarm & Presets"
+  seoDescription="A free online countdown timer with hours, minutes and seconds, quick presets, pause and resume. Timestamp-based so it stays accurate in background tabs, with a sound when time is up."
+  intro="Set a countdown timer in hours, minutes, and seconds — or tap a preset like 5 or 25 minutes — then start, pause, resume, and reset as needed. Remaining time is always recalculated from the target finish timestamp, so the countdown stays accurate even when the tab sits in the background, and a built-in alarm sounds when time runs out."
+  howTo={[
+    "Enter hours, minutes, and seconds — or tap a preset such as 5 min or 25 min — then press Start.",
+    "Press Pause to hold the countdown and Resume to carry on from the same remaining time. The progress bar shows how much of the timer has elapsed.",
+    "You can adjust the duration fields while the timer is idle, paused after a reset, or finished. Reset returns the timer to the duration currently in the fields.",
+    "When the countdown reaches zero the display shows “Time's up”, a beep sounds, and the page announces that the timer has finished.",
+  ]}
+  faqs={[
+    {
+      question: "Does the timer keep running accurately in a background tab?",
+      answer:
+        "Yes, for the time remaining. Instead of subtracting a fixed amount every tick, the timer stores the exact finish timestamp when you press Start or Resume and recomputes the remaining duration from the clock on every update. Browsers slow down timers in hidden tabs, so the alarm sound itself may play a moment late if the tab has been hidden for a long time, but the remaining time shown on your return — and the completion state — is always correct.",
+    },
+    {
+      question: "Why didn't I hear a sound when the timer finished?",
+      answer:
+        "The alarm uses the Web Audio API and needs the page to have been interacted with (pressing Start counts) and the device volume to be up. Browsers may also mute audio for tabs that have never been clicked or if the sound is blocked by the operating system. The on-screen “Time's up” message always appears regardless of sound.",
+    },
+    {
+      question: "What happens if I change the time fields while a timer is running?",
+      answer:
+        "The duration fields and presets are disabled while a timer is running or paused, so the active countdown cannot change underneath you. Press Reset to stop it and unlock the fields — the timer then loads whatever duration is in the fields.",
+    },
+    {
+      question: "How long can the timer run?",
+      answer:
+        "Up to 99 hours, 59 minutes, and 59 seconds. You can type a large number into the minutes field — for example 90 minutes — and it is accepted and counted correctly as long as the total stays within that limit.",
+    },
+  ]}
+  related={["countdown", "stopwatch", "meeting-planner"]}
+>
+  <div class="panel">
+    <fieldset>
+      <legend class="field-label">Timer duration</legend>
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label for="tm-hours" class="mb-1 block text-xs font-medium text-ink-muted">Hours</label>
+          <input id="tm-hours" type="number" class="input tabular-nums" min="0" max="99" step="1" inputmode="numeric" value="0" />
+        </div>
+        <div>
+          <label for="tm-minutes" class="mb-1 block text-xs font-medium text-ink-muted">Minutes</label>
+          <input id="tm-minutes" type="number" class="input tabular-nums" min="0" max="9999" step="1" inputmode="numeric" value="5" />
+        </div>
+        <div>
+          <label for="tm-seconds" class="mb-1 block text-xs font-medium text-ink-muted">Seconds</label>
+          <input id="tm-seconds" type="number" class="input tabular-nums" min="0" max="9999" step="1" inputmode="numeric" value="0" />
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="mt-4">
+      <p class="field-label">Quick presets</p>
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Timer presets">
+        {
+          presets.map((preset) => (
+            <button
+              type="button"
+              data-tm-preset={preset.seconds}
+              class="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {preset.label}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <p id="tm-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <div class="panel mt-5">
+    <div class="flex flex-col items-center py-5 text-center sm:py-7">
+      <p id="tm-status" class="result-label">Ready</p>
+      <p
+        id="tm-display"
+        role="timer"
+        aria-label="Time remaining"
+        class="mt-3 font-mono text-5xl font-semibold leading-none tracking-[-0.04em] text-ink tabular-nums sm:text-7xl"
+      >
+        00:05:00
+      </p>
+      <div
+        id="tm-progress"
+        class="mt-6 h-2 w-full max-w-md overflow-hidden rounded-full bg-surface-subtle"
+        role="progressbar"
+        aria-label="Timer progress"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+      >
+        <div id="tm-progress-bar" class="h-full w-0 rounded-full bg-accent transition-[width] duration-150 ease-linear"></div>
+      </div>
+      <p id="tm-finished" class="mt-4 rounded-control border border-accent-line bg-accent-soft px-4 py-2 text-sm font-medium text-accent-strong" role="status" hidden>
+        Time's up! The timer has finished.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
+      <button type="button" id="tm-toggle" class="btn-primary min-w-28">Start</button>
+      <button type="button" id="tm-reset" class="btn-secondary min-w-28">Reset</button>
+    </div>
+    <p class="mt-3 text-center text-xs text-ink-muted">
+      Remaining time is computed from the finish timestamp, so it stays accurate in inactive tabs.
+    </p>
+  </div>
+</ToolLayout>
+
+<script>
+  import { byId, pad2 } from "../lib/tool-ui";
+
+  type TimerState = "idle" | "running" | "paused" | "finished";
+
+  const MAX_TOTAL_SECONDS = 99 * 3600 + 59 * 60 + 59; // 99:59:59
+
+  const hoursInput = byId<HTMLInputElement>("tm-hours");
+  const minutesInput = byId<HTMLInputElement>("tm-minutes");
+  const secondsInput = byId<HTMLInputElement>("tm-seconds");
+  const durationInputs = [hoursInput, minutesInput, secondsInput].filter(
+    (input): input is HTMLInputElement => input !== null,
+  );
+  const presetButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-tm-preset]"));
+  const display = byId("tm-display");
+  const statusEl = byId("tm-status");
+  const progress = byId("tm-progress");
+  const progressBar = byId("tm-progress-bar");
+  const finishedEl = byId("tm-finished");
+  const errorEl = byId("tm-error");
+  const toggleBtn = byId<HTMLButtonElement>("tm-toggle");
+  const resetBtn = byId<HTMLButtonElement>("tm-reset");
+  const announcer = byId("tool-announcer");
+
+  let state: TimerState = "idle";
+  let totalMs = 5 * 60_000;
+  let remainingMs = totalMs;
+  let endAt = 0;
+  let intervalId = 0;
+  let lastDisplay = "";
+
+  function announce(message: string): void {
+    if (!announcer) return;
+    announcer.textContent = "";
+    window.setTimeout(() => {
+      announcer.textContent = message;
+    }, 30);
+  }
+
+  function now(): number {
+    return typeof performance !== "undefined" ? performance.now() : Date.now();
+  }
+
+  function formatRemaining(ms: number): string {
+    const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
+  }
+
+  function setError(message: string | null, invalidInputs: HTMLInputElement[] = []): void {
+    if (errorEl) {
+      errorEl.textContent = message ?? "";
+      errorEl.hidden = !message;
+    }
+    durationInputs.forEach((input) => {
+      if (invalidInputs.includes(input)) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+    });
+  }
+
+  /** Reads the duration fields; returns seconds or an error message. */
+  function readDuration(): { seconds: number } | { error: string; fields: HTMLInputElement[] } {
+    const values: number[] = [];
+    const badFields: HTMLInputElement[] = [];
+
+    for (const input of durationInputs) {
+      const raw = input.value.trim();
+      if (raw === "") {
+        values.push(0);
+        continue;
+      }
+      const value = Number(raw);
+      if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
+        badFields.push(input);
+        values.push(0);
+      } else {
+        values.push(value);
+      }
+    }
+
+    if (badFields.length > 0) {
+      return {
+        error: "Use whole numbers of hours, minutes, and seconds — 0 or more.",
+        fields: badFields,
+      };
+    }
+
+    const [hours = 0, minutes = 0, seconds = 0] = values;
+    const totalSeconds = hours * 3600 + minutes * 60 + seconds;
+    if (totalSeconds <= 0) {
+      return {
+        error: "Enter a duration greater than zero, or choose a preset.",
+        fields: durationInputs,
+      };
+    }
+    if (totalSeconds > MAX_TOTAL_SECONDS) {
+      return {
+        error: "Timers can be at most 99 hours, 59 minutes, and 59 seconds long.",
+        fields: durationInputs,
+      };
+    }
+    return { seconds: totalSeconds };
+  }
+
+  function render(): void {
+    const text = formatRemaining(remainingMs);
+    if (display && text !== lastDisplay) {
+      display.textContent = text;
+      lastDisplay = text;
+    }
+
+    const elapsedFraction = totalMs > 0 ? Math.min(1, Math.max(0, 1 - remainingMs / totalMs)) : 0;
+    const percent = Math.round(elapsedFraction * 100);
+    if (progressBar) progressBar.style.width = `${(elapsedFraction * 100).toFixed(2)}%`;
+    if (progress) progress.setAttribute("aria-valuenow", String(percent));
+
+    if (toggleBtn) {
+      toggleBtn.textContent =
+        state === "running" ? "Pause" : state === "paused" ? "Resume" : state === "finished" ? "Start again" : "Start";
+    }
+    if (statusEl) {
+      statusEl.textContent =
+        state === "running"
+          ? "Counting down"
+          : state === "paused"
+            ? "Paused"
+            : state === "finished"
+              ? "Finished"
+              : "Ready";
+    }
+    if (finishedEl) finishedEl.hidden = state !== "finished";
+
+    const lockInputs = state === "running" || state === "paused";
+    durationInputs.forEach((input) => {
+      input.disabled = lockInputs;
+    });
+    presetButtons.forEach((button) => {
+      button.disabled = lockInputs;
+    });
+  }
+
+  function stopInterval(): void {
+    if (intervalId) {
+      window.clearInterval(intervalId);
+      intervalId = 0;
+    }
+  }
+
+  function startInterval(): void {
+    stopInterval();
+    intervalId = window.setInterval(tick, 100);
+  }
+
+  function beep(): void {
+    try {
+      const AudioCtor =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtor) return;
+      const ctx = new AudioCtor();
+      void ctx.resume();
+      const start = ctx.currentTime + 0.03;
+      // Three short pulses, clearly audible but not harsh.
+      [0, 0.38, 0.76].forEach((offset) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, start + offset);
+        gain.gain.exponentialRampToValueAtTime(0.28, start + offset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start + offset);
+        osc.stop(start + offset + 0.32);
+      });
+      window.setTimeout(() => {
+        void ctx.close().catch(() => undefined);
+      }, 2000);
+    } catch {
+      /* Sound is a nice-to-have; the visual + screen-reader alert still fire. */
+    }
+  }
+
+  function finish(): void {
+    stopInterval();
+    remainingMs = 0;
+    state = "finished";
+    render();
+    beep();
+    announce(`Timer finished. Time's up!`);
+  }
+
+  function tick(): void {
+    if (state !== "running") return;
+    remainingMs = Math.max(0, endAt - now());
+    if (remainingMs <= 0) {
+      finish();
+      return;
+    }
+    render();
+  }
+
+  function beginRunning(): void {
+    state = "running";
+    endAt = now() + remainingMs;
+    setError(null);
+    render();
+    startInterval();
+  }
+
+  toggleBtn?.addEventListener("click", () => {
+    if (state === "running") {
+      remainingMs = Math.max(0, endAt - now());
+      stopInterval();
+      if (remainingMs <= 0) {
+        finish();
+        return;
+      }
+      state = "paused";
+      render();
+      announce(`Timer paused with ${formatRemaining(remainingMs)} remaining`);
+      return;
+    }
+
+    if (state === "paused") {
+      beginRunning();
+      announce("Timer resumed");
+      return;
+    }
+
+    if (state === "finished") {
+      remainingMs = totalMs;
+      beginRunning();
+      announce(`Timer restarted for ${formatRemaining(totalMs)}`);
+      return;
+    }
+
+    // Idle: read the duration fields.
+    const duration = readDuration();
+    if ("error" in duration) {
+      setError(duration.error, duration.fields);
+      return;
+    }
+    setError(null);
+    totalMs = duration.seconds * 1000;
+    remainingMs = totalMs;
+    beginRunning();
+    announce(`Timer started for ${formatRemaining(totalMs)}`);
+  });
+
+  function resetTimer(): void {
+    stopInterval();
+    state = "idle";
+    const duration = readDuration();
+    if ("error" in duration) {
+      // Keep the last valid duration when the fields aren't usable yet.
+      setError(null);
+      remainingMs = totalMs;
+    } else {
+      setError(null);
+      totalMs = duration.seconds * 1000;
+      remainingMs = totalMs;
+    }
+    render();
+    announce("Timer reset");
+  }
+
+  resetBtn?.addEventListener("click", resetTimer);
+
+  presetButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      if (state === "running" || state === "paused") return;
+      const seconds = Number(button.dataset.tmPreset);
+      if (!Number.isFinite(seconds)) return;
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const secs = seconds % 60;
+      if (hoursInput) hoursInput.value = String(hours);
+      if (minutesInput) minutesInput.value = String(minutes);
+      if (secondsInput) secondsInput.value = String(secs);
+      totalMs = seconds * 1000;
+      remainingMs = totalMs;
+      state = "idle";
+      stopInterval();
+      setError(null);
+      render();
+      announce(`${formatRemaining(totalMs)} timer set`);
+    });
+  });
+
+  // Editing the fields while idle or finished updates the previewed duration.
+  function onFieldInput(): void {
+    if (state === "running" || state === "paused") return;
+    const duration = readDuration();
+    if ("error" in duration) {
+      const result = duration as { error: string; fields: HTMLInputElement[] };
+      setError(result.error, result.fields);
+      return;
+    }
+    setError(null);
+    totalMs = duration.seconds * 1000;
+    remainingMs = totalMs;
+    state = "idle";
+    render();
+  }
+  durationInputs.forEach((input) => input.addEventListener("input", onFieldInput));
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state === "running") tick();
+  });
+
+  render();
+</script>

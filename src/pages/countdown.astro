@@ -1,0 +1,398 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="countdown"
+  seoTitle="Countdown Timer — Days, Hours, Minutes to Any Date"
+  seoDescription="Count down the days, hours, minutes and seconds to any future date and time. Name your event, see a live countdown, and get an alert when it reaches zero."
+  intro="Count down to a birthday, launch, holiday, deadline, or any other moment. Enter the target date and time in your local timezone, optionally name the event, and watch the days, hours, minutes, and seconds tick down. The countdown is calculated from the target timestamp on every update, so it stays exact across tab switches and clock changes."
+  howTo={[
+    "Type an optional event name, such as “Trip to Tokyo”, so the countdown is labelled.",
+    "Choose the target date and time in your local timezone — the detected timezone is shown under the fields. The Next New Year button fills in a quick example.",
+    "Read the live countdown in days, hours, minutes, and seconds. It updates four times a second and stays accurate when you come back to the tab.",
+    "When the target moment arrives, the countdown switches to a finished message and announces it.",
+  ]}
+  faqs={[
+    {
+      question: "Which timezone is the target time in?",
+      answer:
+        "The target date and time are interpreted in your browser's local timezone, which is detected and displayed beneath the fields (for example Asia/Kolkata). Because it uses your real IANA timezone, daylight saving is handled for that date — including warning you if the chosen local time is skipped or repeated by a clock change.",
+    },
+    {
+      question: "How is the countdown kept accurate?",
+      answer:
+        "Each update subtracts the current timestamp from the fixed target timestamp, instead of decrementing a stored number. Browsers slow down timers in hidden tabs, but the calculation uses the real clock, so the numbers are correct the moment the tab is visible again and the finished state triggers as soon as the target time passes.",
+    },
+    {
+      question: "What happens when the countdown reaches zero?",
+      answer:
+        "The four counters are replaced by a message saying the event has arrived, the moment is announced to screen readers, and the status changes. You can then enter a new target date to start another countdown.",
+    },
+    {
+      question: "Is the countdown saved if I close the tab?",
+      answer:
+        "No. The event name and target are not stored, so the form resets to the next New Year the next time you open the page. Nothing is sent anywhere — the countdown runs entirely in your browser.",
+    },
+  ]}
+  related={["timer", "stopwatch", "days-between-dates"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="cd-name" class="field-label">
+          Event name <span class="font-normal text-ink-muted">(optional)</span>
+        </label>
+        <input
+          id="cd-name"
+          type="text"
+          class="input"
+          maxlength="60"
+          placeholder="New Year"
+          autocomplete="off"
+        />
+      </div>
+      <div>
+        <label for="cd-date" class="field-label">Target date</label>
+        <input id="cd-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+    </div>
+
+    <div class="mt-4 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="cd-time" class="field-label">Target time (24-hour)</label>
+        <input id="cd-time" type="time" class="input" step="60" />
+      </div>
+      <button type="button" id="cd-newyear" class="btn-secondary">Next New Year</button>
+    </div>
+
+    <p class="field-hint">
+      Times are in your browser's timezone:
+      <span id="cd-zone" class="font-medium text-ink-secondary">detecting…</span>
+    </p>
+    <p id="cd-error" class="field-error" role="alert" hidden></p>
+
+    <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
+      <button type="button" id="cd-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset to New Year</button>
+      <span class="text-xs text-ink-muted">Updates four times a second.</span>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Countdown result">
+    <div id="cd-empty" class="result-box">
+      <p class="result-label">Countdown</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Choose a future date and time to start the countdown.
+      </p>
+    </div>
+
+    <div id="cd-valid" class="result-box" hidden>
+      <p class="result-label">Countdown to <span id="cd-out-event"></span></p>
+      <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="result-stat text-center sm:text-left">
+          <p id="cd-days" class="text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">0</p>
+          <p class="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-ink-muted">Days</p>
+        </div>
+        <div class="result-stat text-center sm:text-left">
+          <p id="cd-hours" class="text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">00</p>
+          <p class="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-ink-muted">Hours</p>
+        </div>
+        <div class="result-stat text-center sm:text-left">
+          <p id="cd-minutes" class="text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">00</p>
+          <p class="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-ink-muted">Minutes</p>
+        </div>
+        <div class="result-stat text-center sm:text-left">
+          <p id="cd-seconds" class="text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">00</p>
+          <p class="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-ink-muted">Seconds</p>
+        </div>
+      </div>
+      <p id="cd-out-target" class="mt-4 text-sm text-ink-secondary"></p>
+      <p id="cd-out-note" class="mt-1.5 text-xs leading-relaxed text-amber-700" hidden></p>
+    </div>
+
+    <div id="cd-done" class="result-box" hidden>
+      <p class="result-label">The wait is over</p>
+      <p id="cd-done-title" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl"></p>
+      <p id="cd-done-target" class="mt-2 text-sm text-ink-secondary"></p>
+      <p class="mt-3 text-sm text-ink-muted">
+        Enter a new future date and time above to start another countdown.
+      </p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { formatCivilDate, parseISODate, toISO, type DateParts } from "../lib/date-math";
+  import {
+    formatInZone,
+    getLocalTimeZone,
+    resolveWallTime,
+    type WallTimeInput,
+  } from "../lib/timezone";
+  import { byId, parseHHMM, setInvalid, setText } from "../lib/tool-ui";
+
+  const nameInput = byId<HTMLInputElement>("cd-name");
+  const dateInput = byId<HTMLInputElement>("cd-date");
+  const timeInput = byId<HTMLInputElement>("cd-time");
+  const newYearBtn = byId<HTMLButtonElement>("cd-newyear");
+  const resetBtn = byId<HTMLButtonElement>("cd-reset");
+  const errorEl = byId("cd-error");
+  const zoneLabel = byId("cd-zone");
+
+  const states = {
+    empty: byId("cd-empty"),
+    valid: byId("cd-valid"),
+    done: byId("cd-done"),
+  };
+  const announcer = byId("tool-announcer");
+  const localZone = getLocalTimeZone();
+
+  let targetMs: number | null = null;
+  let targetDate: Date | null = null;
+  let eventName = "New Year";
+  let intervalId = 0;
+  let finishedAnnounced = false;
+  let stateName: keyof typeof states = "empty";
+
+  setText(zoneLabel, localZone);
+
+  function announce(message: string): void {
+    if (!announcer) return;
+    announcer.textContent = "";
+    window.setTimeout(() => {
+      announcer.textContent = message;
+    }, 30);
+  }
+
+  function showState(name: keyof typeof states): void {
+    stateName = name;
+    (Object.keys(states) as Array<keyof typeof states>).forEach((key) => {
+      const node = states[key];
+      if (node) node.hidden = key !== name;
+    });
+  }
+
+  function setEmptyMessage(message: string): void {
+    const body = states.empty?.querySelector("p:last-child");
+    if (body) body.textContent = message;
+  }
+
+  function setError(message: string | null, field?: HTMLElement | null): void {
+    if (errorEl) {
+      errorEl.textContent = message ?? "";
+      errorEl.hidden = !message;
+    }
+    setInvalid(dateInput, field === dateInput);
+    setInvalid(timeInput, field === timeInput);
+  }
+
+  function stopTicking(): void {
+    if (intervalId) {
+      window.clearInterval(intervalId);
+      intervalId = 0;
+    }
+  }
+
+  function formatTargetText(instant: Date, date: DateParts, zone: string): string {
+    const dateLabel = formatCivilDate(date, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+    return `${dateLabel} at ${formatInZone(instant, zone, {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    })} (${zone})`;
+  }
+
+  function renderDone(): void {
+    if (!targetDate) return;
+    const name = eventName || "Your event";
+    setText(byId("cd-done-title"), `${name} has arrived.`);
+    setText(
+      byId("cd-done-target"),
+      targetDate
+        ? `Target moment: ${formatInZone(targetDate, localZone, {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hourCycle: "h23",
+          })} (${localZone})`
+        : "",
+    );
+    showState("done");
+  }
+
+  function updateCounters(remainingMs: number): void {
+    const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+    const days = Math.floor(totalSeconds / 86_400);
+    const hours = Math.floor((totalSeconds % 86_400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    setText(byId("cd-days"), days.toLocaleString("en-US"));
+    setText(byId("cd-hours"), String(hours).padStart(2, "0"));
+    setText(byId("cd-minutes"), String(minutes).padStart(2, "0"));
+    setText(byId("cd-seconds"), String(seconds).padStart(2, "0"));
+  }
+
+  function tick(): void {
+    if (targetMs === null) return;
+    const remaining = targetMs - Date.now();
+    if (remaining <= 0) {
+      if (stateName !== "done") {
+        stopTicking();
+        updateCounters(0);
+        renderDone();
+        if (!finishedAnnounced) {
+          finishedAnnounced = true;
+          announce(`${eventName || "The countdown"} has arrived. The countdown has finished.`);
+        }
+      }
+      return;
+    }
+    stateName = "valid";
+    updateCounters(remaining);
+  }
+
+  function applyTarget(): void {
+    // Called whenever the inputs change.
+    stopTicking();
+    finishedAnnounced = false;
+    setError(null);
+
+    const dateRaw = dateInput?.value ?? "";
+    const timeRaw = timeInput?.value ?? "";
+    const typedName = nameInput?.value.trim() ?? "";
+
+    if (!dateRaw || !timeRaw) {
+      targetMs = null;
+      targetDate = null;
+      showState("empty");
+      setEmptyMessage(
+        "Enter both a target date and time — or press “Next New Year” — to start the countdown.",
+      );
+      return;
+    }
+
+    const date = parseISODate(dateRaw);
+    if (!date) {
+      targetMs = null;
+      targetDate = null;
+      setError("That date isn't valid. Check the day and month and try again.", dateInput);
+      showState("empty");
+      setEmptyMessage("Fix the highlighted date to see the countdown.");
+      return;
+    }
+
+    const time = parseHHMM(timeRaw);
+    if (!time) {
+      targetMs = null;
+      targetDate = null;
+      setError("Enter a valid time in 24-hour format (HH:MM).", timeInput);
+      showState("empty");
+      setEmptyMessage("Fix the highlighted time to see the countdown.");
+      return;
+    }
+
+    const wall: WallTimeInput = {
+      year: date.year,
+      month: date.month,
+      day: date.day,
+      hour: time.hour,
+      minute: time.minute,
+      second: time.second,
+    };
+    const resolved = resolveWallTime(wall, localZone);
+
+    if (resolved.status === "nonexistent") {
+      targetMs = null;
+      targetDate = null;
+      setError(
+        `${String(time.hour).padStart(2, "0")}:${String(time.minute).padStart(2, "0")} doesn't exist on that date in ${localZone} — clocks jump forward and skip that hour for daylight saving. Pick a time outside the skipped hour.`,
+        timeInput,
+      );
+      showState("empty");
+      setEmptyMessage("That local time is skipped by a daylight-saving change. Choose another time.");
+      return;
+    }
+
+    const instant = resolved.status === "valid" ? resolved.date : resolved.candidates[0].date;
+
+    // A local time repeated during fall-back: count to the first occurrence and say so.
+    const noteEl = byId("cd-out-note");
+    if (noteEl) {
+      if (resolved.status === "ambiguous") {
+        const offsets = resolved.candidates
+          .map((candidate) => {
+            const offsetMinutes = candidate.offsetMinutes;
+            const sign = offsetMinutes >= 0 ? "+" : "-";
+            const abs = Math.abs(offsetMinutes);
+            return `UTC${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+          })
+          .join(" and ");
+        noteEl.textContent = `This local time happens twice on that date when clocks go back (${offsets}). The countdown targets the first occurrence.`;
+        noteEl.hidden = false;
+      } else {
+        noteEl.textContent = "";
+        noteEl.hidden = true;
+      }
+    }
+
+    eventName = typedName || "your event";
+    setText(byId("cd-out-event"), eventName === "your event" ? "your event" : eventName);
+
+    const remaining = instant.getTime() - Date.now();
+    if (remaining <= 0) {
+      targetMs = null;
+      targetDate = null;
+      showState("empty");
+      setEmptyMessage(
+        "That date and time is in the past. Choose a future date and time to start a countdown.",
+      );
+      return;
+    }
+
+    targetMs = instant.getTime();
+    targetDate = instant;
+    setText(
+      byId("cd-out-target"),
+      `Target: ${formatTargetText(instant, date, localZone)}`,
+    );
+    showState("valid");
+    updateCounters(remaining);
+    intervalId = window.setInterval(tick, 250);
+  }
+
+  function fillNewYear(): void {
+    const now = new Date();
+    const nextYear = now.getFullYear() + 1;
+    const target: DateParts = { year: nextYear, month: 1, day: 1 };
+    if (dateInput) dateInput.value = toISO(target);
+    if (timeInput) timeInput.value = "00:00";
+    if (nameInput) nameInput.value = "New Year";
+  }
+
+  function resetToNewYear(): void {
+    fillNewYear();
+    applyTarget();
+  }
+
+  nameInput?.addEventListener("input", applyTarget);
+  dateInput?.addEventListener("input", applyTarget);
+  timeInput?.addEventListener("input", applyTarget);
+  newYearBtn?.addEventListener("click", resetToNewYear);
+  resetBtn?.addEventListener("click", resetToNewYear);
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && targetMs !== null) tick();
+  });
+
+  resetToNewYear();
+</script>

@@ -1,0 +1,45 @@
+---
+import { cities } from "@/lib/cities";
+import { formatZoneLabel, getTimeZones } from "@/lib/timezone";
+
+interface Props {
+  id: string;
+  selected?: string;
+  /** Include the full IANA list in an "All timezones" group. Default true. */
+  all?: boolean;
+  ariaLabel?: string;
+}
+
+const { id, selected = "UTC", all = true, ariaLabel } = Astro.props;
+
+const seen = new Set<string>();
+const popular = cities.filter((city) => {
+  if (seen.has(city.timeZone)) return false;
+  seen.add(city.timeZone);
+  return true;
+});
+const zones = all ? getTimeZones().filter((zone) => !seen.has(zone)) : [];
+---
+
+<select id={id} class="input" aria-label={ariaLabel}>
+  <optgroup label="Popular cities">
+    {
+      popular.map((city) => (
+        <option value={city.timeZone} selected={city.timeZone === selected}>
+          {city.city} — {city.country}
+        </option>
+      ))
+    }
+  </optgroup>
+  {
+    zones.length > 0 && (
+      <optgroup label="All IANA timezones">
+        {zones.map((zone) => (
+          <option value={zone} selected={zone === selected}>
+            {formatZoneLabel(zone)}
+          </option>
+        ))}
+      </optgroup>
+    )
+  }
+</select>

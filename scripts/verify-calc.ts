@@ -1,0 +1,349 @@
+/**
+ * Calculation test-suite for Chronova's shared date/time libraries.
+ * Run with: npm test
+ */
+import assert from "node:assert/strict";
+import {
+  addDays,
+  addMonths,
+  addYears,
+  businessDaysBetween,
+  calculateAge,
+  calendarSpan,
+  dayOfYear,
+  daysInMonth,
+  daysInYear,
+  diffDays,
+  formatCivilDate,
+  isLeapYear,
+  isoWeek,
+  isoWeekRange,
+  nextLeapYear,
+  parseDateList,
+  parseISODate,
+  previousLeapYear,
+  toISO,
+} from "../src/lib/date-math.ts";
+import {
+  convertWallTime,
+  formatMinutesDuration,
+  formatOffsetLabel,
+  getOffsetMinutes,
+  getZonedParts,
+  resolveWallTime,
+} from "../src/lib/timezone.ts";
+
+let passed = 0;
+function check(name: string, fn: () => void) {
+  try {
+    fn();
+    passed += 1;
+  } catch (error) {
+    console.error(`FAIL: ${name}`);
+    throw error;
+  }
+}
+
+// ---------------------------------------------------------------- date basis
+check("leap year rules", () => {
+  assert.equal(isLeapYear(2024), true);
+  assert.equal(isLeapYear(2023), false);
+  assert.equal(isLeapYear(2000), true);
+  assert.equal(isLeapYear(1900), false);
+  assert.equal(isLeapYear(2100), false);
+  assert.equal(isLeapYear(2400), true);
+});
+
+check("days in month / year", () => {
+  assert.equal(daysInMonth(2024, 2), 29);
+  assert.equal(daysInMonth(2023, 2), 28);
+  assert.equal(daysInMonth(1900, 2), 28);
+  assert.equal(daysInMonth(2000, 2), 29);
+  assert.equal(daysInMonth(2026, 12), 31);
+  assert.equal(daysInYear(2024), 366);
+  assert.equal(daysInYear(2026), 365);
+});
+
+check("ISO date parsing rejects impossible dates", () => {
+  assert.equal(parseISODate("2024-02-29")?.day, 29);
+  assert.equal(parseISODate("2023-02-29"), null);
+  assert.equal(parseISODate("2026-04-31"), null);
+  assert.equal(parseISODate("2026-13-01"), null);
+  assert.equal(parseISODate("2026-00-10"), null);
+  assert.equal(parseISODate("2026-1-5"), null);
+  assert.equal(parseISODate(""), null);
+  assert.equal(parseISODate("not-a-date"), null);
+  assert.equal(toISO({ year: 2024, month: 2, day: 9 }), "2024-02-09");
+});
+
+// ---------------------------------------------------------------- arithmetic
+check("addDays across leap day and year boundaries", () => {
+  assert.deepEqual(addDays({ year: 2024, month: 2, day: 28 }, 1), { year: 2024, month: 2, day: 29 });
+  assert.deepEqual(addDays({ year: 2024, month: 2, day: 28 }, 2), { year: 2024, month: 3, day: 1 });
+  assert.deepEqual(addDays({ year: 2023, month: 12, day: 31 }, 1), { year: 2024, month: 1, day: 1 });
+  assert.deepEqual(addDays({ year: 2024, month: 1, day: 1 }, -1), { year: 2023, month: 12, day: 31 });
+  assert.deepEqual(addDays({ year: 2024, month: 3, day: 1 }, -1), { year: 2024, month: 2, day: 29 });
+});
+
+check("addMonths clamps month-end and handles negative offsets", () => {
+  assert.deepEqual(addMonths({ year: 2024, month: 1, day: 31 }, 1), { year: 2024, month: 2, day: 29 });
+  assert.deepEqual(addMonths({ year: 2023, month: 1, day: 31 }, 1), { year: 2023, month: 2, day: 28 });
+  assert.deepEqual(addMonths({ year: 2024, month: 3, day: 31 }, -1), { year: 2024, month: 2, day: 29 });
+  assert.deepEqual(addMonths({ year: 2024, month: 1, day: 15 }, -2), { year: 2023, month: 11, day: 15 });
+  assert.deepEqual(addMonths({ year: 2024, month: 12, day: 15 }, 1), { year: 2025, month: 1, day: 15 });
+  assert.deepEqual(addMonths({ year: 2024, month: 1, day: 15 }, -13), { year: 2022, month: 12, day: 15 });
+  assert.deepEqual(addMonths({ year: 2024, month: 5, day: 31 }, 1), { year: 2024, month: 6, day: 30 });
+});
+
+check("addYears handles leap day", () => {
+  assert.deepEqual(addYears({ year: 2024, month: 2, day: 29 }, 1), { year: 2025, month: 2, day: 28 });
+  assert.deepEqual(addYears({ year: 2024, month: 2, day: 29 }, 4), { year: 2028, month: 2, day: 29 });
+  assert.deepEqual(addYears({ year: 2024, month: 2, day: 29 }, -1), { year: 2023, month: 2, day: 28 });
+});
+
+check("diffDays direction and leap-year lengths", () => {
+  assert.equal(diffDays({ year: 2024, month: 2, day: 28 }, { year: 2024, month: 3, day: 1 }), 2);
+  assert.equal(diffDays({ year: 2023, month: 2, day: 28 }, { year: 2023, month: 3, day: 1 }), 1);
+  assert.equal(diffDays({ year: 2026, month: 1, day: 1 }, { year: 2027, month: 1, day: 1 }), 365);
+  assert.equal(diffDays({ year: 2024, month: 1, day: 1 }, { year: 2025, month: 1, day: 1 }), 366);
+  assert.equal(diffDays({ year: 2024, month: 3, day: 1 }, { year: 2024, month: 2, day: 28 }), -2);
+  assert.equal(diffDays({ year: 2026, month: 12, day: 16 }, { year: 2026, month: 12, day: 16 }), 0);
+});
+
+check("calendarSpan across month ends", () => {
+  assert.deepEqual(calendarSpan({ year: 2020, month: 1, day: 31 }, { year: 2020, month: 3, day: 1 }), {
+    years: 0,
+    months: 1,
+    days: 1,
+    totalDays: 30,
+  });
+  assert.deepEqual(calendarSpan({ year: 2024, month: 1, day: 31 }, { year: 2024, month: 2, day: 29 }), {
+    years: 0,
+    months: 1,
+    days: 0,
+    totalDays: 29,
+  });
+  assert.deepEqual(calendarSpan({ year: 2023, month: 12, day: 15 }, { year: 2024, month: 1, day: 15 }), {
+    years: 0,
+    months: 1,
+    days: 0,
+    totalDays: 31,
+  });
+  assert.equal(calendarSpan({ year: 2024, month: 3, day: 1 }, { year: 2024, month: 2, day: 28 }), null);
+});
+
+check("age calculator incl. leap-day births", () => {
+  const age = calculateAge({ year: 2000, month: 1, day: 15 }, { year: 2026, month: 3, day: 10 });
+  assert.ok(age);
+  assert.deepEqual([age.years, age.months, age.days], [26, 1, 23]);
+  assert.deepEqual(age.nextBirthday, { year: 2027, month: 1, day: 15 });
+
+  const leap = calculateAge({ year: 2000, month: 2, day: 29 }, { year: 2026, month: 2, day: 28 });
+  assert.ok(leap);
+  assert.deepEqual([leap.years, leap.months, leap.days], [26, 0, 0]);
+  assert.deepEqual(leap.nextBirthday, { year: 2027, month: 2, day: 28 });
+  assert.equal(leap.daysToNextBirthday, 365);
+
+  const onBirthday = calculateAge({ year: 2000, month: 12, day: 16 }, { year: 2026, month: 12, day: 16 });
+  assert.ok(onBirthday);
+  assert.deepEqual([onBirthday.years, onBirthday.months, onBirthday.days], [26, 0, 0]);
+  assert.deepEqual(onBirthday.nextBirthday, { year: 2027, month: 12, day: 16 });
+
+  const beforeBirth = calculateAge({ year: 2027, month: 1, day: 1 }, { year: 2026, month: 12, day: 16 });
+  assert.equal(beforeBirth, null);
+
+  const nextLeapBirthday = calculateAge({ year: 2000, month: 2, day: 29 }, { year: 2027, month: 3, day: 1 });
+  assert.ok(nextLeapBirthday);
+  assert.deepEqual(nextLeapBirthday.nextBirthday, { year: 2028, month: 2, day: 29 });
+});
+
+// ---------------------------------------------------------------- ISO weeks
+check("ISO week numbers at year boundaries", () => {
+  assert.deepEqual(isoWeek({ year: 2021, month: 1, day: 1 }), { week: 53, year: 2020 });
+  assert.deepEqual(isoWeek({ year: 2020, month: 12, day: 31 }), { week: 53, year: 2020 });
+  assert.deepEqual(isoWeek({ year: 2021, month: 1, day: 4 }), { week: 1, year: 2021 });
+  assert.deepEqual(isoWeek({ year: 2024, month: 12, day: 30 }), { week: 1, year: 2025 });
+  assert.deepEqual(isoWeek({ year: 2024, month: 12, day: 29 }), { week: 52, year: 2024 });
+  assert.deepEqual(isoWeek({ year: 2016, month: 1, day: 1 }), { week: 53, year: 2015 });
+  assert.deepEqual(isoWeek({ year: 2019, month: 12, day: 30 }), { week: 1, year: 2020 });
+  assert.deepEqual(isoWeek({ year: 2026, month: 12, day: 16 }), { week: 51, year: 2026 });
+  assert.deepEqual(isoWeek({ year: 2026, month: 12, day: 31 }), { week: 53, year: 2026 });
+  assert.deepEqual(isoWeek({ year: 2000, month: 1, day: 1 }), { week: 52, year: 1999 });
+});
+
+check("ISO week range and day of year", () => {
+  assert.deepEqual(isoWeekRange({ year: 2021, month: 1, day: 1 }), {
+    start: { year: 2020, month: 12, day: 28 },
+    end: { year: 2021, month: 1, day: 3 },
+  });
+  assert.deepEqual(isoWeekRange({ year: 2026, month: 12, day: 16 }), {
+    start: { year: 2026, month: 12, day: 14 },
+    end: { year: 2026, month: 12, day: 20 },
+  });
+  assert.equal(dayOfYear({ year: 2024, month: 12, day: 31 }), 366);
+  assert.equal(dayOfYear({ year: 2026, month: 12, day: 31 }), 365);
+  assert.equal(dayOfYear({ year: 2024, month: 3, day: 1 }), 61);
+});
+
+check("leap year helpers", () => {
+  assert.equal(nextLeapYear(2023), 2024);
+  assert.equal(nextLeapYear(2024), 2028);
+  assert.equal(nextLeapYear(2096), 2104);
+  assert.equal(nextLeapYear(1896), 1904);
+  assert.equal(previousLeapYear(2024), 2020);
+  assert.equal(previousLeapYear(2100), 2096);
+});
+
+check("date list parsing", () => {
+  const parsed = parseDateList("2026-01-01, 2026-01-01\n2026-12-25 bad-date 2026-02-30");
+  assert.equal(parsed.dates.length, 2);
+  assert.deepEqual(parsed.dates.map(toISO), ["2026-01-01", "2026-12-25"]);
+  assert.deepEqual(parsed.invalid, ["bad-date", "2026-02-30"]);
+});
+
+// ---------------------------------------------------------------- business days
+check("business days: weekdays, weekends, holidays", () => {
+  const start = { year: 2024, month: 12, day: 23 };
+  const end = { year: 2024, month: 12, day: 31 };
+  const base = businessDaysBetween(start, end);
+  assert.ok(base);
+  assert.equal(base.businessDays, 6);
+  assert.equal(base.weekendDays, 2);
+  assert.equal(base.calendarDays, 8);
+
+  const withStart = businessDaysBetween(start, end, { includeStart: true });
+  assert.equal(withStart?.businessDays, 7);
+
+  const withHolidays = businessDaysBetween(start, end, {
+    holidays: [
+      { year: 2024, month: 12, day: 25 },
+      { year: 2024, month: 12, day: 25 },
+      { year: 2024, month: 12, day: 28 },
+    ],
+  });
+  assert.equal(withHolidays?.businessDays, 5);
+  assert.equal(withHolidays?.holidayDays, 1);
+
+  const allDays = businessDaysBetween(start, end, { excludeWeekends: false });
+  assert.equal(allDays?.businessDays, 8);
+  assert.equal(allDays?.weekendDays, 0);
+
+  assert.equal(businessDaysBetween(end, start), null);
+
+  const sameDay = { year: 2026, month: 12, day: 16 };
+  assert.equal(businessDaysBetween(sameDay, sameDay)?.businessDays, 0);
+  assert.equal(businessDaysBetween(sameDay, sameDay, { includeStart: true })?.businessDays, 1);
+});
+
+// ---------------------------------------------------------------- timezones
+check("offsets are DST-aware", () => {
+  const jan = new Date("2026-01-15T12:00:00Z");
+  const jul = new Date("2026-07-15T12:00:00Z");
+  assert.equal(getOffsetMinutes(jan, "Asia/Kolkata"), 330);
+  assert.equal(getOffsetMinutes(jan, "America/New_York"), -300);
+  assert.equal(getOffsetMinutes(jul, "America/New_York"), -240);
+  assert.equal(getOffsetMinutes(jan, "Europe/London"), 0);
+  assert.equal(getOffsetMinutes(jul, "Europe/London"), 60);
+  assert.equal(getOffsetMinutes(jan, "Australia/Sydney"), 660);
+  assert.equal(getOffsetMinutes(jul, "Australia/Sydney"), 600);
+  assert.equal(getOffsetMinutes(jan, "Asia/Kathmandu"), 345);
+  assert.equal(getOffsetMinutes(jan, "UTC"), 0);
+  assert.equal(formatOffsetLabel(330), "UTC+05:30");
+  assert.equal(formatOffsetLabel(-240), "UTC-04:00");
+  assert.equal(formatOffsetLabel(345), "UTC+05:45");
+  assert.equal(formatOffsetLabel(0), "UTC");
+  assert.equal(formatMinutesDuration(330), "5 hours 30 minutes");
+  assert.equal(formatMinutesDuration(60), "1 hour");
+  assert.equal(formatMinutesDuration(0), "0 minutes");
+});
+
+check("zone offsets at exact DST transitions", () => {
+  assert.equal(getOffsetMinutes(new Date("2026-03-08T06:59:59Z"), "America/New_York"), -300);
+  assert.equal(getOffsetMinutes(new Date("2026-03-08T07:00:00Z"), "America/New_York"), -240);
+  assert.equal(getOffsetMinutes(new Date("2026-11-01T05:59:59Z"), "America/New_York"), -240);
+  assert.equal(getOffsetMinutes(new Date("2026-11-01T06:00:00Z"), "America/New_York"), -300);
+  assert.equal(getOffsetMinutes(new Date("2026-03-29T00:59:59Z"), "Europe/London"), 0);
+  assert.equal(getOffsetMinutes(new Date("2026-03-29T01:00:00Z"), "Europe/London"), 60);
+});
+
+check("zoned parts use h23 midnight", () => {
+  const p = getZonedParts(new Date("2026-01-15T18:30:00Z"), "Asia/Kolkata");
+  assert.deepEqual([p.year, p.month, p.day, p.hour, p.minute, p.second, p.weekday], [2026, 1, 16, 0, 0, 0, 5]);
+});
+
+check("resolveWallTime: valid time", () => {
+  const r = resolveWallTime({ year: 2026, month: 1, day: 15, hour: 12, minute: 0 }, "Asia/Kolkata");
+  assert.equal(r.status, "valid");
+  if (r.status === "valid") {
+    assert.equal(r.date.toISOString(), "2026-01-15T06:30:00.000Z");
+    assert.equal(r.offsetMinutes, 330);
+  }
+});
+
+check("resolveWallTime: nonexistent spring-forward time", () => {
+  const r = resolveWallTime({ year: 2026, month: 3, day: 8, hour: 2, minute: 30 }, "America/New_York");
+  assert.equal(r.status, "nonexistent");
+  if (r.status === "nonexistent") {
+    const before = getZonedParts(r.before, "America/New_York");
+    const after = getZonedParts(r.after, "America/New_York");
+    assert.deepEqual([before.hour, before.minute], [1, 30]);
+    assert.deepEqual([after.hour, after.minute], [3, 30]);
+  }
+  const london = resolveWallTime({ year: 2026, month: 3, day: 29, hour: 1, minute: 30 }, "Europe/London");
+  assert.equal(london.status, "nonexistent");
+});
+
+check("resolveWallTime: ambiguous fall-back time", () => {
+  const r = resolveWallTime({ year: 2026, month: 11, day: 1, hour: 1, minute: 30 }, "America/New_York");
+  assert.equal(r.status, "ambiguous");
+  if (r.status === "ambiguous") {
+    assert.equal(r.candidates.length, 2);
+    assert.equal(r.candidates[0].date.toISOString(), "2026-11-01T05:30:00.000Z");
+    assert.equal(r.candidates[0].offsetMinutes, -240);
+    assert.equal(r.candidates[1].date.toISOString(), "2026-11-01T06:30:00.000Z");
+    assert.equal(r.candidates[1].offsetMinutes, -300);
+  }
+  const london = resolveWallTime({ year: 2026, month: 10, day: 25, hour: 1, minute: 30 }, "Europe/London");
+  assert.equal(london.status, "ambiguous");
+});
+
+check("convertWallTime: across zones and date lines", () => {
+  const a = convertWallTime({ year: 2026, month: 1, day: 15, hour: 12, minute: 0 }, "Asia/Kolkata", "America/New_York");
+  assert.equal(a.status, "valid");
+  if (a.status === "valid") {
+    assert.deepEqual([a.target.year, a.target.month, a.target.day, a.target.hour, a.target.minute], [2026, 1, 15, 1, 30]);
+    assert.equal(a.targetOffsetMinutes, -300);
+    assert.equal(a.dayShift, 0);
+  }
+
+  const b = convertWallTime({ year: 2026, month: 1, day: 15, hour: 23, minute: 0 }, "Asia/Kolkata", "Pacific/Auckland");
+  assert.equal(b.status, "valid");
+  if (b.status === "valid") {
+    assert.deepEqual([b.target.day, b.target.hour, b.target.minute], [16, 6, 30]);
+    assert.equal(b.dayShift, 1);
+  }
+
+  const c = convertWallTime({ year: 2026, month: 6, day: 15, hour: 12, minute: 0 }, "Europe/London", "America/Los_Angeles");
+  assert.equal(c.status, "valid");
+  if (c.status === "valid") {
+    assert.deepEqual([c.target.hour, c.target.minute], [4, 0]);
+    assert.equal(c.targetOffsetMinutes, -420);
+  }
+
+  const nonexistent = convertWallTime({ year: 2026, month: 3, day: 8, hour: 2, minute: 30 }, "America/New_York", "Europe/London");
+  assert.equal(nonexistent.status, "nonexistent");
+
+  const ambiguous = convertWallTime({ year: 2026, month: 11, day: 1, hour: 1, minute: 30 }, "America/New_York", "UTC");
+  assert.equal(ambiguous.status, "ambiguous");
+  if (ambiguous.status === "ambiguous") {
+    assert.equal(ambiguous.candidates.length, 2);
+    assert.deepEqual([ambiguous.candidates[0].target.hour, ambiguous.candidates[1].target.hour], [5, 6]);
+  }
+});
+
+check("civil date formatting is timezone-neutral", () => {
+  assert.equal(formatCivilDate({ year: 2024, month: 2, day: 29 }, { weekday: "long" }), "Thursday, February 29, 2024");
+  assert.equal(formatCivilDate({ year: 2026, month: 12, day: 16 }), "December 16, 2026");
+});
+
+console.log(`All ${passed} calculation checks passed.`);

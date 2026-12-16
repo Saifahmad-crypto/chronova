@@ -1,0 +1,321 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="business-days-calculator"
+  seoTitle="Business Days Calculator — Count Working Days Between Dates"
+  seoDescription="Count business days between two dates, excluding weekends and your own holiday list. Optionally include the start date or count weekends as working days."
+  intro="Count the working days between two dates — Monday to Friday by default — with your own optional holiday list and a toggle for counting the start date. It's the quick way to work out delivery windows, notice periods, project deadlines, and payment terms without counting weekends by hand."
+  howTo={[
+    "Pick the first and last dates of the period.",
+    "Tick “Include start date” if the first day should count when it falls on a working day. By default only days after the start date up to and including the end date are counted.",
+    "Optionally paste holiday dates (YYYY-MM-DD, separated by commas, spaces, or new lines). Weekends and holidays are excluded, and holidays landing on a weekend are never double-counted.",
+    "Read the business-day total with the calendar, weekend, and holiday breakdowns. Unrecognised holiday entries are listed so you can correct them.",
+  ]}
+  faqs={[
+    {
+      question: "Is the end date included in the count?",
+      answer:
+        "Yes — the end date is always counted if it is a working day. The start date is not counted by default, because a period from Monday to Friday normally means five working days (Monday through Friday). Tick “Include start date” if you want a Monday-to-Friday period to count as six days. Either way, if the two dates are the same, the total is zero unless you include the start date.",
+    },
+    {
+      question: "How are holidays handled if they fall on a weekend?",
+      answer:
+        "Weekends are removed first, so a holiday that lands on a Saturday or Sunday is simply ignored and is not subtracted twice. Only holidays that fall inside the range on a day that would otherwise be a working day reduce the business-day total.",
+    },
+    {
+      question: "What counts as a weekend?",
+      answer:
+        "Saturday and Sunday. If your working week is different, untick “Exclude weekends” to count every calendar day instead — your holiday list is still applied. Regional working weeks such as Friday–Saturday weekends are not configurable at the moment.",
+    },
+    {
+      question: "Which holiday dates does the calculator accept?",
+      answer:
+        "Dates in YYYY-MM-DD format, for example 2026-12-25. Separate several dates with commas, spaces, or new lines. Entries that are not valid calendar dates are skipped and listed in a warning so you can fix them, and duplicates count only once.",
+    },
+  ]}
+  related={["days-between-dates", "date-calculator", "monthly-calendar"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="bd-start" class="field-label">Start date</label>
+        <input id="bd-start" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="bd-end" class="field-label">End date (included)</label>
+        <input id="bd-end" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+    </div>
+
+    <div class="mt-4 flex flex-col gap-2.5">
+      <label for="bd-include-start" class="inline-flex cursor-pointer items-center gap-2 text-sm text-ink-secondary">
+        <input id="bd-include-start" type="checkbox" class="size-4 accent-accent" />
+        Include the start date too (if it's a working day)
+      </label>
+      <label for="bd-exclude-weekends" class="inline-flex cursor-pointer items-center gap-2 text-sm text-ink-secondary">
+        <input id="bd-exclude-weekends" type="checkbox" class="size-4 accent-accent" checked />
+        Exclude weekends (Saturday &amp; Sunday)
+      </label>
+    </div>
+
+    <div class="mt-4">
+      <label for="bd-holidays" class="field-label">
+        Holidays to exclude <span class="font-normal text-ink-muted">(optional)</span>
+      </label>
+      <textarea
+        id="bd-holidays"
+        class="input min-h-[4.5rem] resize-y font-mono text-[13px]"
+        rows="2"
+        spellcheck="false"
+        placeholder="2026-12-25, 2027-01-01"
+        aria-describedby="bd-holidays-hint"
+      ></textarea>
+      <p id="bd-holidays-hint" class="field-hint">
+        Dates as YYYY-MM-DD, separated by commas, spaces, or new lines.
+      </p>
+      <p id="bd-holiday-warning" class="mt-1.5 text-xs font-medium leading-relaxed text-amber-700" role="status" hidden></p>
+    </div>
+
+    <p id="bd-error" class="field-error" role="alert" hidden></p>
+
+    <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
+      <button type="button" id="bd-swap" class="btn-secondary px-3 py-1.5 text-xs">Swap dates</button>
+      <button type="button" id="bd-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset</button>
+      <span class="text-xs text-ink-muted">Results update as you type.</span>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Business days result">
+    <div id="bd-empty" class="result-box">
+      <p class="result-label">Result</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Pick a start and end date to count the business days between them.
+      </p>
+    </div>
+
+    <div id="bd-valid" class="result-box" hidden>
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="result-label">Business days</p>
+          <p
+            id="bd-out-value"
+            class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl"
+          >
+            --
+          </p>
+          <p id="bd-out-lead" class="mt-2 max-w-xl text-[15px] leading-relaxed text-ink-secondary"></p>
+        </div>
+        <CopyButton target="#bd-copy-summary" label="Copy result" />
+      </div>
+      <p id="bd-copy-summary" class="sr-only"></p>
+
+      <dl class="mt-5 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">Calendar days counted</dt>
+          <dd id="bd-out-calendar" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Weekend days excluded</dt>
+          <dd id="bd-out-weekends" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Holidays excluded</dt>
+          <dd id="bd-out-holidays" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+      <p class="mt-3 text-xs leading-relaxed text-ink-muted">
+        Holidays that fall on a day already excluded (such as a weekend) are not subtracted twice.
+      </p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import {
+    addDays,
+    businessDaysBetween,
+    compareDates,
+    formatCivilDate,
+    parseDateList,
+    parseISODate,
+    toISO,
+    type DateParts,
+  } from "../lib/date-math";
+  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+
+  const startInput = byId<HTMLInputElement>("bd-start");
+  const endInput = byId<HTMLInputElement>("bd-end");
+  const includeStart = byId<HTMLInputElement>("bd-include-start");
+  const excludeWeekends = byId<HTMLInputElement>("bd-exclude-weekends");
+  const holidaysInput = byId<HTMLTextAreaElement>("bd-holidays");
+  const holidayWarning = byId("bd-holiday-warning");
+  const swapBtn = byId<HTMLButtonElement>("bd-swap");
+  const resetBtn = byId<HTMLButtonElement>("bd-reset");
+  const errorEl = byId("bd-error");
+  const empty = byId("bd-empty");
+  const valid = byId("bd-valid");
+
+  const longDate = (parts: DateParts) =>
+    formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  function plural(count: number, unit: string): string {
+    return `${count.toLocaleString("en-US")} ${unit}${count === 1 ? "" : "s"}`;
+  }
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function showEmpty(message: string) {
+    const body = empty?.querySelector("p:last-child");
+    if (body) body.textContent = message;
+    if (empty) empty.hidden = false;
+    if (valid) valid.hidden = true;
+  }
+
+  function setHolidayWarning(tokens: string[]) {
+    if (!holidayWarning) return;
+    if (tokens.length === 0) {
+      holidayWarning.hidden = true;
+      holidayWarning.textContent = "";
+      return;
+    }
+    const shown = tokens.slice(0, 6).map((token) => `“${token}”`).join(", ");
+    const rest = tokens.length > 6 ? ` and ${tokens.length - 6} more` : "";
+    holidayWarning.textContent = `Ignored ${plural(tokens.length, "entry")} that ${tokens.length === 1 ? "isn't a valid date" : "aren't valid dates"}: ${shown}${rest}. Use YYYY-MM-DD format, for example 2026-12-25.`;
+    holidayWarning.hidden = false;
+  }
+
+  function defaults() {
+    const now = new Date();
+    const today = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+    if (startInput) startInput.value = localISODate(now);
+    if (endInput) endInput.value = toISO(addDays(today, 30));
+    if (includeStart) includeStart.checked = false;
+    if (excludeWeekends) excludeWeekends.checked = true;
+    if (holidaysInput) holidaysInput.value = "";
+  }
+
+  function calculate() {
+    if (!startInput || !endInput) return;
+    setError(null);
+    setInvalid(startInput, false);
+    setInvalid(endInput, false);
+
+    const parsedHolidays = parseDateList(holidaysInput?.value ?? "");
+    setHolidayWarning(parsedHolidays.invalid);
+
+    const startRaw = startInput.value;
+    const endRaw = endInput.value;
+
+    if (!startRaw || !endRaw) {
+      showEmpty("Pick both a start date and an end date — the business-day count will appear here.");
+      return;
+    }
+
+    const start = parseISODate(startRaw);
+    const end = parseISODate(endRaw);
+
+    if (!start) {
+      setInvalid(startInput, true);
+      setError("The start date isn't valid. Check the day and month and try again.");
+      showEmpty("Fix the highlighted date to see the result.");
+      return;
+    }
+    if (!end) {
+      setInvalid(endInput, true);
+      setError("The end date isn't valid. Check the day and month and try again.");
+      showEmpty("Fix the highlighted date to see the result.");
+      return;
+    }
+
+    if (compareDates(start, end) > 0) {
+      setInvalid(endInput, true);
+      setError("The end date is before the start date. Swap the dates or choose a later end date.");
+      showEmpty("The end date needs to be on or after the start date.");
+      return;
+    }
+
+    const include = Boolean(includeStart?.checked);
+    const noWeekends = Boolean(excludeWeekends?.checked);
+
+    const result = businessDaysBetween(start, end, {
+      includeStart: include,
+      excludeWeekends: noWeekends,
+      holidays: parsedHolidays.dates,
+    });
+
+    if (!result) {
+      setError("That range is too large to count (over a million days). Choose dates closer together.");
+      showEmpty("Choose dates closer together to count business days.");
+      return;
+    }
+
+    setText(byId("bd-out-value"), plural(result.businessDays, "business day"));
+
+    const rangeText =
+      compareDates(start, end) === 0
+        ? `on ${longDate(start)}`
+        : `from ${longDate(start)} to ${longDate(end)}`;
+
+    let lead: string;
+    if (compareDates(start, end) === 0) {
+      lead = include
+        ? `Counting the single date ${rangeText}${noWeekends ? ", excluding weekends" : ""}${
+            parsedHolidays.dates.length > 0 ? ", with your holiday list applied" : ""
+          }.`
+        : `The start and end date are both ${longDate(start)}. Nothing is counted unless you tick “Include the start date”.`;
+    } else {
+      lead = `Counting ${include ? "from the start date" : "the days after the start date"} up to and including the end date, ${rangeText}${
+        noWeekends ? ", excluding weekends" : ", with weekends counted as working days"
+      }${parsedHolidays.dates.length > 0 ? ", and excluding holidays from your list" : ""}.`;
+    }
+    setText(byId("bd-out-lead"), lead);
+
+    setText(byId("bd-out-calendar"), plural(result.calendarDays, "day"));
+    setText(
+      byId("bd-out-weekends"),
+      noWeekends ? plural(result.weekendDays, "day") : "Not excluded",
+    );
+    setText(byId("bd-out-holidays"), plural(result.holidayDays, "day"));
+
+    setText(
+      byId("bd-copy-summary"),
+      `${plural(result.businessDays, "business day")} ${rangeText}${include ? " (start date included)" : ""}${
+        noWeekends ? ", weekends excluded" : ", weekends counted"
+      }. Calendar days counted: ${result.calendarDays}; weekend days excluded: ${
+        noWeekends ? result.weekendDays : "not excluded"
+      }; holidays excluded: ${result.holidayDays}.`,
+    );
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  defaults();
+  calculate();
+
+  startInput?.addEventListener("input", calculate);
+  endInput?.addEventListener("input", calculate);
+  includeStart?.addEventListener("change", calculate);
+  excludeWeekends?.addEventListener("change", calculate);
+  holidaysInput?.addEventListener("input", calculate);
+
+  swapBtn?.addEventListener("click", () => {
+    if (!startInput || !endInput) return;
+    const a = startInput.value;
+    startInput.value = endInput.value;
+    endInput.value = a;
+    calculate();
+  });
+
+  resetBtn?.addEventListener("click", () => {
+    defaults();
+    calculate();
+  });
+</script>

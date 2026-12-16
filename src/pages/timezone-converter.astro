@@ -1,0 +1,526 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+import ZoneSelect from "@/components/ZoneSelect.astro";
+---
+
+<ToolLayout
+  slug="timezone-converter"
+  seoTitle="Timezone Converter — Convert Times Between IANA Timezones"
+  seoDescription="Convert a date and time from one timezone to another using IANA timezone rules. Handles daylight saving, skipped hours, and repeated times clearly."
+  intro="Convert any date and time from one city or IANA timezone to another. Conversions resolve the real UTC instant using your browser's timezone database, so daylight saving changes are respected — and times that are skipped or repeated by a clock change are flagged instead of silently guessed."
+  howTo={[
+    "Choose the source timezone in “From” and the destination in “To”.",
+    "Enter the date and time as they appear on the clock in the source timezone (24-hour format).",
+    "Read the converted local time, date, and UTC offset for the destination. Results update as you type.",
+    "Use Now to convert the current time, or Swap timezones to convert the same instant back the other way.",
+  ]}
+  faqs={[
+    {
+      question: "Does the converter handle daylight saving time?",
+      answer:
+        "Yes. The converter stores each location as an IANA timezone identifier such as Europe/London or America/New_York and asks the browser's Intl engine for the offset in effect at that exact instant. A summer date in London therefore converts using UTC+1 while a winter date uses UTC+0.",
+    },
+    {
+      question: "What happens if I pick a time that doesn't exist because clocks spring forward?",
+      answer:
+        "You get an explanation instead of a silent answer. For example, 02:30 on 8 March 2026 does not exist in New York because clocks jump from 02:00 to 03:00. The tool points out the skipped hour and suggests choosing a time outside it.",
+    },
+    {
+      question: "What if a time happens twice when clocks go back?",
+      answer:
+        "The converter lists both occurrences — the first still in daylight saving time and the second in standard time — each with its own converted result, so you can pick the one you meant.",
+    },
+    {
+      question: "Which timezones are supported?",
+      answer:
+        "Every IANA timezone known to your browser (typically 400+), listed under “All IANA timezones”, plus a shortlist of popular cities. Fixed UTC offsets are never hardcoded.",
+    },
+  ]}
+  related={["world-clock", "time-difference", "meeting-planner"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="tc-from" class="field-label">From timezone</label>
+        <ZoneSelect id="tc-from" selected="Asia/Kolkata" />
+      </div>
+      <div>
+        <label for="tc-to" class="field-label">To timezone</label>
+        <ZoneSelect id="tc-to" selected="Europe/London" />
+      </div>
+    </div>
+
+    <div class="mt-4 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <div>
+        <label for="tc-date" class="field-label">Date in the “from” timezone</label>
+        <input id="tc-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="tc-time" class="field-label">Time (24-hour)</label>
+        <input id="tc-time" type="time" class="input" step="60" />
+      </div>
+      <button type="button" id="tc-now" class="btn-secondary">Use current time</button>
+    </div>
+
+    <p id="tc-error" class="field-error" role="alert" hidden></p>
+
+    <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
+      <button type="button" id="tc-swap" class="btn-secondary px-3 py-1.5 text-xs">
+        Swap timezones
+      </button>
+      <span class="text-xs text-ink-muted">Results update as you type.</span>
+    </div>
+  </div>
+
+  <section id="tc-result" class="mt-5" aria-live="polite" aria-label="Conversion result">
+    <div id="tc-empty" class="result-box">
+      <p class="result-label">Result</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Choose both timezones and enter a date and time. The converted time appears here instantly.
+      </p>
+    </div>
+
+    <div id="tc-valid" class="result-box" hidden>
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="result-label">Converted time</p>
+          <p
+            id="tc-out-time"
+            class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl"
+          >
+            --:--
+          </p>
+          <p id="tc-out-date" class="mt-2 text-[15px] text-ink-secondary"></p>
+        </div>
+        <CopyButton target="#tc-copy-summary" label="Copy result" />
+      </div>
+      <p id="tc-copy-summary" class="sr-only"></p>
+
+      <dl class="mt-5 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">Target timezone</dt>
+          <dd id="tc-out-target" class="mt-1 text-sm font-medium text-ink"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Target UTC offset</dt>
+          <dd id="tc-out-target-offset" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Compared with your date</dt>
+          <dd id="tc-out-shift" class="mt-1 text-sm font-medium text-ink"></dd>
+        </div>
+      </dl>
+
+      <p id="tc-out-source" class="mt-4 text-sm text-ink-secondary"></p>
+      <p class="mt-1 text-xs text-ink-muted">
+        UTC instant: <span id="tc-out-utc" class="font-mono"></span>
+      </p>
+    </div>
+
+    <div id="tc-ambiguous" class="result-box" hidden>
+      <p class="result-label">This time happens twice</p>
+      <p id="tc-ambiguous-msg" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+      <div id="tc-ambiguous-list" class="mt-4 grid gap-3"></div>
+    </div>
+
+    <div id="tc-nonexistent" class="result-box border-amber-300 bg-amber-50" hidden>
+      <p class="result-label text-amber-800">This time is skipped by a clock change</p>
+      <p id="tc-nonexistent-msg" class="mt-2 text-sm leading-relaxed text-ink"></p>
+      <p id="tc-nonexistent-detail" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { labelForZone } from "../lib/cities";
+  import { formatCivilDate, parseISODate } from "../lib/date-math";
+  import {
+    convertWallTime,
+    formatClock,
+    formatInZone,
+    formatOffsetLabel,
+    getLocalTimeZone,
+    getOffsetMinutes,
+    getZonedParts,
+    isValidTimeZone,
+    resolveWallTime,
+    todayInZone,
+    type WallTimeInput,
+    type ZonedParts,
+  } from "../lib/timezone";
+  import {
+    announce,
+    byId,
+    copyText,
+    parseHHMM,
+    setSelectValue,
+    setHidden,
+    setInvalid,
+    setText,
+  } from "../lib/tool-ui";
+
+  const fromSelect = byId<HTMLSelectElement>("tc-from");
+  const toSelect = byId<HTMLSelectElement>("tc-to");
+  const dateInput = byId<HTMLInputElement>("tc-date");
+  const timeInput = byId<HTMLInputElement>("tc-time");
+  const nowBtn = byId<HTMLButtonElement>("tc-now");
+  const swapBtn = byId<HTMLButtonElement>("tc-swap");
+  const errorEl = byId("tc-error");
+
+  const states = {
+    empty: byId("tc-empty"),
+    valid: byId("tc-valid"),
+    ambiguous: byId("tc-ambiguous"),
+    nonexistent: byId("tc-nonexistent"),
+  };
+
+  const out = {
+    time: byId("tc-out-time"),
+    date: byId("tc-out-date"),
+    target: byId("tc-out-target"),
+    offset: byId("tc-out-target-offset"),
+    shift: byId("tc-out-shift"),
+    source: byId("tc-out-source"),
+    utc: byId("tc-out-utc"),
+    summary: byId("tc-copy-summary"),
+  };
+
+  function zoneLabel(zone: string): string {
+    const { title } = labelForZone(zone);
+    return `${title} (${zone})`;
+  }
+
+  function dayDifference(a: { year: number; month: number; day: number }, b: { year: number; month: number; day: number }): number {
+    return Math.round(
+      (Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000,
+    );
+  }
+
+  function shiftLabel(
+    input: WallTimeInput,
+    target: { year: number; month: number; day: number },
+  ): string {
+    const diff = dayDifference(input, target);
+    if (diff === 0) return "Same calendar day";
+    return diff > 0
+      ? `${diff} calendar ${diff === 1 ? "day" : "days"} ahead`
+      : `${Math.abs(diff)} calendar ${Math.abs(diff) === 1 ? "day" : "days"} behind`;
+  }
+
+  type ValidCandidate = {
+    instant: Date;
+    sourceOffsetMinutes: number;
+    target: ZonedParts;
+    targetOffsetMinutes: number;
+    dayShift: number;
+  };
+
+  function renderValid(cand: ValidCandidate, input: WallTimeInput, fromZone: string, toZone: string) {
+    const { target } = cand;
+    setText(out.time, formatClock(target.hour, target.minute, false));
+    setText(
+      out.date,
+      formatInZone(cand.instant, toZone, {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+    );
+    setText(out.target, zoneLabel(toZone));
+    setText(out.offset, formatOffsetLabel(cand.targetOffsetMinutes));
+    setText(out.shift, shiftLabel(input, target));
+    setText(
+      out.source,
+      `Source: ${formatClock(input.hour, input.minute, false)} on ${formatCivilDate(
+        { year: input.year, month: input.month, day: input.day },
+        { weekday: "short", day: "numeric", month: "short", year: "numeric" },
+      )} in ${zoneLabel(fromZone)} · ${formatOffsetLabel(cand.sourceOffsetMinutes)}`,
+    );
+    const iso = cand.instant.toISOString();
+    setText(out.utc, iso);
+
+    const tz = labelForZone(toZone).title;
+    const sourceTz = labelForZone(fromZone).title;
+    const shift = shiftLabel(input, target);
+    setText(
+      out.summary,
+      `${formatClock(input.hour, input.minute, false)} ${sourceTz} = ${formatClock(
+        target.hour,
+        target.minute,
+        false,
+      )} ${tz}, ${formatInZone(cand.instant, toZone, {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })} (${formatOffsetLabel(cand.targetOffsetMinutes)}, ${shift}; UTC ${iso})`,
+    );
+  }
+
+  function renderAmbiguous(
+    candidates: ValidCandidate[],
+    input: WallTimeInput,
+    fromZone: string,
+    toZone: string,
+  ) {
+    const list = byId("tc-ambiguous-list");
+    if (!list) return;
+    list.replaceChildren();
+
+    const fromTitle = labelForZone(fromZone).title;
+    const inputParts = formatCivilDate({ year: input.year, month: input.month, day: input.day }, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+    setText(
+      byId("tc-ambiguous-msg"),
+      `${formatClock(input.hour, input.minute, false)} on ${inputParts} happens twice in ${fromTitle} because clocks go back for daylight saving. Pick the occurrence you mean:`,
+    );
+
+    candidates.forEach((cand, index) => {
+      const card = document.createElement("div");
+      card.className = "rounded-control border border-accent-line bg-surface p-4";
+
+      const tag = document.createElement("p");
+      tag.className = "result-label";
+      const ordinal = index === 0 ? "First occurrence" : "Second occurrence";
+      const phase = index === 0 ? "still in daylight saving time" : "after clocks go back to standard time";
+      tag.textContent = `${ordinal} · ${formatOffsetLabel(cand.sourceOffsetMinutes)} · ${phase}`;
+
+      const time = document.createElement("p");
+      time.className = "mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums";
+      const target = cand.target;
+      time.textContent = `${formatClock(target.hour, target.minute, false)} · ${formatInZone(
+        cand.instant,
+        toZone,
+        { weekday: "short", day: "numeric", month: "short", year: "numeric" },
+      )}`;
+
+      const meta = document.createElement("p");
+      meta.className = "mt-1 text-xs leading-relaxed text-ink-muted";
+      meta.textContent = `in ${labelForZone(toZone).title} · target offset ${formatOffsetLabel(
+        cand.targetOffsetMinutes,
+      )} · ${shiftLabel(input, target)} · UTC ${cand.instant.toISOString()}`;
+
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "btn-secondary mt-3 px-2.5 py-1.5 text-xs";
+      copy.textContent = "Copy this result";
+      const summary = `${ordinal} (${formatOffsetLabel(cand.sourceOffsetMinutes)}): ${time.textContent} ${labelForZone(toZone).title} · UTC ${cand.instant.toISOString()}`;
+      copy.addEventListener("click", async () => {
+        const ok = await copyText(summary);
+        announce(ok ? "Copied to clipboard" : "Copy failed — select the text manually");
+        copy.textContent = ok ? "Copied" : "Press Ctrl+C";
+        window.setTimeout(() => {
+          copy.textContent = "Copy this result";
+        }, 1600);
+      });
+
+      card.append(tag, time, meta, copy);
+      list.append(card);
+    });
+  }
+
+  function showState(name: keyof typeof states) {
+    (Object.keys(states) as Array<keyof typeof states>).forEach((key) => {
+      setHidden(states[key], key !== name);
+    });
+  }
+
+  function setEmptyMessage(message: string) {
+    const body = states.empty?.querySelector("p:last-child");
+    if (body) body.textContent = message;
+  }
+
+  function clearValidation() {
+    setInvalid(dateInput, false);
+    setInvalid(timeInput, false);
+    if (errorEl) {
+      errorEl.textContent = "";
+      errorEl.hidden = true;
+    }
+  }
+
+  function showError(message: string, field?: HTMLElement | null) {
+    if (errorEl) {
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+    }
+    if (field) setInvalid(field, true);
+    showState("empty");
+    setEmptyMessage("Fix the highlighted field and the converted time will appear here.");
+  }
+
+  function convert() {
+    if (!fromSelect || !toSelect || !dateInput || !timeInput) return;
+    clearValidation();
+
+    const fromZone = fromSelect.value;
+    const toZone = toSelect.value;
+    const dateValue = dateInput.value;
+    const timeValue = timeInput.value;
+
+    if (!fromZone || !toZone || !isValidTimeZone(fromZone) || !isValidTimeZone(toZone)) {
+      showError("Choose a valid timezone for both the “from” and “to” fields.");
+      return;
+    }
+
+    if (!dateValue || !timeValue) {
+      showState("empty");
+      setEmptyMessage(
+        "Enter a date and time in the “from” timezone — or press “Use current time” — to see the converted result.",
+      );
+      return;
+    }
+
+    const dateParts = parseISODate(dateValue);
+    if (!dateParts) {
+      showError("That date doesn't exist. Check the day and month and try again.", dateInput);
+      return;
+    }
+
+    const time = parseHHMM(timeValue);
+    if (!time) {
+      showError("Enter a valid time in 24-hour format (HH:MM).", timeInput);
+      return;
+    }
+
+    const input: WallTimeInput = {
+      year: dateParts.year,
+      month: dateParts.month,
+      day: dateParts.day,
+      hour: time.hour,
+      minute: time.minute,
+    };
+
+    const result = convertWallTime(input, fromZone, toZone);
+
+    if (result.status === "valid") {
+      renderValid(result, input, fromZone, toZone);
+      showState("valid");
+      return;
+    }
+
+    if (result.status === "ambiguous") {
+      renderAmbiguous(result.candidates, input, fromZone, toZone);
+      showState("ambiguous");
+      return;
+    }
+
+    // Nonexistent wall time: clocks skip over it in the source timezone.
+    const fromTitle = labelForZone(fromZone).title;
+    const beforeParts = getZonedParts(result.before, fromZone);
+    const afterParts = getZonedParts(result.after, fromZone);
+    const beforeOffset = getOffsetMinutes(result.before, fromZone);
+    const afterOffset = getOffsetMinutes(result.after, fromZone);
+    const dateText = formatCivilDate(input, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+
+    setText(
+      byId("tc-nonexistent-msg"),
+      `${formatClock(input.hour, input.minute, false)} on ${dateText} doesn't exist in ${fromTitle} — clocks jump forward and skip that hour when daylight saving starts.`,
+    );
+    setText(
+      byId("tc-nonexistent-detail"),
+      `Using the offset before the change (${formatOffsetLabel(beforeOffset)}) it would read ${formatClock(
+        beforeParts.hour,
+        beforeParts.minute,
+        false,
+      )}; using the offset after the change (${formatOffsetLabel(afterOffset)}) it would read ${formatClock(
+        afterParts.hour,
+        afterParts.minute,
+        false,
+      )}. Neither is a real local time, so choose a time outside the skipped hour.`,
+    );
+    showState("nonexistent");
+  }
+
+  function fillNow() {
+    if (!fromSelect || !dateInput || !timeInput) return;
+    if (!isValidTimeZone(fromSelect.value)) return;
+    const now = new Date();
+    const today = todayInZone(fromSelect.value, now);
+    const parts = getZonedParts(now, fromSelect.value);
+    dateInput.value = `${String(today.year).padStart(4, "0")}-${String(today.month).padStart(2, "0")}-${String(today.day).padStart(2, "0")}`;
+    timeInput.value = `${String(parts.hour).padStart(2, "0")}:${String(parts.minute).padStart(2, "0")}`;
+    convert();
+  }
+
+  function init() {
+    const localZone = getLocalTimeZone();
+    if (fromSelect) {
+      if (!setSelectValue(fromSelect, localZone)) setSelectValue(fromSelect, "Asia/Kolkata");
+    }
+    if (toSelect) {
+      if (fromSelect && toSelect.value === fromSelect.value) {
+        if (!setSelectValue(toSelect, "Europe/London") && fromSelect.value === "Europe/London") {
+          setSelectValue(toSelect, "America/New_York");
+        }
+      }
+    }
+    fillNow();
+  }
+
+  fromSelect?.addEventListener("change", convert);
+  toSelect?.addEventListener("change", convert);
+  dateInput?.addEventListener("input", convert);
+  timeInput?.addEventListener("input", convert);
+
+  nowBtn?.addEventListener("click", () => {
+    fillNow();
+  });
+
+  swapBtn?.addEventListener("click", () => {
+    if (!fromSelect || !toSelect) return;
+    const previousFrom = fromSelect.value;
+    const previousTo = toSelect.value;
+
+    // If we have a real converted instant, carry it over so the swap shows the
+    // reverse conversion of the same moment rather than reinterpreting the time.
+    let carriedDate: string | null = null;
+    let carriedTime: string | null = null;
+    const currentDate = dateInput?.value ?? "";
+    const currentTime = timeInput?.value ?? "";
+    const time = parseHHMM(currentTime);
+    if (currentDate && time && isValidTimeZone(previousFrom)) {
+      const resolved = resolveWallTime(
+        {
+          year: Number(currentDate.slice(0, 4)),
+          month: Number(currentDate.slice(5, 7)),
+          day: Number(currentDate.slice(8, 10)),
+          hour: time.hour,
+          minute: time.minute,
+        },
+        previousFrom,
+      );
+      if (resolved.status !== "nonexistent") {
+        const instant = resolved.status === "valid" ? resolved.date : resolved.candidates[0].date;
+        const p = getZonedParts(instant, previousTo);
+        carriedDate = `${String(p.year).padStart(4, "0")}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
+        carriedTime = `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
+      }
+    }
+
+    setSelectValue(fromSelect, previousTo);
+    setSelectValue(toSelect, previousFrom);
+    if (carriedDate && carriedTime && dateInput && timeInput) {
+      dateInput.value = carriedDate;
+      timeInput.value = carriedTime;
+    }
+    convert();
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+</script>

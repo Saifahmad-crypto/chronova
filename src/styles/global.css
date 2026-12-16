@@ -147,6 +147,65 @@
       bg-surface px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-muted;
   }
 
+  /* Forms */
+  .field-label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+
+  .field-hint {
+    @apply mt-1.5 text-xs leading-relaxed text-ink-muted;
+  }
+
+  .field-error {
+    @apply mt-1.5 text-xs font-medium leading-relaxed text-red-600;
+  }
+
+  .input[aria-invalid="true"] {
+    @apply border-red-500;
+  }
+
+  /* Tool panels & result areas */
+  .panel {
+    @apply rounded-card border border-line bg-surface p-5 sm:p-6;
+  }
+
+  .result-box {
+    @apply rounded-card border border-accent-line bg-accent-soft/60 p-5 sm:p-6;
+  }
+
+  .result-label {
+    @apply text-xs font-medium uppercase tracking-[0.12em] text-ink-muted;
+  }
+
+  .result-value {
+    @apply text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-3xl;
+  }
+
+  .result-stat {
+    @apply rounded-control border border-line bg-surface px-4 py-3;
+  }
+
+  /* Segmented toggle */
+  .segmented {
+    @apply inline-flex rounded-control border border-line bg-surface p-0.5;
+  }
+
+  .segmented button {
+    @apply rounded-[7px] px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:text-ink;
+  }
+
+  .segmented button[aria-pressed="true"] {
+    @apply bg-ink text-white hover:text-white;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-secondary;
+  }
+
+  .badge-accent {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-accent-line bg-accent-soft px-2.5 py-1 text-[11px] font-medium text-accent-strong;
+  }
+
   .prose-doc {
     @apply max-w-2xl text-[15px] leading-relaxed text-ink-secondary;
   }

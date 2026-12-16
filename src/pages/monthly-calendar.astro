@@ -1,0 +1,447 @@
+---
+import { ChevronLeft, ChevronRight } from "@lucide/astro";
+import ToolLayout from "@/components/ToolLayout.astro";
+
+const months = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+---
+
+<ToolLayout
+  slug="monthly-calendar"
+  seoTitle="Monthly Calendar — Interactive Month View with Week Numbers"
+  seoDescription="Browse any month with a clean interactive calendar. Jump to a month and year, see ISO week numbers, highlight today, and click any date for details like day of the year."
+  intro="A clean, keyboard-friendly calendar for any month from year 1 to 9999. Move through months, jump straight to a month and year, see ISO week numbers beside each row, and click or arrow to any date to inspect its day of the year, ISO week, quarter, and distance from today."
+  howTo={[
+    "Use the previous and next arrows to change month, or pick a month and type a year to jump straight there.",
+    "Press Today to bring the view back to the current month and select today's date.",
+    "Click any date — including faded dates from the neighbouring months — to select it and see its details below the calendar.",
+    "With a date focused, use the arrow keys to move by day or week, Home and End for Monday and Sunday, and Page Up / Page Down to change month (hold Shift for a year).",
+  ]}
+  faqs={[
+    {
+      question: "Why do weeks start on Monday?",
+      answer:
+        "The calendar follows the ISO 8601 convention used by the week-number tool and most of Europe and Asia: Monday is the first day of the week and the week-number column shows the ISO week for that row. That makes it easy to cross-check with ISO week numbers.",
+    },
+    {
+      question: "How do I get to a month far away, like January 2030?",
+      answer:
+        "Change the month dropdown and type the year into the year field, then press Enter or click away. You can also press Page Up or Page Down on a focused date to step a month at a time, or hold Shift while pressing them to jump a year.",
+    },
+    {
+      question: "Which dates are highlighted?",
+      answer:
+        "Today's date gets an accented outline (and aria-current=\"date\" for assistive technology). The selected date is filled solid. Faded numbers belong to the month before or after the one being displayed — they are still clickable and will switch the view to their month.",
+    },
+    {
+      question: "Is the calendar based on my local date?",
+      answer:
+        "Yes. “Today” is taken from your device's local calendar date. Everything else — week numbers, day of the year, days in the month — is pure calendar arithmetic, so browsing to other years or months is not affected by timezones or daylight saving.",
+    },
+  ]}
+  related={["week-number", "days-between-dates", "leap-year"]}
+>
+  <div class="panel">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <button type="button" id="mc-prev" class="btn-secondary px-2.5 py-2" aria-label="Previous month">
+          <ChevronLeft class="size-4" aria-hidden="true" />
+        </button>
+        <h2
+          id="mc-title"
+          class="min-w-[10.5rem] text-center text-lg font-semibold tracking-[-0.01em] text-ink"
+          aria-live="polite"
+        >
+          --
+        </h2>
+        <button type="button" id="mc-next" class="btn-secondary px-2.5 py-2" aria-label="Next month">
+          <ChevronRight class="size-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="mc-month" class="sr-only">Jump to month</label>
+        <select id="mc-month" class="input w-auto py-2 text-sm">
+          {months.map((name, index) => <option value={index + 1}>{name}</option>)}
+        </select>
+        <label for="mc-year" class="sr-only">Jump to year</label>
+        <input
+          id="mc-year"
+          type="number"
+          class="input w-24 py-2 text-sm tabular-nums"
+          min="1"
+          max="9999"
+          step="1"
+          inputmode="numeric"
+          placeholder="Year"
+        />
+        <button type="button" id="mc-today" class="btn-secondary px-3 py-2 text-sm">Today</button>
+      </div>
+    </div>
+
+    <p id="mc-error" class="field-error" role="alert" hidden></p>
+
+    <div class="mt-5 overflow-x-auto">
+      <div class="min-w-[300px]">
+        <div
+          class="grid grid-cols-[2rem_repeat(7,minmax(0,1fr))] gap-1 pb-1 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted"
+          aria-hidden="true"
+        >
+          <span class="py-1.5">Wk</span>
+          {weekdays.map((day) => <span class="py-1.5">{day}</span>)}
+        </div>
+        <div id="mc-grid" role="grid" aria-labelledby="mc-title"></div>
+      </div>
+    </div>
+    <p class="mt-3 text-xs text-ink-muted">
+      Week numbers follow ISO 8601 (weeks run Monday to Sunday). Arrow keys move the selected date
+      while the calendar has focus.
+    </p>
+  </div>
+
+  <div class="panel mt-5" aria-live="polite" aria-label="Selected date details">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <p class="result-label">Selected date</p>
+        <p id="mc-detail-date" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">
+          --
+        </p>
+        <p id="mc-detail-relative" class="mt-1 text-sm text-ink-secondary"></p>
+      </div>
+      <a href="/week-number/" class="btn-ghost px-2.5 py-1.5 text-xs">Open week number tool</a>
+    </div>
+
+    <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="result-stat">
+        <dt class="result-label">ISO 8601</dt>
+        <dd id="mc-detail-iso" class="mt-1 font-mono text-sm font-medium text-ink"></dd>
+      </div>
+      <div class="result-stat">
+        <dt class="result-label">ISO week</dt>
+        <dd id="mc-detail-week" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+      </div>
+      <div class="result-stat">
+        <dt class="result-label">Day of the year</dt>
+        <dd id="mc-detail-doy" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+      </div>
+      <div class="result-stat">
+        <dt class="result-label">Days in this month</dt>
+        <dd id="mc-detail-monthdays" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+      </div>
+    </dl>
+  </div>
+</ToolLayout>
+
+<script>
+  import {
+    addDays,
+    addMonths,
+    dayOfYear,
+    daysInMonth,
+    daysInYear,
+    diffDays,
+    formatCivilDate,
+    isoWeek,
+    toISO,
+    weekdayIndex,
+    type DateParts,
+  } from "../lib/date-math";
+  import { byId, el, setInvalid, setText } from "../lib/tool-ui";
+
+  const MONTH_NAMES = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ];
+  const MIN_YEAR = 1;
+  const MAX_YEAR = 9999;
+
+  const grid = byId("mc-grid");
+  const titleEl = byId("mc-title");
+  const prevBtn = byId<HTMLButtonElement>("mc-prev");
+  const nextBtn = byId<HTMLButtonElement>("mc-next");
+  const todayBtn = byId<HTMLButtonElement>("mc-today");
+  const monthSelect = byId<HTMLSelectElement>("mc-month");
+  const yearInput = byId<HTMLInputElement>("mc-year");
+  const errorEl = byId("mc-error");
+
+  function todayParts(): DateParts {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+  }
+
+  const today = todayParts();
+  let selected: DateParts = { ...today };
+  let viewYear = today.year;
+  let viewMonth = today.month;
+
+  const longDate = (parts: DateParts) =>
+    formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  function plural(count: number, unit: string): string {
+    return `${count.toLocaleString("en-US")} ${unit}${count === 1 ? "" : "s"}`;
+  }
+
+  function sameDate(a: DateParts, b: DateParts): boolean {
+    return a.year === b.year && a.month === b.month && a.day === b.day;
+  }
+
+  function inRange(parts: DateParts): boolean {
+    return parts.year >= MIN_YEAR && parts.year <= MAX_YEAR;
+  }
+
+  function setError(message: string | null): void {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function syncControls(): void {
+    setText(titleEl, `${MONTH_NAMES[viewMonth - 1]} ${viewYear}`);
+    if (monthSelect) monthSelect.value = String(viewMonth);
+    if (yearInput && document.activeElement !== yearInput) yearInput.value = String(viewYear);
+  }
+
+  function relativeLabel(date: DateParts): string {
+    const delta = diffDays(today, date);
+    if (delta === 0) return "That's today.";
+    if (delta === 1) return "Tomorrow.";
+    if (delta === -1) return "Yesterday.";
+    if (delta > 0) return `In ${plural(delta, "day")}.`;
+    return `${plural(Math.abs(delta), "day")} ago.`;
+  }
+
+  function renderDetails(): void {
+    const { week, year: weekYear } = isoWeek(selected);
+    const totalDays = daysInYear(selected.year);
+    const doy = dayOfYear(selected);
+    setText(byId("mc-detail-date"), longDate(selected));
+    setText(byId("mc-detail-relative"), relativeLabel(selected));
+    setText(byId("mc-detail-iso"), toISO(selected));
+    setText(byId("mc-detail-week"), `Week ${week} · ${weekYear}`);
+    setText(byId("mc-detail-doy"), `Day ${doy} of ${totalDays}`);
+    setText(byId("mc-detail-monthdays"), plural(daysInMonth(selected.year, selected.month), "day"));
+  }
+
+  function dayClasses(date: DateParts): string {
+    const isSelected = sameDate(date, selected);
+    const isToday = sameDate(date, today);
+    const inMonth = date.year === viewYear && date.month === viewMonth;
+    const base =
+      "flex h-10 w-full items-center justify-center rounded-control text-sm tabular-nums transition-colors sm:h-11";
+    if (isSelected) {
+      return `${base} bg-accent font-semibold text-white shadow-soft hover:bg-accent-strong`;
+    }
+    if (isToday) {
+      return `${base} border border-accent-line bg-accent-soft font-semibold text-accent-strong hover:bg-accent-soft/70`;
+    }
+    if (inMonth) {
+      return `${base} text-ink hover:bg-surface-hover`;
+    }
+    return `${base} text-ink-muted/70 hover:bg-surface-hover hover:text-ink-secondary`;
+  }
+
+  function renderGrid(): void {
+    if (!grid) return;
+    grid.replaceChildren();
+
+    const firstOfMonth: DateParts = { year: viewYear, month: viewMonth, day: 1 };
+    const mondayOffset = (weekdayIndex(firstOfMonth) + 6) % 7;
+    const daysThisMonth = daysInMonth(viewYear, viewMonth);
+    const rowCount = Math.ceil((mondayOffset + daysThisMonth) / 7);
+    const gridStart = addDays(firstOfMonth, -mondayOffset);
+
+    for (let row = 0; row < rowCount; row += 1) {
+      const rowEl = el("div", "mt-1 grid grid-cols-[2rem_repeat(7,minmax(0,1fr))] gap-1");
+      rowEl.setAttribute("role", "row");
+
+      const rowStart = addDays(gridStart, row * 7);
+      const week = isoWeek(rowStart).week;
+      const weekCell = el("div", "flex items-center justify-center text-[11px] font-medium text-ink-muted tabular-nums");
+      weekCell.setAttribute("role", "rowheader");
+      weekCell.setAttribute("aria-label", `ISO week ${week}`);
+      weekCell.title = `ISO week ${week}`;
+      weekCell.textContent = String(week);
+      rowEl.append(weekCell);
+
+      for (let column = 0; column < 7; column += 1) {
+        const date = addDays(rowStart, column);
+        const isSelected = sameDate(date, selected);
+        const isToday = sameDate(date, today);
+
+        const cell = el("div", "");
+        cell.setAttribute("role", "gridcell");
+        cell.setAttribute("aria-selected", String(isSelected));
+
+        const button = el("button", dayClasses(date), String(date.day));
+        button.type = "button";
+        button.dataset.date = toISO(date);
+        button.tabIndex = isSelected ? 0 : -1;
+        button.setAttribute(
+          "aria-label",
+          `${formatCivilDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${
+            isToday ? " (today)" : ""
+          }`,
+        );
+        if (isToday) button.setAttribute("aria-current", "date");
+        if (!isToday) button.removeAttribute("aria-current");
+
+        cell.append(button);
+        rowEl.append(cell);
+      }
+
+      grid.append(rowEl);
+    }
+  }
+
+  function render(): void {
+    syncControls();
+    renderGrid();
+    renderDetails();
+  }
+
+  function focusSelected(): void {
+    if (!grid) return;
+    const button = grid.querySelector<HTMLButtonElement>("button[tabindex='0']");
+    button?.focus({ preventScroll: false });
+  }
+
+  function selectDate(date: DateParts, moveFocus: boolean): void {
+    if (!inRange(date)) return;
+    selected = date;
+    viewYear = date.year;
+    viewMonth = date.month;
+    setError(null);
+    setInvalid(yearInput, false);
+    render();
+    if (moveFocus) focusSelected();
+  }
+
+  function goToMonth(year: number, month: number, moveFocus = false): void {
+    if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
+      setError(`Enter a whole year between ${MIN_YEAR} and ${MAX_YEAR}.`);
+      setInvalid(yearInput, true);
+      return;
+    }
+    const day = Math.min(selected.day, daysInMonth(year, month));
+    selectDate({ year, month, day }, moveFocus);
+  }
+
+  function shiftMonth(delta: number): void {
+    const next = addMonths(selected, delta);
+    if (!inRange(next)) return;
+    selectDate(next, false);
+  }
+
+  prevBtn?.addEventListener("click", () => shiftMonth(-1));
+  nextBtn?.addEventListener("click", () => shiftMonth(1));
+
+  todayBtn?.addEventListener("click", () => {
+    const now = todayParts();
+    selectDate(now, false);
+  });
+
+  monthSelect?.addEventListener("change", () => {
+    const month = Number(monthSelect.value);
+    if (Number.isInteger(month) && month >= 1 && month <= 12) {
+      goToMonth(viewYear, month);
+    }
+  });
+
+  yearInput?.addEventListener("change", () => {
+    const raw = yearInput.value.trim();
+    const year = Number(raw);
+    if (raw === "" || !Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
+      setInvalid(yearInput, true);
+      setError(`Enter a whole year between ${MIN_YEAR} and ${MAX_YEAR}.`);
+      return;
+    }
+    goToMonth(year, viewMonth);
+  });
+
+  yearInput?.addEventListener("input", () => {
+    // Clear the error as soon as the user starts correcting the year.
+    setError(null);
+    setInvalid(yearInput, false);
+  });
+
+  grid?.addEventListener("click", (event) => {
+    const target = (event.target as Element | null)?.closest<HTMLButtonElement>("button[data-date]");
+    if (!target) return;
+    const date = parseButtonDate(target.dataset.date ?? "");
+    if (date) selectDate(date, false);
+  });
+
+  function parseButtonDate(value: string): DateParts | null {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return null;
+    return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
+  }
+
+  grid?.addEventListener("keydown", (event) => {
+    const target = event.target as HTMLElement | null;
+    if (!target || !target.closest("button[data-date]")) return;
+
+    const mondayOffset = (weekdayIndex(selected) + 6) % 7;
+    let next: DateParts | null = null;
+
+    switch (event.key) {
+      case "ArrowLeft":
+        next = addDays(selected, -1);
+        break;
+      case "ArrowRight":
+        next = addDays(selected, 1);
+        break;
+      case "ArrowUp":
+        next = addDays(selected, -7);
+        break;
+      case "ArrowDown":
+        next = addDays(selected, 7);
+        break;
+      case "Home":
+        next = addDays(selected, -mondayOffset);
+        break;
+      case "End":
+        next = addDays(selected, 6 - mondayOffset);
+        break;
+      case "PageUp":
+        next = addMonths(selected, event.shiftKey ? -12 : -1);
+        break;
+      case "PageDown":
+        next = addMonths(selected, event.shiftKey ? 12 : 1);
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    if (next && inRange(next)) {
+      selectDate(next, true);
+    }
+  });
+
+  if (yearInput) yearInput.value = String(viewYear);
+  render();
+</script>
