@@ -182,7 +182,7 @@ export const tools: Tool[] = [
     summary: "Browse and search the complete list of IANA timezones with city names and offset labels.",
     route: "/timezone-search/",
     category: "world-time",
-    icon: "search",
+    icon: "globe",
     keywords: ["iana timezone", "search timezones", "browse time zones", "world time zones"],
   },
   {
@@ -218,7 +218,7 @@ export const tools: Tool[] = [
     summary: "Subtract a selected number of days from a date, with month-end and leap-year clamping.",
     route: "/subtract-days/",
     category: "date-calculators",
-    icon: "calendar-minus",
+    icon: "calendar-days",
     keywords: ["subtract days", "past date", "calendar days", "date subtraction"],
   },
   {
@@ -263,7 +263,7 @@ export const tools: Tool[] = [
     summary: "Generate customizable printable calendars with configurable week start, month, and year.",
     route: "/calendar-generator/",
     category: "calendar-holidays",
-    icon: "printer",
+    icon: "calendar-days",
     keywords: ["printable calendar", "calendar generator", "custom calendar", "month year"],
   },
   {
@@ -281,7 +281,7 @@ export const tools: Tool[] = [
     summary: "Identify possible long weekends using available holiday data and configurable work weeks.",
     route: "/long-weekend-finder/",
     category: "calendar-holidays",
-    icon: "calendar-minus",
+    icon: "calendar-days",
     keywords: ["long weekend", "bridge day", "holiday bridge", "extended weekend"],
   },
   {
@@ -290,7 +290,7 @@ export const tools: Tool[] = [
     summary: "Create a clean print-friendly calendar with configurable week start and month/year selection.",
     route: "/printable-calendar/",
     category: "calendar-holidays",
-    icon: "printer",
+    icon: "calendar-days",
     keywords: ["printable calendar", "print friendly", "calendar template", "export print"],
   },
   // Phase 4 tools (new - tools 31-50)
@@ -390,7 +390,7 @@ export const tools: Tool[] = [
     summary: "Create and manage local date-based reminders, saved in localStorage.",
     route: "/date-reminder/",
     category: "personal-time",
-    icon: "save",
+    icon: "alarm-clock",
     keywords: ["date reminder", "set reminder", "save locally", "alarm", "notify"],
   },
   {
@@ -426,7 +426,7 @@ export const tools: Tool[] = [
     summary: "Generate shareable event details with timezone-aware date and time.",
     route: "/shareable-event-time/",
     category: "meeting-scheduling",
-    icon: "share",
+    icon: "sparkles",
     keywords: ["shareable event", "event link", "share time", "shareable schedule", "export event"],
   },
   {
@@ -462,7 +462,7 @@ export const tools: Tool[] = [
     summary: "Convert between dates and ISO week/year notation.",
     route: "/calendar-week-converter/",
     category: "calendar-holidays",
-    icon: "calendar-week",
+    icon: "calendar-check",
     keywords: ["iso week", "week number", "calendar week", "week-year", "cw converter"],
   },
   {
