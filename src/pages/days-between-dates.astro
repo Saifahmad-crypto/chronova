@@ -1,16 +1,16 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 ---
 
 <ToolLayout
   slug="days-between-dates"
-  seoTitle="Days Between Dates — Count Days, Weeks and Months"
+  seoTitle="Days Between Dates â€” Count Days, Weeks and Months"
   seoDescription="Count the exact number of days between two dates, including weeks, months and years. Choose whether to include the end date. Calendar maths, independent of timezones."
   intro="Count exactly how many days lie between two calendar dates, with optional inclusive counting. You also get the distance expressed in weeks, and as years, months, and days. All arithmetic happens on calendar dates rather than clock times, so timezones and daylight saving can never shift the result."
   howTo={[
     "Pick the start date and the end date.",
-    "Tick “Include end date” if you want to count both the first and last day — useful for hotel nights versus trip days, or project durations.",
+    "Tick â€œInclude end dateâ€ if you want to count both the first and last day â€” useful for hotel nights versus trip days, or project durations.",
     "Read the total days, the same distance in weeks and days, and the calendar span in years, months, and days.",
     "If the dates are the wrong way round, press Swap dates; the tool shows the absolute distance and tells you the order.",
   ]}
@@ -18,7 +18,7 @@ import CopyButton from "@/components/CopyButton.astro";
     {
       question: "Should I include the end date?",
       answer:
-        "It depends what you are counting. The time from 1 January to 3 January is 2 days (exclusive counting, as with elapsed time), but a 3-day event covering 1–3 January counts both ends. The toggle adds one day to the total; the calendar span always describes the distance between the two dates.",
+        "It depends what you are counting. The time from 1 January to 3 January is 2 days (exclusive counting, as with elapsed time), but a 3-day event covering 1â€“3 January counts both ends. The toggle adds one day to the total; the calendar span always describes the distance between the two dates.",
     },
     {
       question: "Does daylight saving time affect the number of days?",
@@ -28,7 +28,7 @@ import CopyButton from "@/components/CopyButton.astro";
     {
       question: "How are leap years handled?",
       answer:
-        "February always has its real length for the year in question — 29 days in leap years such as 2024 and 2028, 28 days otherwise. For example, 28 February 2024 to 1 March 2024 is 2 days, while in 2023 the same dates are 1 day apart.",
+        "February always has its real length for the year in question â€” 29 days in leap years such as 2024 and 2028, 28 days otherwise. For example, 28 February 2024 to 1 March 2024 is 2 days, while in 2023 the same dates are 1 day apart.",
     },
     {
       question: "How is the calendar span calculated for month-end dates?",
@@ -175,7 +175,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const endRaw = endInput.value;
 
     if (!startRaw || !endRaw) {
-      showEmpty("Pick both a start date and an end date — the day count will appear here.");
+      showEmpty("Pick both a start date and an end date â€” the day count will appear here.");
       return;
     }
 
@@ -209,7 +209,7 @@ import CopyButton from "@/components/CopyButton.astro";
     if (baseDays === 0) {
       lead = inclusive
         ? `Both dates are ${longDate(start)}. Counting that day once gives 1 day.`
-        : `Both dates are ${longDate(start)}. There are no full days between them — tick “Include end date” to count the day itself.`;
+        : `Both dates are ${longDate(start)}. There are no full days between them â€” tick â€œInclude end dateâ€ to count the day itself.`;
     } else if (reversed) {
       lead = `The end date is earlier than the start date, so this is the distance between ${longDate(earlier)} and ${longDate(later)}.${
         inclusive ? " Both boundary dates are counted." : ""
@@ -236,7 +236,7 @@ import CopyButton from "@/components/CopyButton.astro";
       if (span.days > 0 || spanParts.length === 0) spanParts.push(plural(span.days, "day"));
       setText(byId("db-out-span"), joinParts(spanParts));
     } else {
-      setText(byId("db-out-span"), "—");
+      setText(byId("db-out-span"), "â€”");
     }
 
     setText(

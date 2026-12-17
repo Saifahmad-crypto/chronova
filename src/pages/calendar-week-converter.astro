@@ -1,17 +1,17 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 ---
 
 <ToolLayout
   slug="calendar-week-converter"
-  seoTitle="Calendar Week Converter — Date ↔ ISO Week Number"
-  seoDescription="Convert a date to its ISO week number and week-year, or convert an ISO week number and year back to the Monday–Sunday date range."
+  seoTitle="Calendar Week Converter â€” Date â†” ISO Week Number"
+  seoDescription="Convert a date to its ISO week number and week-year, or convert an ISO week number and year back to the Mondayâ€“Sunday date range."
   intro="Convert between calendar dates and ISO week numbers in both directions. Enter a date to get its ISO week and week-year, or enter a week number and year to get the exact Monday-to-Sunday date range for that week."
   howTo={[
     "To convert a date: pick a date in the first panel to see its ISO week number and week-year.",
     "To convert a week: enter a week number and year in the second panel to get its date range.",
-    "Weeks follow ISO 8601 — Monday to Sunday, with week 1 containing the first Thursday.",
+    "Weeks follow ISO 8601 â€” Monday to Sunday, with week 1 containing the first Thursday.",
   ]}
   faqs={[
     {
@@ -27,14 +27,14 @@ import CopyButton from "@/components/CopyButton.astro";
     {
       question: "What range of week numbers is valid?",
       answer:
-        "Week numbers run from 1 to 53. Whether week 53 exists depends on the year — the converter checks this and shows an error for invalid week 53 entries.",
+        "Week numbers run from 1 to 53. Whether week 53 exists depends on the year â€” the converter checks this and shows an error for invalid week 53 entries.",
     },
   ]}
   related={["week-number", "day-of-week", "yearly-calendar"]}
 >
   <div class="grid gap-5 lg:grid-cols-2">
     <div>
-      <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Date → ISO week</h2>
+      <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Date â†’ ISO week</h2>
       <div class="panel mt-3">
         <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
           <div>
@@ -63,7 +63,7 @@ import CopyButton from "@/components/CopyButton.astro";
     </div>
 
     <div>
-      <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">ISO week → date</h2>
+      <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">ISO week â†’ date</h2>
       <div class="panel mt-3">
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
@@ -195,8 +195,8 @@ import CopyButton from "@/components/CopyButton.astro";
     const week1Monday = isoWeekRange({ year, month: 1, day: 4 }).start;
     const monday = addDays(week1Monday, (week - 1) * 7);
     const sunday = addDays(monday, 6);
-    setText(byId("cwc-out-daterange"), `${longDate(monday)} – ${longDate(sunday)}`);
-    setText(byId("cwc-out-weekyear"), `ISO week ${week} of ${year} · ${maxWeeks} weeks in ${year}`);
+    setText(byId("cwc-out-daterange"), `${longDate(monday)} â€“ ${longDate(sunday)}`);
+    setText(byId("cwc-out-weekyear"), `ISO week ${week} of ${year} Â· ${maxWeeks} weeks in ${year}`);
     setText(
       byId("cwc-copy-week"),
       `ISO week ${week} of ${year}: ${formatCivilDate(monday, { day: "numeric", month: "long", year: "numeric" })} to ${formatCivilDate(sunday, { day: "numeric", month: "long", year: "numeric" })}`,

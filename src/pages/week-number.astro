@@ -1,17 +1,17 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 ---
 
 <ToolLayout
   slug="week-number"
-  seoTitle="Week Number Calculator — ISO Week Number for Any Date"
-  seoDescription="Find the ISO-8601 week number and week-year for any date, with the Monday–Sunday range of that week, day of the year, and weekdays remaining. Handles year-boundary weeks correctly."
-  intro="Find the ISO week number for any calendar date. The calculator uses the ISO-8601 rule — weeks start on Monday, and week 1 is the week containing the first Thursday of the year — so dates near New Year are assigned to the correct week and week-year, including the 53-week years that trip up simpler formulas."
+  seoTitle="Week Number Calculator â€” ISO Week Number for Any Date"
+  seoDescription="Find the ISO-8601 week number and week-year for any date, with the Mondayâ€“Sunday range of that week, day of the year, and weekdays remaining. Handles year-boundary weeks correctly."
+  intro="Find the ISO week number for any calendar date. The calculator uses the ISO-8601 rule â€” weeks start on Monday, and week 1 is the week containing the first Thursday of the year â€” so dates near New Year are assigned to the correct week and week-year, including the 53-week years that trip up simpler formulas."
   howTo={[
-    "Pick a date — it defaults to today. The ISO week number and its week-year appear straight away.",
+    "Pick a date â€” it defaults to today. The ISO week number and its week-year appear straight away.",
     "Check the week range to see the Monday and Sunday that bound the week.",
-    "Look for the week-year note when the ISO week-year differs from the calendar year — this happens around 1 January and at the end of December.",
+    "Look for the week-year note when the ISO week-year differs from the calendar year â€” this happens around 1 January and at the end of December.",
     "Use the stats to see the day of the year, how many days remain, and whether the ISO year has 52 or 53 weeks.",
   ]}
   faqs={[
@@ -23,7 +23,7 @@ import CopyButton from "@/components/CopyButton.astro";
     {
       question: "Why does the week-year sometimes differ from the calendar year?",
       answer:
-        "Because a week belongs to the year that contains its Thursday. A date in late December that falls in the week containing 1 January's Thursday can belong to the next week-year — for example, 30 December 2024 is in ISO week 1 of 2025. Similarly, 1 January 2021 falls in week 53 of 2020.",
+        "Because a week belongs to the year that contains its Thursday. A date in late December that falls in the week containing 1 January's Thursday can belong to the next week-year â€” for example, 30 December 2024 is in ISO week 1 of 2025. Similarly, 1 January 2021 falls in week 53 of 2020.",
     },
     {
       question: "Which years have 53 ISO weeks?",
@@ -57,7 +57,7 @@ import CopyButton from "@/components/CopyButton.astro";
     <div id="wn-empty" class="result-box">
       <p class="result-label">Week number</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Pick a date to see its ISO week number and the Monday–Sunday range of that week.
+        Pick a date to see its ISO week number and the Mondayâ€“Sunday range of that week.
       </p>
     </div>
 

@@ -23,7 +23,7 @@ function isActive(href: string): boolean {
         alt=""
         width="32"
         height="32"
-        class="size-8 rounded-[10px] object-cover ring-1 ring-black/10 dark:ring-white/15"
+        class="size-8 rounded-[10px] object-cover ring-1 ring-black/10 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5 dark:ring-white/15"
         aria-hidden="true"
       />
       <span class="text-[17px] font-semibold tracking-[-0.02em] text-ink">
@@ -37,7 +37,7 @@ function isActive(href: string): boolean {
           href={link.href}
           aria-current={isActive(link.href) ? "page" : undefined}
           class:list={[
-            "rounded-md px-3 py-2 text-sm font-medium transition-colors",
+            "rounded-md px-3 py-2 text-sm font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.97]",
             isActive(link.href)
               ? "bg-surface-hover text-ink"
               : "text-ink-secondary hover:bg-surface-hover hover:text-ink",
@@ -56,8 +56,10 @@ function isActive(href: string): boolean {
         aria-label="Switch to dark mode"
         aria-pressed="false"
       >
-        <Sun class="size-[18px] dark:hidden" aria-hidden="true" />
-        <Moon class="hidden size-[18px] dark:block" aria-hidden="true" />
+        <span class="relative flex size-[18px] items-center justify-center" aria-hidden="true">
+          <Sun class="absolute size-[18px] rotate-0 scale-100 opacity-100 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:-rotate-90 dark:scale-50 dark:opacity-0" />
+          <Moon class="absolute size-[18px] rotate-90 scale-50 opacity-0 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:rotate-0 dark:scale-100 dark:opacity-100" />
+        </span>
       </button>
 
       <button
@@ -113,7 +115,7 @@ function isActive(href: string): boolean {
           href={link.href}
           aria-current={isActive(link.href) ? "page" : undefined}
           class:list={[
-            "rounded-control px-3 py-2.5 text-sm font-medium",
+            "rounded-control px-3 py-2.5 text-sm font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.98]",
             isActive(link.href)
               ? "bg-surface-hover text-ink"
               : "text-ink-secondary hover:bg-surface-hover hover:text-ink",
@@ -127,7 +129,19 @@ function isActive(href: string): boolean {
 </header>
 
 <script>
+  const initHeader = () => {
   const header = document.querySelector<HTMLElement>("[data-header]");
+  const win = window as unknown as {
+    __cvHeaderEl?: HTMLElement;
+    __cvHeaderKeys?: AbortController;
+    __cvThemeTimer?: number;
+  };
+  if (!header || win.__cvHeaderEl === header) return;
+  win.__cvHeaderEl = header;
+  win.__cvHeaderKeys?.abort();
+  const keys = new AbortController();
+  win.__cvHeaderKeys = keys;
+
   if (header) {
     const searchPanel = header.querySelector<HTMLElement>("[data-search-panel]");
     const menuPanel = header.querySelector<HTMLElement>("[data-menu-panel]");
@@ -182,12 +196,16 @@ function isActive(href: string): boolean {
       closeIcon?.classList.remove("hidden");
     });
 
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        closeSearch();
-        closeMenu();
-      }
-    });
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape") {
+          closeSearch();
+          closeMenu();
+        }
+      },
+      { signal: keys.signal },
+    );
   }
 
   // Theme toggle -------------------------------------------------------
@@ -199,13 +217,18 @@ function isActive(href: string): boolean {
     if (metaThemeColor) metaThemeColor.content = isDark ? "#0b0d12" : "#fafafa";
     if (themeToggle) {
       themeToggle.setAttribute("aria-pressed", String(isDark));
-      themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");;
+      themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
     }
   };
 
   applyThemeMeta(root.classList.contains("dark"));
 
   themeToggle?.addEventListener("click", () => {
+    // Briefly smooth color changes across the page while switching themes.
+    root.classList.add("theme-switching");
+    window.clearTimeout(win.__cvThemeTimer);
+    win.__cvThemeTimer = window.setTimeout(() => root.classList.remove("theme-switching"), 320);
+
     const isDark = root.classList.toggle("dark");
     try {
       localStorage.setItem("chronova-theme", isDark ? "dark" : "light");
@@ -214,4 +237,8 @@ function isActive(href: string): boolean {
     }
     applyThemeMeta(isDark);
   });
+  };
+
+  initHeader();
+  document.addEventListener("astro:page-load", initHeader);
 </script>

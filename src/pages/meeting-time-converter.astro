@@ -1,13 +1,13 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
 ---
 
 <ToolLayout
   slug="meeting-time-converter"
-  seoTitle="Meeting Time Converter — One Time in Many Timezones"
+  seoTitle="Meeting Time Converter â€” One Time in Many Timezones"
   seoDescription="Enter a meeting time in one timezone and see it converted into multiple timezones at once, with day shifts and DST handled automatically."
-  intro="Plan meetings across timezones in seconds. Enter the meeting date and time in the organiser's timezone, and see the equivalent local time in every timezone you add — including any day shift and daylight saving adjustments."
+  intro="Plan meetings across timezones in seconds. Enter the meeting date and time in the organiser's timezone, and see the equivalent local time in every timezone you add â€” including any day shift and daylight saving adjustments."
   howTo={[
     "Enter the meeting date and time and pick the source timezone.",
     "Add one or more target timezones from the list.",
@@ -27,7 +27,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     {
       question: "Can I add any timezone?",
       answer:
-        "Yes — the target timezone list includes popular cities plus the full IANA timezone list.",
+        "Yes â€” the target timezone list includes popular cities plus the full IANA timezone list.",
     },
   ]}
   related={["meeting-planner", "timezone-converter", "world-time-comparison"]}
@@ -59,7 +59,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
 
   <section class="mt-5" aria-live="polite" aria-label="Converted meeting times">
     <div id="mtc-list" class="grid gap-3 sm:grid-cols-2"></div>
-    <p id="mtc-empty" class="mt-3 text-sm text-ink-secondary">No target timezones yet — add one above.</p>
+    <p id="mtc-empty" class="mt-3 text-sm text-ink-secondary">No target timezones yet â€” add one above.</p>
   </section>
 </ToolLayout>
 
@@ -158,7 +158,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
       const shiftText = dayShift === 0 ? "" : dayShift > 0 ? ` (+${dayShift} day${dayShift > 1 ? "s" : ""})` : ` (${dayShift} day${dayShift < -1 ? "s" : ""})`;
       const date = el("p", "mt-1 text-sm text-ink-secondary", `${WEEKDAYS[p.weekday]}, ${dateLabel}${shiftText}`);
       const offset = el("p", "mt-2 text-[11px] text-ink-muted tabular-nums");
-      offset.textContent = `${zone} · UTC offset ${formatOffsetLabel(getOffsetFor(instant, zone))}`;
+      offset.textContent = `${zone} Â· UTC offset ${formatOffsetLabel(getOffsetFor(instant, zone))}`;
       card.append(top, time, date, offset);
       listEl.append(card);
     }

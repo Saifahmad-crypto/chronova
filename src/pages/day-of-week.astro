@@ -1,15 +1,15 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 ---
 
 <ToolLayout
   slug="day-of-week"
-  seoTitle="Day of Week Finder — What Day Was / Will Be a Date"
-  seoDescription="Find the weekday for any date — past, present, or future — plus the day of the year, ISO week number, and leap-year status."
+  seoTitle="Day of Week Finder â€” What Day Was / Will Be a Date"
+  seoDescription="Find the weekday for any date â€” past, present, or future â€” plus the day of the year, ISO week number, and leap-year status."
   intro="Find out which day of the week any date falls on. Works for historical, current, and future dates using the proleptic Gregorian calendar, and also shows the day of the year, ISO week number, and leap-year status."
   howTo={[
-    "Pick a date — it defaults to today.",
+    "Pick a date â€” it defaults to today.",
     "Read the weekday at the top of the result.",
     "Check the extra details: day of year, ISO week, and leap-year status.",
   ]}
@@ -21,7 +21,7 @@ import CopyButton from "@/components/CopyButton.astro";
     },
     {
       question: "Is the weekday affected by my timezone?",
-      answer: "No — the date is treated as a plain calendar date, so your local timezone does not change the result.",
+      answer: "No â€” the date is treated as a plain calendar date, so your local timezone does not change the result.",
     },
     {
       question: "How is the day of the year counted?",
@@ -116,8 +116,8 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(byId("dw-out-lead"), `${formatCivilDate(date, { day: "numeric", month: "long", year: "numeric" })} is a ${dayName}.`);
     setText(byId("dw-out-doy"), `${dayOfYear(date)} of ${daysInYear(date.year)}`);
     setText(byId("dw-out-week"), `Week ${week.week} (${week.year})`);
-    setText(byId("dw-out-leap"), isLeapYear(date.year) ? "Yes — 366 days" : "No — 365 days");
-    setText(byId("dw-copy-summary"), `${longDate} — ${dayName}, day ${dayOfYear(date)} of ${daysInYear(date.year)}, ISO week ${week.week} of ${week.year}.`);
+    setText(byId("dw-out-leap"), isLeapYear(date.year) ? "Yes â€” 366 days" : "No â€” 365 days");
+    setText(byId("dw-copy-summary"), `${longDate} â€” ${dayName}, day ${dayOfYear(date)} of ${daysInYear(date.year)}, ISO week ${week.week} of ${week.year}.`);
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;
   }

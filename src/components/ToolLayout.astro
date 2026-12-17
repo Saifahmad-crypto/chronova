@@ -139,7 +139,7 @@ const jsonLd = [
         </div>
       </noscript>
 
-      <section class="mt-14 border-t border-line pt-8" aria-labelledby="how-to-heading">
+      <section class="reveal mt-14 border-t border-line pt-8" aria-labelledby="how-to-heading">
         <h2 id="how-to-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
           How to use the {tool.name}
         </h2>
@@ -160,7 +160,7 @@ const jsonLd = [
         </ol>
       </section>
 
-      <section class="mt-12" aria-labelledby="faq-heading">
+      <section class="reveal mt-12" aria-labelledby="faq-heading">
         <h2 id="faq-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
           Frequently asked questions
         </h2>
@@ -184,7 +184,7 @@ const jsonLd = [
         </div>
       </section>
 
-      <section class="mt-12" aria-labelledby="related-heading">
+      <section class="reveal mt-12" aria-labelledby="related-heading">
         <div class="flex items-end justify-between gap-4">
           <h2 id="related-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
             Related tools
@@ -194,7 +194,13 @@ const jsonLd = [
           </a>
         </div>
         <div class="mt-4 grid gap-4 sm:grid-cols-3">
-          {relatedTools.map((item) => <ToolCard tool={item} />)}
+          {
+            relatedTools.map((item, index) => (
+              <div class="reveal" style={`--reveal-delay: ${index * 70}ms`}>
+                <ToolCard tool={item} />
+              </div>
+            ))
+          }
         </div>
       </section>
     </div>

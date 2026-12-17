@@ -1,6 +1,7 @@
 ---
 import "@fontsource-variable/inter";
 import "@/styles/global.css";
+import { ClientRouter } from "astro:transitions";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
 import { site } from "@/data/site";
@@ -46,6 +47,43 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         } catch {
           /* ignore */
         }
+        try {
+          // Only hide scroll-reveal elements once JS has confirmed it can reveal them.
+          const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (!reduce && "IntersectionObserver" in window) {
+            document.documentElement.classList.add("reveal-ready");
+          }
+        } catch {
+          /* ignore */
+        }
+      })();
+    </script>
+    <ClientRouter />
+    <script is:inline>
+      // Clear page-scoped intervals / listeners when the client router swaps pages.
+      (() => {
+        const nativeSetInterval = window.setInterval.bind(window);
+        const nativeClearInterval = window.clearInterval.bind(window);
+        const activeIntervals = new Set();
+        window.setInterval = (handler, timeout, ...args) => {
+          const id = nativeSetInterval(handler, timeout, ...args);
+          activeIntervals.add(id);
+          return id;
+        };
+        window.clearInterval = (id) => {
+          activeIntervals.delete(id);
+          return nativeClearInterval(id);
+        };
+        document.addEventListener("astro:before-swap", () => {
+          for (const id of activeIntervals) nativeClearInterval(id);
+          activeIntervals.clear();
+          window.__cvPageAbort?.abort();
+        });
+        // Back/forward restores cached DOM without re-running tool scripts,
+        // so use a normal reload to make sure every tool starts fresh.
+        window.addEventListener("popstate", () => {
+          location.reload();
+        });
       })();
     </script>
     <title>{fullTitle}</title>
@@ -98,5 +136,35 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       <slot />
     </main>
     <Footer />
+    <script>
+      const initReveal = () => {
+        const items = document.querySelectorAll<HTMLElement>(".reveal:not([data-reveal-bound])");
+        if (items.length === 0) return;
+
+        if (!document.documentElement.classList.contains("reveal-ready")) {
+          items.forEach((item) => item.classList.add("is-visible"));
+          return;
+        }
+
+        const observer = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              entry.target.classList.add("is-visible");
+              observer.unobserve(entry.target);
+            }
+          },
+          { rootMargin: "0px 0px -6% 0px", threshold: 0.06 },
+        );
+
+        items.forEach((item) => {
+          item.setAttribute("data-reveal-bound", "");
+          observer.observe(item);
+        });
+      };
+
+      initReveal();
+      document.addEventListener("astro:page-load", initReveal);
+    </script>
   </body>
 </html>

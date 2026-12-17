@@ -1,4 +1,4 @@
----
+﻿---
 import { ChevronLeft, ChevronRight } from "@lucide/astro";
 import ToolLayout from "@/components/ToolLayout.astro";
 
@@ -21,13 +21,13 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 <ToolLayout
   slug="monthly-calendar"
-  seoTitle="Monthly Calendar — Interactive Month View with Week Numbers"
+  seoTitle="Monthly Calendar â€” Interactive Month View with Week Numbers"
   seoDescription="Browse any month with a clean interactive calendar. Jump to a month and year, see ISO week numbers, highlight today, and click any date for details like day of the year."
   intro="A clean, keyboard-friendly calendar for any month from year 1 to 9999. Move through months, jump straight to a month and year, see ISO week numbers beside each row, and click or arrow to any date to inspect its day of the year, ISO week, quarter, and distance from today."
   howTo={[
     "Use the previous and next arrows to change month, or pick a month and type a year to jump straight there.",
     "Press Today to bring the view back to the current month and select today's date.",
-    "Click any date — including faded dates from the neighbouring months — to select it and see its details below the calendar.",
+    "Click any date â€” including faded dates from the neighbouring months â€” to select it and see its details below the calendar.",
     "With a date focused, use the arrow keys to move by day or week, Home and End for Monday and Sunday, and Page Up / Page Down to change month (hold Shift for a year).",
   ]}
   faqs={[
@@ -44,12 +44,12 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     {
       question: "Which dates are highlighted?",
       answer:
-        "Today's date gets an accented outline (and aria-current=\"date\" for assistive technology). The selected date is filled solid. Faded numbers belong to the month before or after the one being displayed — they are still clickable and will switch the view to their month.",
+        "Today's date gets an accented outline (and aria-current=\"date\" for assistive technology). The selected date is filled solid. Faded numbers belong to the month before or after the one being displayed â€” they are still clickable and will switch the view to their month.",
     },
     {
       question: "Is the calendar based on my local date?",
       answer:
-        "Yes. “Today” is taken from your device's local calendar date. Everything else — week numbers, day of the year, days in the month — is pure calendar arithmetic, so browsing to other years or months is not affected by timezones or daylight saving.",
+        "Yes. â€œTodayâ€ is taken from your device's local calendar date. Everything else â€” week numbers, day of the year, days in the month â€” is pure calendar arithmetic, so browsing to other years or months is not affected by timezones or daylight saving.",
     },
   ]}
   related={["week-number", "days-between-dates", "leap-year"]}
@@ -240,7 +240,7 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     setText(byId("mc-detail-date"), longDate(selected));
     setText(byId("mc-detail-relative"), relativeLabel(selected));
     setText(byId("mc-detail-iso"), toISO(selected));
-    setText(byId("mc-detail-week"), `Week ${week} · ${weekYear}`);
+    setText(byId("mc-detail-week"), `Week ${week} Â· ${weekYear}`);
     setText(byId("mc-detail-doy"), `Day ${doy} of ${totalDays}`);
     setText(byId("mc-detail-monthdays"), plural(daysInMonth(selected.year, selected.month), "day"));
   }
@@ -263,8 +263,21 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     return `${base} text-ink-muted/70 hover:bg-surface-hover hover:text-ink-secondary`;
   }
 
+  let lastViewKey = 0;
+  let lastSelectedKey = "";
+
   function renderGrid(): void {
     if (!grid) return;
+    const viewKey = viewYear * 12 + viewMonth;
+    const selectedKey = `${selected.year}-${selected.month}-${selected.day}`;
+    const monthDelta = lastViewKey === 0 ? 0 : viewKey - lastViewKey;
+    const animateSelection = monthDelta === 0 && lastSelectedKey !== "" && lastSelectedKey !== selectedKey;
+
+    grid.classList.remove("anim-grid-left", "anim-grid-right");
+    if (monthDelta !== 0) {
+      void grid.offsetWidth;
+      grid.classList.add(monthDelta > 0 ? "anim-grid-left" : "anim-grid-right");
+    }
     grid.replaceChildren();
 
     const firstOfMonth: DateParts = { year: viewYear, month: viewMonth, day: 1 };
@@ -307,6 +320,7 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
         );
         if (isToday) button.setAttribute("aria-current", "date");
         if (!isToday) button.removeAttribute("aria-current");
+        if (isSelected && animateSelection) button.classList.add("anim-pop");
 
         cell.append(button);
         rowEl.append(cell);
@@ -314,6 +328,9 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
       grid.append(rowEl);
     }
+
+    lastViewKey = viewKey;
+    lastSelectedKey = selectedKey;
   }
 
   function render(): void {

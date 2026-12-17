@@ -1,10 +1,10 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="date-reminder"
-  seoTitle="Date Reminder — Save Local Date Reminders in Your Browser"
+  seoTitle="Date Reminder â€” Save Local Date Reminders in Your Browser"
   seoDescription="Create and manage date-based reminders saved in your browser's local storage, with a countdown of days remaining and overdue highlighting."
   intro="Keep simple date reminders in one place. Add a title and a date (with an optional time), and see how many days are left until each one. Reminders are stored in your browser's local storage so they persist across visits, and overdue items are clearly marked."
   howTo={[
@@ -25,7 +25,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     },
     {
       question: "Can I have multiple reminders?",
-      answer: "Yes — add as many as you like. Each gets a unique ID and can be deleted individually.",
+      answer: "Yes â€” add as many as you like. Each gets a unique ID and can be deleted individually.",
     },
   ]}
   related={["event-countdown", "time-until", "days-between-dates"]}
@@ -53,7 +53,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     <div id="dr-list" class="grid gap-3"></div>
     <div id="dr-empty" class="result-box">
       <p class="result-label">Saved reminders</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No reminders yet — add one above.</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No reminders yet â€” add one above.</p>
     </div>
   </section>
 </ToolLayout>
@@ -117,7 +117,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       const left = el("div", "min-w-0");
       left.append(el("p", "text-sm font-semibold text-ink", reminder.title));
       const dateLabel = parts ? formatCivilDate(parts, { weekday: "short", day: "numeric", month: "long", year: "numeric" }) : reminder.date;
-      left.append(el("p", "text-xs text-ink-muted", `${dateLabel}${reminder.time ? ` · ${reminder.time}` : ""}`));
+      left.append(el("p", "text-xs text-ink-muted", `${dateLabel}${reminder.time ? ` Â· ${reminder.time}` : ""}`));
 
       let badgeText = "";
       let badgeClass = "badge";

@@ -1,12 +1,12 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="world-time-comparison"
-  seoTitle="World Time Comparison — Compare Times Across Cities"
+  seoTitle="World Time Comparison â€” Compare Times Across Cities"
   seoDescription="Compare the current local time across multiple cities side by side, with the time difference against your first selected city highlighted."
-  intro="Compare the current time in several cities at once. Pick the cities you care about and see each local time side by side, with the offset difference relative to the first city shown clearly — updating live every second."
+  intro="Compare the current time in several cities at once. Pick the cities you care about and see each local time side by side, with the offset difference relative to the first city shown clearly â€” updating live every second."
   howTo={[
     "Tick the cities you want to compare from the list.",
     "The first selected city becomes the reference point.",
@@ -91,7 +91,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
   function formatDiff(minutes: number): string {
     if (minutes === 0) return "Same time";
-    const sign = minutes > 0 ? "+" : "−";
+    const sign = minutes > 0 ? "+" : "âˆ’";
     const abs = Math.abs(minutes);
     const h = Math.floor(abs / 60);
     const m = abs % 60;

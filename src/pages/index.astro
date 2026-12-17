@@ -50,25 +50,25 @@ const whyChronova = [
 
     <div class="container-page grid gap-12 py-14 sm:py-20 lg:grid-cols-[1.12fr_0.88fr] lg:items-center lg:gap-16 lg:py-24">
       <div>
-        <p class="eyebrow">
+        <p class="eyebrow enter">
           <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
           Time &amp; date toolkit
         </p>
 
-        <h1 class="mt-5 text-balance text-[2.75rem] font-semibold leading-[1.03] tracking-[-0.045em] text-ink sm:text-6xl lg:text-[4.25rem]">
+        <h1 class="enter mt-5 text-balance text-[2.75rem] font-semibold leading-[1.03] tracking-[-0.045em] text-ink sm:text-6xl lg:text-[4.25rem]" style="--enter-delay: 60ms">
           Time, made simple.
         </h1>
 
-        <p class="mt-5 max-w-xl text-pretty text-base leading-relaxed text-ink-secondary sm:text-lg">
+        <p class="enter mt-5 max-w-xl text-pretty text-base leading-relaxed text-ink-secondary sm:text-lg" style="--enter-delay: 130ms">
           World clocks, date calculators, timers, and developer utilities — carefully
           designed, instantly useful, and free of clutter.
         </p>
 
-        <div class="mt-8 max-w-xl">
+        <div class="enter mt-8 max-w-xl" style="--enter-delay: 200ms">
           <SearchBar id="home-search" size="lg" placeholder="Search time and date tools..." />
         </div>
 
-        <p class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+        <p class="enter mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted" style="--enter-delay: 260ms">
           <span>No sign-up</span>
           <span aria-hidden="true" class="text-ink-muted">·</span>
           <span>Runs in your browser</span>
@@ -77,7 +77,7 @@ const whyChronova = [
         </p>
       </div>
 
-      <div class="mx-auto w-full max-w-md lg:max-w-none">
+      <div class="enter mx-auto w-full max-w-md lg:max-w-none" style="--enter-delay: 180ms">
         <LocalClock />
       </div>
     </div>
@@ -85,18 +85,22 @@ const whyChronova = [
 
   <!-- Popular tools -->
   <section class="container-page pt-16 sm:pt-20" aria-labelledby="popular-tools-heading">
-    <SectionHeading
-      id="popular-tools-heading"
-      eyebrow="Popular tools"
-      title="The essentials, ready when you need them"
-      description="The tools people reach for most — each one focused, quick, and easy to read at a glance."
-      href="/tools"
-      linkLabel="View all tools"
-    />
+    <div class="reveal">
+      <SectionHeading
+        id="popular-tools-heading"
+        eyebrow="Popular tools"
+        title="The essentials, ready when you need them"
+        description="The tools people reach for most — each one focused, quick, and easy to read at a glance."
+        href="/tools"
+        linkLabel="View all tools"
+      />
+    </div>
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {
-        popularTools.map((tool) => (
-          <ToolCard tool={tool} />
+        popularTools.map((tool, index) => (
+          <div class="reveal" style={`--reveal-delay: ${index * 70}ms`}>
+            <ToolCard tool={tool} />
+          </div>
         ))
       }
     </div>
@@ -104,18 +108,22 @@ const whyChronova = [
 
   <!-- Categories -->
   <section class="container-page pt-16 sm:pt-24" aria-labelledby="categories-heading">
-    <SectionHeading
-      id="categories-heading"
-      eyebrow="Browse by category"
-      title="Find the right tool for the moment"
-      description="Seven clear families of time utilities, organised so you never have to dig."
-      href="/categories"
-      linkLabel="All categories"
-    />
+    <div class="reveal">
+      <SectionHeading
+        id="categories-heading"
+        eyebrow="Browse by category"
+        title="Find the right tool for the moment"
+        description="Seven clear families of time utilities, organised so you never have to dig."
+        href="/categories"
+        linkLabel="All categories"
+      />
+    </div>
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {
-        categories.map((category) => (
-          <CategoryCard category={category} />
+        categories.map((category, index) => (
+          <div class="reveal" style={`--reveal-delay: ${index * 60}ms`}>
+            <CategoryCard category={category} />
+          </div>
         ))
       }
     </div>
@@ -123,14 +131,16 @@ const whyChronova = [
 
   <!-- Why Chronova -->
   <section class="container-page pt-16 sm:pt-24" aria-labelledby="why-chronova-heading">
-    <SectionHeading
-      id="why-chronova-heading"
-      eyebrow="Why Chronova"
-      title="A calmer way to work with time"
-      description="Most date tools make a simple question feel complicated. Chronova is built on the opposite idea."
-      align="center"
-    />
-    <div class="card mt-8 grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+    <div class="reveal">
+      <SectionHeading
+        id="why-chronova-heading"
+        eyebrow="Why Chronova"
+        title="A calmer way to work with time"
+        description="Most date tools make a simple question feel complicated. Chronova is built on the opposite idea."
+        align="center"
+      />
+    </div>
+    <div class="reveal card mt-8 grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
       {
         whyChronova.map(({ icon: Icon, title, body }) => (
           <div class="p-6 sm:p-7">

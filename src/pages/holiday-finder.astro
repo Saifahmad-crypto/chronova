@@ -1,12 +1,12 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 import { holidayCountries } from "@/data/holidays";
 ---
 
 <ToolLayout
   slug="holiday-finder"
-  seoTitle="Holiday Finder — Public Holidays by Country &amp; Year"
-  seoDescription="Look up public holidays for a country and year with local names, dates, and weekdays. Works fully offline using built-in holiday rules — no API or internet needed."
+  seoTitle="Holiday Finder â€” Public Holidays by Country &amp; Year"
+  seoDescription="Look up public holidays for a country and year with local names, dates, and weekdays. Works fully offline using built-in holiday rules â€” no API or internet needed."
   intro="Find public holidays for a country and year. Everything is calculated in your browser using built-in holiday rules, so it works offline with no API calls. Choose a country and year to see every holiday with its date and weekday."
   howTo={[
     "Select a country from the list.",
@@ -45,7 +45,7 @@ import { holidayCountries } from "@/data/holidays";
         <input id="hf-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" />
       </div>
     </div>
-    <p class="field-hint">Built-in data — works offline, no API calls. National public holidays only.</p>
+    <p class="field-hint">Built-in data â€” works offline, no API calls. National public holidays only.</p>
     <p id="hf-error" class="field-error" role="alert" hidden></p>
   </div>
 
@@ -100,10 +100,11 @@ import { holidayCountries } from "@/data/holidays";
       if (holidays.length === 0) {
         listEl.append(el("li", "text-sm text-ink-secondary", "No public holidays found for this country and year."));
       }
-      for (const holiday of holidays) {
+      holidays.forEach((holiday, index) => {
         const parts = parseISODate(holiday.date);
         const dateLabel = parts ? formatCivilDate(parts, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : holiday.date;
-        const item = el("li", "flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface px-3.5 py-2.5");
+        const item = el("li", "anim-fade-up flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface px-3.5 py-2.5");
+        item.style.animationDelay = `${Math.min(index, 12) * 28}ms`;
         const left = el("div", "min-w-0");
         left.append(el("p", "text-sm font-medium text-ink", holiday.localName || holiday.name));
         if (holiday.name && holiday.name !== holiday.localName) {
@@ -113,7 +114,7 @@ import { holidayCountries } from "@/data/holidays";
         right.append(el("p", "text-sm font-medium text-ink tabular-nums", dateLabel));
         item.append(left, right);
         listEl.append(item);
-      }
+      });
     }
     if (summaryEl) {
       summaryEl.textContent = `${holidays.length} public holiday${holidays.length === 1 ? "" : "s"} in ${year}.`;

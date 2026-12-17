@@ -1,12 +1,12 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="time-until"
-  seoTitle="Time Until Calculator — Live Countdown to Any Date"
+  seoTitle="Time Until Calculator â€” Live Countdown to Any Date"
   seoDescription="Calculate how much time remains until a chosen date and time, shown as a live countdown in days, hours, minutes, and seconds."
-  intro="Find out exactly how long until an event, deadline, or date. Enter a future date and time to see a live countdown showing the days, hours, minutes, and seconds remaining — if the date has already passed, the tool tells you how long ago it was."
+  intro="Find out exactly how long until an event, deadline, or date. Enter a future date and time to see a live countdown showing the days, hours, minutes, and seconds remaining â€” if the date has already passed, the tool tells you how long ago it was."
   howTo={[
     "Pick the date and time you are counting down to.",
     "Read the live countdown in days, hours, minutes, and seconds.",
@@ -21,7 +21,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     {
       question: "Is the countdown saved?",
       answer:
-        "No — this tool calculates live from the date you enter. To save countdowns across visits, use the Event Countdown tool.",
+        "No â€” this tool calculates live from the date you enter. To save countdowns across visits, use the Event Countdown tool.",
     },
     {
       question: "Which timezone is used?",
@@ -123,7 +123,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     setText(
       byId("tu-out-note"),
       passed
-        ? `That date has already passed — it was ${target.toLocaleString()}.`
+        ? `That date has already passed â€” it was ${target.toLocaleString()}.`
         : `Counting down to ${target.toLocaleString()}.`,
     );
     setText(byId("tu-out-d"), String(days));

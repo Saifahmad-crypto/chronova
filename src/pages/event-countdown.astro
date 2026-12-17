@@ -1,16 +1,16 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="event-countdown"
-  seoTitle="Event Countdown — Live Countdowns Saved in Your Browser"
+  seoTitle="Event Countdown â€” Live Countdowns Saved in Your Browser"
   seoDescription="Create live countdown timers for important events. Each countdown shows days, hours, minutes, and seconds remaining and is saved locally in your browser."
   intro="Create live countdowns for the events that matter. Add an event name and date, and watch the days, hours, minutes, and seconds tick down in real time. Every countdown is saved in your browser's local storage, so it is still there when you come back."
   howTo={[
     "Enter an event name and pick its date and time.",
     "Click Add event to start the countdown.",
-    "Your events are saved locally — remove them any time with Delete.",
+    "Your events are saved locally â€” remove them any time with Delete.",
   ]}
   faqs={[
     {
@@ -24,7 +24,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     },
     {
       question: "Will my countdowns survive a page refresh?",
-      answer: "Yes — they are saved in localStorage and reload automatically when you revisit the page.",
+      answer: "Yes â€” they are saved in localStorage and reload automatically when you revisit the page.",
     },
   ]}
   related={["birthday-countdown", "time-until", "time-since"]}
@@ -48,7 +48,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     <div id="ec-list" class="grid gap-3"></div>
     <div id="ec-empty" class="result-box">
       <p class="result-label">Your countdowns</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved events yet — add one above to get started.</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved events yet â€” add one above to get started.</p>
     </div>
   </section>
 </ToolLayout>

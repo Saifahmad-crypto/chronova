@@ -42,6 +42,10 @@
   /* Shadows */
   --shadow-soft: 0 1px 2px rgb(12 14 19 / 0.04), 0 8px 24px -12px rgb(12 14 19 / 0.08);
   --shadow-lifted: 0 1px 2px rgb(12 14 19 / 0.05), 0 16px 40px -20px rgb(12 14 19 / 0.16);
+
+  /* Motion */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring-soft: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* ------------------------------------------------------------------
@@ -138,8 +142,22 @@
   .btn-ghost,
   .btn-accent {
     @apply inline-flex items-center justify-center gap-2 rounded-control px-4 py-2.5
-      text-sm font-medium leading-none transition-colors duration-150
+      text-sm font-medium leading-none
       disabled:cursor-not-allowed disabled:opacity-60;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease,
+      transform 120ms var(--ease-out-soft),
+      box-shadow 150ms ease;
+  }
+
+  .btn:active:not(:disabled),
+  .btn-primary:active:not(:disabled),
+  .btn-secondary:active:not(:disabled),
+  .btn-ghost:active:not(:disabled),
+  .btn-accent:active:not(:disabled) {
+    transform: scale(0.97);
   }
 
   .btn-primary {
@@ -177,7 +195,15 @@
   }
 
   .card-interactive {
-    @apply transition-all duration-150 hover:border-line-strong hover:shadow-soft;
+    @apply hover:border-line-strong hover:shadow-soft;
+    transition:
+      transform 220ms var(--ease-out-soft),
+      border-color 180ms ease,
+      box-shadow 220ms ease;
+  }
+
+  .card-interactive:hover {
+    transform: translateY(-2px);
   }
 
   /* Small labels */
@@ -272,5 +298,318 @@
 
   .prose-doc a {
     @apply text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink-muted;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Motion — subtle, purposeful, and respectful of reduced motion.
+   Durations stay short (120–480ms) and only transform / opacity
+   are animated on the hot path so scrolling stays at 60fps.
+------------------------------------------------------------------- */
+@keyframes cv-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cv-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cv-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cv-tick {
+  0% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-2px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes cv-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-3px);
+  }
+  40% {
+    transform: translateX(3px);
+  }
+  60% {
+    transform: translateX(-2px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes cv-pulse-dot {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 45%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-accent) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 0%, transparent);
+  }
+}
+
+@keyframes cv-panel-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cv-grid-left {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cv-grid-right {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cv-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Entrance for above-the-fold hero content */
+.enter {
+  animation: cv-fade-up 560ms var(--ease-out-soft) both;
+  animation-delay: var(--enter-delay, 0ms);
+}
+
+/* Scroll reveal — only hides content once JS has confirmed support */
+html.reveal-ready .reveal {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+}
+
+html.reveal-ready .reveal.is-visible {
+  animation: cv-fade-up 480ms var(--ease-out-soft) both;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+/* Header panels + search dropdown */
+[data-search-panel]:not([hidden]),
+[data-menu-panel]:not([hidden]),
+[data-search-results]:not([hidden]) {
+  animation: cv-panel-down 180ms var(--ease-out-soft) both;
+  transform-origin: top center;
+}
+
+/* FAQ answers */
+details[open] > :not(summary) {
+  animation: cv-fade-up 200ms var(--ease-out-soft) both;
+}
+
+/* Copy feedback */
+.is-copied {
+  border-color: var(--color-accent-line) !important;
+  background-color: var(--color-accent-soft) !important;
+  color: var(--color-accent-strong) !important;
+}
+
+.is-copied svg {
+  animation: cv-pop 260ms var(--ease-spring-soft) both;
+}
+
+/* Small motion helpers used by tool scripts */
+.anim-tick {
+  animation: cv-tick 320ms var(--ease-out-soft);
+}
+
+.anim-nudge {
+  animation: cv-nudge 480ms var(--ease-out-soft);
+}
+
+.anim-pop {
+  animation: cv-pop 220ms var(--ease-spring-soft) both;
+}
+
+.anim-fade-up {
+  animation: cv-fade-up 260ms var(--ease-out-soft) both;
+}
+
+.anim-row-in {
+  animation: cv-row-in 260ms var(--ease-out-soft) both;
+}
+
+.anim-grid-left {
+  animation: cv-grid-left 240ms var(--ease-out-soft) both;
+}
+
+.anim-grid-right {
+  animation: cv-grid-right 240ms var(--ease-out-soft) both;
+}
+
+/* Live indicator dots */
+.live-dot {
+  animation: cv-pulse-dot 2s ease-out infinite;
+}
+
+/* Running status label gets a gentle pulsing dot */
+.status-dot::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  vertical-align: 1px;
+  animation: cv-pulse-dot 1.8s ease-out infinite;
+}
+
+/* Tool state panels fade in when revealed */
+#cd-valid:not([hidden]),
+#cd-done:not([hidden]),
+#tm-finished:not([hidden]),
+#yrp-valid:not([hidden]),
+#yp-valid:not([hidden]) {
+  animation: cv-fade-up 280ms var(--ease-out-soft) both;
+}
+
+/* Calendar month navigation */
+#mc-grid {
+  will-change: transform;
+}
+
+.mp-best-row {
+  animation: cv-fade-in 320ms ease both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Cross-fade page changes with the Astro client router */
+  ::view-transition-old(root) {
+    animation: 150ms ease both cv-vt-out;
+  }
+
+  ::view-transition-new(root) {
+    animation: 260ms var(--ease-out-soft) both cv-vt-in;
+  }
+
+  /* Smooth color hand-off while switching themes */
+  html.theme-switching *,
+  html.theme-switching *::before,
+  html.theme-switching *::after {
+    transition:
+      background-color 260ms ease,
+      border-color 260ms ease,
+      color 260ms ease,
+      fill 260ms ease,
+      stroke 260ms ease !important;
+  }
+}
+
+@keyframes cv-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cv-vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.reveal-ready .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .card-interactive:hover {
+    transform: none;
+  }
+}
+
+/* Low-time pulse for timer progress bar */
+@keyframes cv-pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.is-low-time {
+  animation: cv-pulse-soft 1s ease-in-out infinite;
+}
+
+/* Unlayered reduced-motion guard so motion helpers added outside layers stay calm. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  html.theme-switching *,
+  html.theme-switching *::before,
+  html.theme-switching *::after {
+    transition: none !important;
+  }
+
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

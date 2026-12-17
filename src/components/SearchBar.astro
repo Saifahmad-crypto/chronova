@@ -115,7 +115,12 @@ const listboxId = `${id}-listbox`;
     haystack: string;
   };
 
+  const initSearch = () => {
   const roots = document.querySelectorAll<HTMLElement>("[data-search-root]");
+  const win = window as unknown as { __cvSearchKeys?: AbortController };
+  win.__cvSearchKeys?.abort();
+  const keys = new AbortController();
+  win.__cvSearchKeys = keys;
 
   const escapeHtml = (value: string) =>
     value.replace(/[&<>"']/g, (char) => {
@@ -257,9 +262,13 @@ const listboxId = `${id}-listbox`;
       }
     });
 
-    document.addEventListener("click", (event) => {
-      if (!root.contains(event.target as Node)) setExpanded(false);
-    });
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (!root.contains(event.target as Node)) setExpanded(false);
+      },
+      { signal: keys.signal },
+    );
   });
 
   // "/" focuses the first visible search input, or opens the header search panel.
@@ -290,5 +299,9 @@ const listboxId = `${id}-listbox`;
       input.focus();
       input.select();
     }
-  });
+  }, { signal: keys.signal });
+  };
+
+  initSearch();
+  document.addEventListener("astro:page-load", initSearch);
 </script>

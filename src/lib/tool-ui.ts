@@ -2,6 +2,19 @@
  * Small browser-side helpers shared by tool pages.
  */
 
+/**
+ * Returns an AbortSignal that is aborted when the next page script initialises
+ * or when the client router swaps pages — use it for document-level listeners
+ * that would otherwise pile up across visits.
+ */
+export function pageSignal(): AbortSignal {
+  const win = window as unknown as { __cvPageAbort?: AbortController };
+  win.__cvPageAbort?.abort();
+  const controller = new AbortController();
+  win.__cvPageAbort = controller;
+  return controller.signal;
+}
+
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T | null {
   return document.getElementById(id) as T | null;
 }
@@ -158,6 +171,10 @@ export async function copyText(text: string): Promise<boolean> {
  * Safe to call multiple times.
  */
 export function initCopyButtons(): void {
+  const win = window as unknown as { __cvCopyBound?: boolean };
+  if (win.__cvCopyBound) return;
+  win.__cvCopyBound = true;
+
   document.addEventListener("click", async (event) => {
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-copy-target], [data-copy-value]");
     if (!button) return;
@@ -175,6 +192,7 @@ export function initCopyButtons(): void {
       label.dataset.originalLabel = original;
       label.textContent = "Copied";
     }
+    button.classList.add("is-copied");
 
     const ok = await copyText(text);
     if (label) label.textContent = ok ? "Copied" : "Press Ctrl+C";
@@ -182,6 +200,7 @@ export function initCopyButtons(): void {
 
     window.setTimeout(() => {
       if (label) label.textContent = original;
+      button.classList.remove("is-copied");
     }, 1600);
   });
 }

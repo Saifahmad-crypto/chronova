@@ -1,4 +1,4 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
 import CopyButton from "@/components/CopyButton.astro";
@@ -6,11 +6,11 @@ import CopyButton from "@/components/CopyButton.astro";
 
 <ToolLayout
   slug="utc-converter"
-  seoTitle="UTC Converter — Convert Local Time to UTC and Back"
+  seoTitle="UTC Converter â€” Convert Local Time to UTC and Back"
   seoDescription="Convert a local date and time in any IANA timezone to Coordinated Universal Time (UTC), with daylight saving handled automatically and a copyable ISO 8601 result."
-  intro="Convert any local wall-clock time to Coordinated Universal Time. Choose the source timezone (it defaults to your browser's timezone), pick a date and time, and see the equivalent UTC date and time — with daylight saving transitions handled correctly."
+  intro="Convert any local wall-clock time to Coordinated Universal Time. Choose the source timezone (it defaults to your browser's timezone), pick a date and time, and see the equivalent UTC date and time â€” with daylight saving transitions handled correctly."
   howTo={[
-    "Pick the source timezone — your browser's timezone is selected automatically.",
+    "Pick the source timezone â€” your browser's timezone is selected automatically.",
     "Enter the local date and time you want to convert.",
     "Read the UTC equivalent and copy the ISO 8601 timestamp if needed.",
   ]}
@@ -125,7 +125,7 @@ import CopyButton from "@/components/CopyButton.astro";
     }
 
     if (resolution.status === "nonexistent") {
-      setError("That local time doesn't exist in this timezone — clocks jump forward over it for daylight saving.");
+      setError("That local time doesn't exist in this timezone â€” clocks jump forward over it for daylight saving.");
       showEmpty();
       return;
     }

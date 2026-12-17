@@ -1,15 +1,15 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 ---
 
 <ToolLayout
   slug="subtract-days"
-  seoTitle="Subtract Days from Date — Date Calculator"
+  seoTitle="Subtract Days from Date â€” Date Calculator"
   seoDescription="Subtract any number of calendar days from a date and see the resulting date, weekday, ISO week number, and day of the year. Handles month ends and leap years correctly."
-  intro="Subtract a number of days from any date and get the exact earlier date — including the weekday, ISO week number, and day of the year. Month lengths and leap years are handled correctly for any year from 1 to 9999."
+  intro="Subtract a number of days from any date and get the exact earlier date â€” including the weekday, ISO week number, and day of the year. Month lengths and leap years are handled correctly for any year from 1 to 9999."
   howTo={[
-    "Pick the starting date — it defaults to today.",
+    "Pick the starting date â€” it defaults to today.",
     "Enter how many days to subtract.",
     "Read the resulting date, weekday, week number, and day of the year.",
   ]}
@@ -26,7 +26,7 @@ import CopyButton from "@/components/CopyButton.astro";
     },
     {
       question: "Is time of day considered?",
-      answer: "No — this is a plain calendar-date calculation that ignores time of day and timezones.",
+      answer: "No â€” this is a plain calendar-date calculation that ignores time of day and timezones.",
     },
   ]}
   related={["add-days", "date-calculator", "days-between-dates"]}
@@ -121,7 +121,7 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(byId("sd-out-date"), longDate);
     setText(
       byId("sd-out-lead"),
-      `${shortDate} — ISO week ${week.week} of ${week.year}, day ${dayOfYear(result)} (${weekdayName(result)}).`,
+      `${shortDate} â€” ISO week ${week.week} of ${week.year}, day ${dayOfYear(result)} (${weekdayName(result)}).`,
     );
     setText(byId("sd-copy-summary"), `Result: ${longDate}. ISO week ${week.week} of ${week.year}.`);
 

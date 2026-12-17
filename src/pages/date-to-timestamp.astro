@@ -1,4 +1,4 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
 import CopyButton from "@/components/CopyButton.astro";
@@ -6,9 +6,9 @@ import CopyButton from "@/components/CopyButton.astro";
 
 <ToolLayout
   slug="date-to-timestamp"
-  seoTitle="Date to Timestamp — Convert a Date to Unix Epoch"
+  seoTitle="Date to Timestamp â€” Convert a Date to Unix Epoch"
   seoDescription="Convert a date and time in any timezone into a Unix timestamp in seconds and milliseconds, with ISO 8601 output and validation."
-  intro="Convert a calendar date and time into a Unix timestamp. Pick the date and time, choose the timezone they are in, and get the epoch value in both seconds and milliseconds — along with the equivalent ISO 8601 instant and UTC time."
+  intro="Convert a calendar date and time into a Unix timestamp. Pick the date and time, choose the timezone they are in, and get the epoch value in both seconds and milliseconds â€” along with the equivalent ISO 8601 instant and UTC time."
   howTo={[
     "Choose the date and optional time you want to convert.",
     "Select the timezone that date and time are in.",
@@ -136,7 +136,7 @@ import CopyButton from "@/components/CopyButton.astro";
       return;
     }
     if (resolution.status === "nonexistent") {
-      setError("That local time doesn't exist in this timezone — clocks jump forward for daylight saving.");
+      setError("That local time doesn't exist in this timezone â€” clocks jump forward for daylight saving.");
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -147,7 +147,7 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(byId("dtt-out-seconds"), String(seconds));
     setText(byId("dtt-out-ms"), String(ms));
     setText(byId("dtt-out-iso"), instant.toISOString());
-    setText(byId("dtt-out-zone"), `${formatZoneLabel(zone)}${resolution.status === "ambiguous" ? " · ambiguous time, using the earlier occurrence" : ""}`);
+    setText(byId("dtt-out-zone"), `${formatZoneLabel(zone)}${resolution.status === "ambiguous" ? " Â· ambiguous time, using the earlier occurrence" : ""}`);
     setText(byId("dtt-copy-summary"), String(seconds));
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;

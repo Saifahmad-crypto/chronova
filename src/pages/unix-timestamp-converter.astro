@@ -1,4 +1,4 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
@@ -6,14 +6,14 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
 
 <ToolLayout
   slug="unix-timestamp-converter"
-  seoTitle="Unix Timestamp Converter — Epoch to Date and Date to Epoch"
+  seoTitle="Unix Timestamp Converter â€” Epoch to Date and Date to Epoch"
   seoDescription="Convert Unix timestamps (seconds or milliseconds) to readable UTC and local dates, and convert any date and time back to epoch seconds and milliseconds. ISO 8601 output included."
-  intro="Convert between Unix timestamps and human-readable dates in both directions. Paste an epoch value to see it as UTC, ISO 8601, and your local time — or pick a date, time, and timezone to get the exact epoch seconds and milliseconds. Units are detected automatically (or can be chosen explicitly), and local times that are skipped or repeated by daylight saving are handled honestly."
+  intro="Convert between Unix timestamps and human-readable dates in both directions. Paste an epoch value to see it as UTC, ISO 8601, and your local time â€” or pick a date, time, and timezone to get the exact epoch seconds and milliseconds. Units are detected automatically (or can be chosen explicitly), and local times that are skipped or repeated by daylight saving are handled honestly."
   howTo={[
-    "Timestamp → Date: type an epoch value (for example 1767225600) and leave Unit on Auto-detect — 10-digit values are treated as seconds and 13-digit values as milliseconds. Force seconds or milliseconds from the Unit menu at any time.",
+    "Timestamp â†’ Date: type an epoch value (for example 1767225600) and leave Unit on Auto-detect â€” 10-digit values are treated as seconds and 13-digit values as milliseconds. Force seconds or milliseconds from the Unit menu at any time.",
     "Read the result as UTC, ISO 8601, and your browser's local time with its UTC offset. Use Copy ISO to grab the machine-readable value.",
-    "Date → Timestamp: choose a timezone, then a date and time with seconds. The equivalent Unix timestamp in seconds and milliseconds appears instantly.",
-    "Use the “Use current…” buttons to load the present moment into either converter.",
+    "Date â†’ Timestamp: choose a timezone, then a date and time with seconds. The equivalent Unix timestamp in seconds and milliseconds appears instantly.",
+    "Use the â€œUse currentâ€¦â€ buttons to load the present moment into either converter.",
   ]}
   faqs={[
     {
@@ -24,27 +24,27 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     {
       question: "How does the converter tell seconds from milliseconds?",
       answer:
-        "In Auto-detect mode, absolute values of 100,000,000,000 or more are treated as milliseconds and smaller values as seconds. Today's timestamps are 10 digits in seconds and 13 digits in milliseconds, so the rule is reliable for contemporary dates. For unusual values — like a seconds timestamp in the year 5138, or an early-1970s millisecond value — choose the unit explicitly from the Unit menu.",
+        "In Auto-detect mode, absolute values of 100,000,000,000 or more are treated as milliseconds and smaller values as seconds. Today's timestamps are 10 digits in seconds and 13 digits in milliseconds, so the rule is reliable for contemporary dates. For unusual values â€” like a seconds timestamp in the year 5138, or an early-1970s millisecond value â€” choose the unit explicitly from the Unit menu.",
     },
     {
       question: "How are negative timestamps handled?",
       answer:
-        "Negative values are valid and represent moments before 1 January 1970, such as 01:00:00 UTC on 1 January 1970 being −3600 seconds. The converter accepts them and shows the corresponding date in UTC, ISO 8601, and your local time.",
+        "Negative values are valid and represent moments before 1 January 1970, such as 01:00:00 UTC on 1 January 1970 being âˆ’3600 seconds. The converter accepts them and shows the corresponding date in UTC, ISO 8601, and your local time.",
     },
     {
       question: "Which timezone is used when converting a date to a timestamp?",
       answer:
-        "Whichever timezone you select in the Date → Timestamp panel — it defaults to your browser's local timezone and can be changed to any IANA timezone, including UTC. The chosen local wall time is resolved to a single UTC instant using that zone's offset rules for the date, and if the time is skipped or repeated by a daylight saving change the tool says so instead of guessing silently.",
+        "Whichever timezone you select in the Date â†’ Timestamp panel â€” it defaults to your browser's local timezone and can be changed to any IANA timezone, including UTC. The chosen local wall time is resolved to a single UTC instant using that zone's offset rules for the date, and if the time is skipped or repeated by a daylight saving change the tool says so instead of guessing silently.",
     },
   ]}
   related={["timezone-converter", "week-number", "date-calculator"]}
 >
   <div class="grid gap-5 lg:grid-cols-2 lg:items-start">
-    <!-- Timestamp → Date -->
+    <!-- Timestamp â†’ Date -->
     <section aria-labelledby="ut-ts-heading" class="min-w-0">
       <div class="panel">
         <h2 id="ut-ts-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
-          Timestamp → Date
+          Timestamp â†’ Date
         </h2>
         <div class="mt-3">
           <label for="ut-ts" class="field-label">Unix timestamp</label>
@@ -82,7 +82,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
         <div id="ut-ts-empty" hidden>
           <p class="result-label">Result</p>
           <p id="ut-ts-empty-msg" class="mt-2 text-sm leading-relaxed text-ink-secondary">
-            Enter a Unix timestamp — or press “Use current timestamp” — to convert it.
+            Enter a Unix timestamp â€” or press â€œUse current timestampâ€ â€” to convert it.
           </p>
         </div>
 
@@ -118,11 +118,11 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
       </div>
     </section>
 
-    <!-- Date → Timestamp -->
+    <!-- Date â†’ Timestamp -->
     <section aria-labelledby="ut-date-heading" class="min-w-0">
       <div class="panel">
         <h2 id="ut-date-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
-          Date → Timestamp
+          Date â†’ Timestamp
         </h2>
         <div class="mt-3">
           <label for="ut-zone" class="field-label">Timezone for the date and time</label>
@@ -213,7 +213,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
   const localZone = getLocalTimeZone();
   const MAX_DATE_MS = 253_402_300_799_999; // 31 December 9999 23:59:59.999 UTC
 
-  // ------------------------------------------------------------ Timestamp → Date
+  // ------------------------------------------------------------ Timestamp â†’ Date
   const tsInput = byId<HTMLInputElement>("ut-ts");
   const unitSelect = byId<HTMLSelectElement>("ut-unit");
   const tsNowBtn = byId<HTMLButtonElement>("ut-now");
@@ -222,7 +222,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
   const tsEmptyMsg = byId("ut-ts-empty-msg");
   const tsValid = byId("ut-ts-valid");
 
-  // ------------------------------------------------------------ Date → Timestamp
+  // ------------------------------------------------------------ Date â†’ Timestamp
   const zoneSelect = byId<HTMLSelectElement>("ut-zone");
   const dateInput = byId<HTMLInputElement>("ut-date");
   const timeInput = byId<HTMLInputElement>("ut-time");
@@ -263,7 +263,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     const raw = tsInput.value.trim();
 
     if (raw === "") {
-      setText(tsEmptyMsg, "Enter a Unix timestamp — or press “Use current timestamp” — to convert it.");
+      setText(tsEmptyMsg, "Enter a Unix timestamp â€” or press â€œUse current timestampâ€ â€” to convert it.");
       setTsState("empty");
       return;
     }
@@ -306,7 +306,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     if (!Number.isFinite(ms) || Number.isNaN(instant.getTime()) || Math.abs(ms) > MAX_DATE_MS || year < 1 || year > 9999) {
       setInvalid(tsInput, true);
       if (tsError) {
-        tsError.textContent = `That timestamp is outside the supported range (years 1 to 9999, or roughly ±${Math.round(MAX_DATE_MS / 1000).toLocaleString("en-US")} seconds).`;
+        tsError.textContent = `That timestamp is outside the supported range (years 1 to 9999, or roughly Â±${Math.round(MAX_DATE_MS / 1000).toLocaleString("en-US")} seconds).`;
         tsError.hidden = false;
       }
       setText(tsEmptyMsg, "Fix the timestamp above to see the converted date.");
@@ -326,8 +326,8 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     }
     meta +=
       selectedUnit === "auto"
-        ? ` · auto-detected from ${digits} digit${digits === 1 ? "" : "s"} (choose a unit to override)`
-        : " · unit chosen manually";
+        ? ` Â· auto-detected from ${digits} digit${digits === 1 ? "" : "s"} (choose a unit to override)`
+        : " Â· unit chosen manually";
 
     setText(byId("ut-ts-utc"), human(instant, "UTC"));
     setText(byId("ut-ts-iso"), instant.toISOString());
@@ -364,7 +364,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     if (!dateRaw || !timeRaw) {
       setText(
         dateEmptyMsg,
-        "Enter a date and time — or press “Use current time in this timezone” — to see the Unix timestamp.",
+        "Enter a date and time â€” or press â€œUse current time in this timezoneâ€ â€” to see the Unix timestamp.",
       );
       setDateState("empty");
       return;
@@ -415,7 +415,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
           day: "numeric",
           month: "long",
           year: "numeric",
-        })} doesn't exist in ${zoneTitle} — clocks jump forward and skip that hour when daylight saving starts. Pick a time outside the skipped hour.`;
+        })} doesn't exist in ${zoneTitle} â€” clocks jump forward and skip that hour when daylight saving starts. Pick a time outside the skipped hour.`;
         dateError.hidden = false;
       }
       setText(dateEmptyMsg, "That local time is skipped by a daylight-saving change. Choose another time.");

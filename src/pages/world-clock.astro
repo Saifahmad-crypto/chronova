@@ -1,4 +1,4 @@
----
+﻿---
 import ToolLayout from "@/components/ToolLayout.astro";
 import { cities } from "@/lib/cities";
 import { formatZoneLabel, getTimeZones } from "@/lib/timezone";
@@ -15,14 +15,14 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
 
 <ToolLayout
   slug="world-clock"
-  seoTitle="World Clock — Live Local Time in Cities Worldwide"
+  seoTitle="World Clock â€” Live Local Time in Cities Worldwide"
   seoDescription="See the current local time in New York, London, Tokyo, and dozens of other cities. A free, accurate world clock with IANA timezones and live DST handling."
   intro="Check what time it is right now in cities around the world. Each clock reads the current instant and formats it for that city's IANA timezone, so daylight saving changes are reflected automatically."
   howTo={[
     "Pick a city or IANA timezone from the list and press Add city. You can show up to twelve clocks at once.",
     "Read each card for that city's current local time, date, UTC offset, and day/night state. All clocks tick together every second.",
     "Switch between 24-hour and 12-hour display at any time. Your selection is saved only in this browser.",
-    "Remove a city with the × button, or press Reset to return to the default set of six cities.",
+    "Remove a city with the Ã— button, or press Reset to return to the default set of six cities.",
   ]}
   faqs={[
     {
@@ -33,7 +33,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     {
       question: "How accurate is the time?",
       answer:
-        "The time comes from your device's clock and is formatted per timezone. It is as accurate as your system clock — normally within a second or two of atomic time when your device syncs automatically.",
+        "The time comes from your device's clock and is formatted per timezone. It is as accurate as your system clock â€” normally within a second or two of atomic time when your device syncs automatically.",
     },
     {
       question: "Why does the date sometimes differ between cities?",
@@ -57,7 +57,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
             {
               popularOptions.map((city) => (
                 <option value={city.timeZone}>
-                  {city.city} — {city.country}
+                  {city.city} â€” {city.country}
                 </option>
               ))
             }
@@ -97,7 +97,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     getZonedParts,
     isValidTimeZone,
   } from "../lib/timezone";
-  import { announce, byId, localISODate, pad2, setError } from "../lib/tool-ui";
+  import { announce, byId, localISODate, pad2, pageSignal, setError } from "../lib/tool-ui";
 
   const STORAGE_KEY = "chronova.world-clock.zones";
   const FORMAT_KEY = "chronova.world-clock.format";
@@ -162,10 +162,11 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
   };
   const refs = new Map<string, CardRefs>();
 
-  function buildCard(timeZone: string) {
+  function buildCard(timeZone: string, animate = false) {
     const label = labelForZone(timeZone);
     const card = document.createElement("article");
     card.className = "card flex flex-col p-5";
+    if (animate) card.classList.add("anim-fade-up");
     card.dataset.zone = timeZone;
 
     const head = document.createElement("div");
@@ -178,7 +179,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     title.textContent = label.title;
     const subtitle = document.createElement("p");
     subtitle.className = "mt-0.5 truncate text-xs text-ink-muted";
-    subtitle.textContent = `${label.subtitle} · ${timeZone}`;
+    subtitle.textContent = `${label.subtitle} Â· ${timeZone}`;
     titleWrap.append(title, subtitle);
 
     const removeBtn = document.createElement("button");
@@ -186,7 +187,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     removeBtn.className =
       "flex size-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-muted transition-colors hover:border-line-strong hover:text-ink";
     removeBtn.setAttribute("aria-label", `Remove ${label.title}`);
-    removeBtn.textContent = "×";
+    removeBtn.textContent = "Ã—";
     removeBtn.addEventListener("click", () => {
       zones = zones.filter((zone) => zone !== timeZone);
       saveZones();
@@ -228,11 +229,14 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     refs.set(timeZone, { time, date, offset, phase, weekday });
   }
 
+  let animateZone: string | null = null;
+
   function render() {
     if (!grid) return;
     refs.clear();
     grid.replaceChildren();
-    zones.forEach(buildCard);
+    zones.forEach((zone) => buildCard(zone, zone === animateZone));
+    animateZone = null;
     if (empty) empty.hidden = zones.length > 0;
     grid.hidden = zones.length === 0;
     tick();
@@ -259,17 +263,25 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
       });
 
       let relative = "";
-      if (zoneDate > localToday) relative = "Tomorrow · ";
-      else if (zoneDate < localToday) relative = "Yesterday · ";
+      if (zoneDate > localToday) relative = "Tomorrow Â· ";
+      else if (zoneDate < localToday) relative = "Yesterday Â· ";
 
       const offset = getOffsetMinutes(now, zone);
       node.offset.textContent = `${relative}${formatOffsetLabel(offset)}`;
 
       const isDay = parts.hour >= 6 && parts.hour < 18;
+      const phaseKey = isDay ? "day" : "night";
+      const phaseChanged = node.phase.dataset.phase !== undefined && node.phase.dataset.phase !== phaseKey;
       node.phase.textContent = isDay ? "Daytime" : "Night";
       node.phase.className = isDay
         ? "badge border-accent-line bg-accent-soft px-2 py-0.5 text-[11px] text-accent-strong"
         : "badge bg-surface-subtle px-2 py-0.5 text-[11px] text-ink-secondary";
+      if (phaseChanged) {
+        node.phase.classList.remove("anim-pop");
+        void node.phase.offsetWidth;
+        node.phase.classList.add("anim-pop");
+      }
+      node.phase.dataset.phase = phaseKey;
       node.weekday.textContent = formatInZone(now, zone, { weekday: "long" });
     }
   }
@@ -288,6 +300,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     }
     setError(errorEl, null);
     zones = [...zones, zone];
+    animateZone = zone;
     saveZones();
     render();
     announce(`${labelForZone(zone).title} added`);
@@ -322,12 +335,16 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
   render();
 
   let timer = window.setInterval(tick, 1000);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      window.clearInterval(timer);
-    } else {
-      tick();
-      timer = window.setInterval(tick, 1000);
-    }
-  });
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) {
+        window.clearInterval(timer);
+      } else {
+        tick();
+        timer = window.setInterval(tick, 1000);
+      }
+    },
+    { signal: pageSignal() },
+  );
 </script>
