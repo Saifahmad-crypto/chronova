@@ -9,15 +9,14 @@ const year = new Date().getFullYear();
     <div class="grid gap-10 md:grid-cols-[1.4fr_repeat(3,minmax(0,1fr))] md:gap-8">
       <div class="max-w-xs">
         <a href="/" class="inline-flex items-center gap-2.5 rounded-md" aria-label={`${site.name} home`}>
-          <span
-            class="flex size-7 items-center justify-center rounded-[9px] bg-ink text-white"
+          <img
+            src="/icon1.png"
+            alt=""
+            width="32"
+            height="32"
+            class="size-8 rounded-[10px] object-cover ring-1 ring-black/10 dark:ring-white/15"
             aria-hidden="true"
-          >
-            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <circle cx="12" cy="12" r="8.25" />
-              <path d="M12 8.5V12l2.5 1.75" />
-            </svg>
-          </span>
+          />
           <span class="text-[17px] font-semibold tracking-[-0.02em] text-ink">{site.name}</span>
         </a>
         <p class="mt-4 text-sm leading-relaxed text-ink-secondary">

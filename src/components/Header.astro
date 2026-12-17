@@ -18,15 +18,14 @@ function isActive(href: string): boolean {
       class="group flex items-center gap-2.5 rounded-md focus-visible:outline-none"
       aria-label={`${site.name} home`}
     >
-      <span
-        class="flex size-7 items-center justify-center rounded-[9px] bg-ink text-white shadow-[0_1px_0_rgb(255_255_255/0.12)_inset]"
+      <img
+        src="/icon1.png"
+        alt=""
+        width="32"
+        height="32"
+        class="size-8 rounded-[10px] object-cover ring-1 ring-black/10 dark:ring-white/15"
         aria-hidden="true"
-      >
-        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <circle cx="12" cy="12" r="8.25" />
-          <path d="M12 8.5V12l2.5 1.75" />
-        </svg>
-      </span>
+      />
       <span class="text-[17px] font-semibold tracking-[-0.02em] text-ink">
         {site.name}
       </span>
