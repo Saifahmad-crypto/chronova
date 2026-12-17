@@ -16,6 +16,8 @@ interface Props {
   path?: string;
   noindex?: boolean;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  /** Optional page-specific Open Graph image path (e.g. /og/tools/world-clock.png). */
+  image?: string;
 }
 
 const {
@@ -24,12 +26,14 @@ const {
   path = Astro.url.pathname,
   noindex = false,
   jsonLd,
+  image,
 } = Astro.props;
 
 const origin = (Astro.site ?? new URL(site.url)).origin;
 const canonical = new URL(path, origin);
 const fullTitle = title ? `${title} — ${site.name}` : `${site.name} — ${site.tagline}`;
 const ogType = title ? "website" : "website";
+const ogImage = new URL(image ?? "/og-image.png", origin).href;
 const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 ---
 
@@ -122,7 +126,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical.href} />
-    <meta property="og:image" content={new URL("/og-image.png", origin).href} />
+    <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={`${site.name} — ${site.tagline}`} />
@@ -131,7 +135,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={fullTitle} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={new URL("/og-image.png", origin).href} />
+    <meta name="twitter:image" content={ogImage} />
 
     <link rel="sitemap" href="/sitemap-index.xml" />
 
@@ -164,8 +168,142 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       <ArrowUp class="size-4" aria-hidden="true" />
     </button>
     <CommandPalette />
+
+    <!-- Keyboard shortcuts help dialog (opened with "?") -->
+    <div id="shortcuts-dialog" data-shortcuts-root hidden>
+      <div class="fixed inset-0 z-[75] bg-ink/30 backdrop-blur-[2px]" data-shortcuts-backdrop aria-hidden="true"></div>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shortcuts-title"
+        data-shortcuts-panel
+        tabindex="-1"
+        class="fixed left-1/2 top-1/2 z-[76] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-card border border-line bg-surface p-5 shadow-lifted sm:p-6"
+      >
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <h2 id="shortcuts-title" class="text-base font-semibold tracking-[-0.01em] text-ink">Keyboard shortcuts</h2>
+            <p class="mt-0.5 text-xs text-ink-muted">Work faster without reaching for the mouse.</p>
+          </div>
+          <button type="button" data-shortcuts-close class="btn-ghost size-10 shrink-0 p-0" aria-label="Close keyboard shortcuts">
+            <span aria-hidden="true" class="text-lg leading-none">×</span>
+          </button>
+        </div>
+        <dl class="mt-4 divide-y divide-line border-y border-line text-sm">
+          <div class="flex items-center justify-between gap-4 py-2.5">
+            <dt class="text-ink-secondary">Open search</dt>
+            <dd class="flex items-center gap-1.5"><kbd class="kbd">/</kbd><span class="text-xs text-ink-muted">or</span><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-2.5">
+            <dt class="text-ink-secondary">Show this help</dt>
+            <dd><kbd class="kbd">?</kbd></dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-2.5">
+            <dt class="text-ink-secondary">Navigate results</dt>
+            <dd class="flex items-center gap-1.5"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd></dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-2.5">
+            <dt class="text-ink-secondary">Open / confirm</dt>
+            <dd><kbd class="kbd">Enter</kbd></dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-2.5">
+            <dt class="text-ink-secondary">Close a dialog</dt>
+            <dd><kbd class="kbd">Esc</kbd></dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-2.5">
+            <dt class="text-ink-secondary">Jump to main content</dt>
+            <dd><kbd class="kbd">Tab</kbd> <span class="text-xs text-ink-muted">from the top</span></dd>
+          </div>
+        </dl>
+        <p class="mt-4 text-xs leading-relaxed text-ink-muted">
+          Shortcuts work on desktop keyboards. Everything in Chronova also works with touch and mouse.
+        </p>
+      </div>
+    </div>
     <script>
       import { showToast } from "@/lib/tool-ui";
+
+      const initShortcuts = () => {
+        const win = window as unknown as { __cvShortcutsBound?: boolean };
+        if (win.__cvShortcutsBound) return;
+        win.__cvShortcutsBound = true;
+        let lastFocus: HTMLElement | null = null;
+
+        const getParts = () => {
+          const root = document.querySelector<HTMLElement>("[data-shortcuts-root]");
+          const panel = root?.querySelector<HTMLElement>("[data-shortcuts-panel]") ?? null;
+          return { root, panel };
+        };
+
+        const closeShortcuts = (restoreFocus = true) => {
+          const { root } = getParts();
+          if (!root || root.hidden) return;
+          root.hidden = true;
+          if (restoreFocus && lastFocus && document.contains(lastFocus)) lastFocus.focus();
+        };
+
+        const openShortcuts = () => {
+          const { root, panel } = getParts();
+          if (!root || !panel) return;
+          lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          root.hidden = false;
+          panel.focus();
+        };
+
+        window.addEventListener("chronova:open-shortcuts", () => openShortcuts());
+
+        document.addEventListener("click", (event) => {
+          const target = event.target as Element | null;
+          if (target?.closest("[data-shortcuts-close]") || target?.closest("[data-shortcuts-backdrop]")) {
+            closeShortcuts();
+          }
+        });
+
+        document.addEventListener("keydown", (event) => {
+          const target = event.target as HTMLElement | null;
+          const typing =
+            target instanceof HTMLInputElement ||
+            target instanceof HTMLTextAreaElement ||
+            target instanceof HTMLSelectElement ||
+            target?.isContentEditable === true;
+
+          if (event.key === "?" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+            event.preventDefault();
+            openShortcuts();
+            return;
+          }
+
+          const { root, panel } = getParts();
+          if (!root || root.hidden) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            closeShortcuts();
+            return;
+          }
+          if (event.key === "Tab" && panel) {
+            const focusable = Array.from(
+              panel.querySelectorAll<HTMLElement>(
+                'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+              ),
+            ).filter((el) => el.getClientRects().length > 0);
+            if (focusable.length === 0) {
+              event.preventDefault();
+              panel.focus();
+              return;
+            }
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            const active = document.activeElement;
+            if (event.shiftKey && (active === first || active === panel)) {
+              event.preventDefault();
+              last.focus();
+            } else if (!event.shiftKey && active === last) {
+              event.preventDefault();
+              first.focus();
+            }
+          }
+        });
+      };
 
       const initPwa = () => {
         const win = window as unknown as {
@@ -219,6 +357,20 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
             });
           });
         }
+
+        // Offline / online feedback: every tool keeps working without a network.
+        let wasOffline = !navigator.onLine;
+        window.addEventListener("offline", () => {
+          wasOffline = true;
+          showToast("You're offline — Chronova still works. Your data stays on this device.", "default", {
+            duration: 4800,
+          });
+        });
+        window.addEventListener("online", () => {
+          if (!wasOffline) return;
+          wasOffline = false;
+          showToast("Back online", "success", { duration: 2400 });
+        });
       };
 
       const initReveal = () => {
@@ -319,6 +471,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         });
       };
 
+      initShortcuts();
       initPwa();
       initReveal();
       initSegmented();

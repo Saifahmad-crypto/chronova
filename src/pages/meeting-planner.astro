@@ -86,11 +86,32 @@ const hourLabel = (hour: number) =>
       </div>
     </div>
 
+    <div class="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+      <div>
+        <label for="mp-recur" class="field-label">Repeats</label>
+        <select id="mp-recur" class="input">
+          <option value="none">One-off meeting</option>
+          <option value="weekly">Every week</option>
+          <option value="biweekly">Every 2 weeks</option>
+        </select>
+      </div>
+      <div>
+        <label for="mp-extra-date" class="field-label">Compare another date <span class="font-normal text-ink-muted">(optional)</span></label>
+        <div class="flex gap-2">
+          <input id="mp-extra-date" type="date" class="input min-w-0 flex-1" min="0001-01-01" max="9999-12-31" />
+          <button type="button" id="mp-extra-add" class="btn-secondary shrink-0">Add</button>
+        </div>
+      </div>
+    </div>
+    <ul id="mp-date-options" class="mt-3 flex flex-wrap gap-2" aria-label="Compared dates"></ul>
+
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
       <button type="button" id="mp-reset" class="btn-ghost px-2.5 py-1.5 text-xs">
         Reset planner
       </button>
       <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
+      <button type="button" id="mp-copy-email" class="btn-ghost px-2.5 py-1.5 text-xs">Copy for email</button>
+      <button type="button" id="mp-ics" class="btn-ghost px-2.5 py-1.5 text-xs">Download .ics</button>
       <span class="text-xs text-ink-muted">Availability is checked in every participant's own timezone.</span>
     </div>
   </div>
@@ -105,6 +126,14 @@ const hourLabel = (hour: number) =>
         Highlighted rows fit inside everyone's working hours; lightly shaded rows fit at least half of the group.
         Daylight saving is resolved for the chosen date.
       </p>
+    </div>
+
+    <div id="mp-dates-panel" class="panel mt-5" hidden>
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">Compare dates</h2>
+        <p class="text-xs text-ink-muted">Vote for the slot that works best for your group — votes stay in this browser.</p>
+      </div>
+      <div id="mp-dates-list" class="mt-3 grid gap-2"></div>
     </div>
 
     <div class="panel mt-5 overflow-x-auto">
@@ -136,7 +165,10 @@ const hourLabel = (hour: number) =>
     showToast,
   } from "../lib/tool-ui";
   import { loadToolState, saveToolState } from "../lib/prefs";
+  import { downloadIcs, slugifyFilename } from "../lib/ics";
+  import { copyText } from "../lib/tool-ui";
 
+  const VOTES_KEY = "chronova.meeting-planner.votes";
   const MAX_PARTICIPANTS = 6;
   const DEFAULT_ZONES = ["America/New_York", "Europe/London", "Europe/Berlin"];
   const STATE_KEY = "chronova.meeting-planner.state";
@@ -156,8 +188,138 @@ const hourLabel = (hour: number) =>
   const tbody = byId("mp-tbody");
   const bestEl = byId("mp-best");
   const headlineEl = byId("mp-summary-headline");
+  const recurSelect = byId<HTMLSelectElement>("mp-recur");
+  const extraDateInput = byId<HTMLInputElement>("mp-extra-date");
+  const extraAddBtn = byId<HTMLButtonElement>("mp-extra-add");
+  const dateOptionsList = byId("mp-date-options");
+  const datesPanel = byId("mp-dates-panel");
+  const datesList = byId("mp-dates-list");
+  const copyEmailBtn = byId<HTMLButtonElement>("mp-copy-email");
+  const icsBtn = byId<HTMLButtonElement>("mp-ics");
 
   let participants = [...DEFAULT_ZONES];
+  let extraDates: string[] = [];
+  let votes: Record<string, number> = loadVotes();
+  let lastBest: Array<{ slot: Slot; cells: ZonedParts[]; date: DateParts }> = [];
+
+  function loadVotes(): Record<string, number> {
+    try {
+      const raw = localStorage.getItem(VOTES_KEY);
+      if (!raw) return {};
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+      const result: Record<string, number> = {};
+      for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+        if (typeof value === "number" && value > 0) result[key] = Math.floor(value);
+      }
+      return result;
+    } catch {
+      return {};
+    }
+  }
+
+  function saveVotes(): void {
+    try {
+      localStorage.setItem(VOTES_KEY, JSON.stringify(votes));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function bestSlotsForDate(date: DateParts, referenceZone: string, startHour: number, endHour: number) {
+    const referenceYear = date.year;
+    const slots = buildSlots(date, referenceZone);
+    const out: Array<{ slot: Slot; cells: ZonedParts[] }> = [];
+    for (const slot of slots) {
+      if (!slot.instant) continue;
+      const cells = participants.map((zone) => getZonedParts(slot.instant as Date, zone));
+      if (cells.every((cell) => inWorkingHours(cell, startHour, endHour))) out.push({ slot, cells });
+    }
+    // Keep a stable date marker so slots don't leak between years if a date wraps.
+    void referenceYear;
+    return out;
+  }
+
+  function slotKey(date: DateParts, hour: number): string {
+    return `${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}|${String(hour).padStart(2, "0")}`;
+  }
+
+  function formatSlotSummary(date: DateParts, slot: Slot, cells: ZonedParts[], referenceZone: string): string {
+    const dateText = formatCivilDate(date, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    const local = formatClock(slot.hour, 0, false);
+    const zones = participants
+      .map((zone, index) => `${zoneName(zone)} ${formatClock(cells[index].hour, cells[index].minute, false)}`)
+      .join(", ");
+    return `${dateText} · ${local} ${zoneName(referenceZone)} (${zones})`;
+  }
+
+  function renderDateOptions(referenceZone: string, startHour: number, endHour: number) {
+    if (!dateOptionsList) return;
+    dateOptionsList.replaceChildren();
+    const primary = dateInput?.value ?? "";
+    const allDates = [primary, ...extraDates].filter((value) => value && parseISODate(value));
+    allDates.forEach((iso) => {
+      const date = parseISODate(iso);
+      if (!date) return;
+      const isExtra = iso !== primary;
+      const item = el("li", "inline-flex items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-3 pr-1 text-xs font-medium text-ink");
+      item.append(el("span", "", formatCivilDate(date, { weekday: "short", day: "numeric", month: "short" })));
+      if (isExtra) {
+        const remove = el("button", "flex size-5 items-center justify-center rounded-full text-ink-muted hover:bg-surface-hover hover:text-ink", "×");
+        remove.type = "button";
+        remove.setAttribute("aria-label", `Remove ${iso} from date comparison`);
+        remove.addEventListener("click", () => {
+          extraDates = extraDates.filter((value) => value !== iso);
+          update();
+        });
+        item.append(remove);
+      }
+      dateOptionsList.append(item);
+    });
+
+    if (datesPanel && datesList) {
+      const extras = extraDates.filter((value) => parseISODate(value));
+      datesPanel.hidden = extras.length === 0;
+      datesList.replaceChildren();
+      extras.forEach((iso) => {
+        const date = parseISODate(iso);
+        if (!date) return;
+        const best = bestSlotsForDate(date, referenceZone, startHour, endHour);
+        const row = el("div", "flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface-subtle/50 p-3");
+        const left = el("div", "min-w-0");
+        const dateText = formatCivilDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+        left.append(el("p", "text-sm font-medium text-ink", dateText));
+        if (best.length === 0) {
+          left.append(el("p", "text-xs text-ink-muted", "No slot fits everyone's working window on this date."));
+        } else {
+          const top = best.slice(0, 4);
+          const chips = el("div", "mt-1.5 flex flex-wrap gap-1.5");
+          top.forEach(({ slot, cells }) => {
+            const key = slotKey(date, slot.hour);
+            const count = votes[key] ?? 0;
+            const btn = el(
+              "button",
+              "btn-secondary px-2.5 py-1 text-xs tabular-nums",
+              `${formatClock(slot.hour, 0, false)} ${zoneName(referenceZone)}${count > 0 ? ` · ${count} vote${count === 1 ? "" : "s"}` : ""}`,
+            );
+            btn.type = "button";
+            btn.title = formatSlotSummary(date, slot, cells, referenceZone);
+            btn.addEventListener("click", () => {
+              votes[key] = (votes[key] ?? 0) + 1;
+              saveVotes();
+              renderDateOptions(referenceZone, startHour, endHour);
+              announce(`Vote added for ${dateText} at ${formatClock(slot.hour, 0, false)} ${zoneName(referenceZone)}`);
+              showToast("Vote saved in this browser", "success");
+            });
+            chips.append(btn);
+          });
+          left.append(chips);
+        }
+        row.append(left);
+        datesList.append(row);
+      });
+    }
+  }
 
   if (dateInput) dateInput.value = localISODate();
 
@@ -493,6 +655,92 @@ const hourLabel = (hour: number) =>
         `No hour on ${dateText} fits inside even half of the group's working hours. Try adding a wider day window or removing a far-away city.`,
       );
     }
+
+    lastBest = best.map((entry) => ({ ...entry, date }));
+    renderDateOptions(referenceZone, startHour, endHour);
+  }
+
+  function copyForEmail(): void {
+    if (!dateInput || !startSelect || !endSelect) return;
+    const date = parseISODate(dateInput.value);
+    if (!date || participants.length === 0) {
+      showToast("Add a valid date and at least one participant first");
+      return;
+    }
+    const referenceZone = participants[0];
+    const startHour = Number(startSelect.value);
+    const endHour = Number(endSelect.value);
+    const slots = lastBest.length > 0
+      ? lastBest
+      : bestSlotsForDate(date, referenceZone, startHour, endHour).map((entry) => ({ ...entry, date }));
+    if (slots.length === 0) {
+      showToast("No shared working slot on this date — try widening the window");
+      return;
+    }
+    const lines = [
+      "Hi all,",
+      "",
+      "Here are the times that fall inside everyone's working hours:",
+      ...slots.slice(0, 6).map((entry) => `• ${formatSlotSummary(entry.date, entry.slot, entry.cells, referenceZone)}`),
+      "",
+      "Reply with the slot that works best for you.",
+    ];
+    void copyText(lines.join("\n")).then((ok) => {
+      showToast(ok ? "Meeting times copied — paste into your email" : "Couldn't copy — select the highlighted times instead", ok ? "success" : "default");
+    });
+  }
+
+  function downloadMeetingIcs(): void {
+    if (!dateInput || !startSelect || !endSelect) return;
+    const date = parseISODate(dateInput.value);
+    if (!date) {
+      showToast("Pick a valid meeting date first");
+      return;
+    }
+    const referenceZone = participants[0];
+    const chosen = lastBest[0];
+    let start: Date;
+    let cells: ZonedParts[];
+    let hour: number;
+    if (chosen) {
+      start = chosen.slot.instant as Date;
+      cells = chosen.cells;
+      hour = chosen.slot.hour;
+    } else {
+      const fallbackHour = Number(startSelect.value) || 9;
+      const resolved = resolveWallTime(
+        { year: date.year, month: date.month, day: date.day, hour: fallbackHour, minute: 0 },
+        referenceZone,
+      );
+      if (resolved.status !== "valid") {
+        showToast("Couldn't create a calendar event for that date");
+        return;
+      }
+      start = resolved.date;
+      hour = fallbackHour;
+      cells = participants.map((zone) => getZonedParts(start, zone));
+    }
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    const recur = recurSelect?.value ?? "none";
+    const rrule = recur === "weekly" ? "FREQ=WEEKLY" : recur === "biweekly" ? "FREQ=WEEKLY;INTERVAL=2" : undefined;
+    const description = participants
+      .map((zone, index) => `${zoneName(zone)}: ${formatClock(cells[index].hour, cells[index].minute, false)}`)
+      .join("\n");
+    const title = `Meeting (${formatClock(hour, 0, false)} ${zoneName(referenceZone)})`;
+    const content = downloadIcs(`${slugifyFilename(title, "chronova-meeting")}.ics`, [
+      {
+        title,
+        description: `Reference timezone: ${referenceZone}\n${description}`,
+        start,
+        end,
+        rrule,
+        alarmMinutesBefore: 10,
+      },
+    ]);
+    if (content) {
+      const recurLabel = recur === "weekly" ? " (repeats weekly)" : recur === "biweekly" ? " (repeats every 2 weeks)" : "";
+      showToast(`Calendar file downloaded${recurLabel}`, "success");
+    }
   }
 
   function addParticipant(zone: string) {
@@ -521,14 +769,42 @@ const hourLabel = (hour: number) =>
 
   resetBtn?.addEventListener("click", () => {
     participants = [...DEFAULT_ZONES];
+    extraDates = [];
     if (dateInput) dateInput.value = localISODate();
     if (startSelect) startSelect.value = "9";
     if (endSelect) endSelect.value = "17";
+    if (recurSelect) recurSelect.value = "none";
+    if (extraDateInput) extraDateInput.value = "";
     setError(null);
     update();
     announce("Meeting planner reset to defaults");
     showToast("Meeting planner reset");
   });
+
+  extraAddBtn?.addEventListener("click", () => {
+    const value = extraDateInput?.value ?? "";
+    const date = parseISODate(value);
+    if (!date) {
+      setError("Pick a valid date to compare.");
+      return;
+    }
+    if (value === dateInput?.value || extraDates.includes(value)) {
+      setError("That date is already in the comparison.");
+      return;
+    }
+    if (extraDates.length >= 3) {
+      setError("You can compare up to three extra dates at once.");
+      return;
+    }
+    setError(null);
+    extraDates = [...extraDates, value];
+    if (extraDateInput) extraDateInput.value = "";
+    update();
+    announce(`${value} added to date comparison`);
+  });
+
+  copyEmailBtn?.addEventListener("click", copyForEmail);
+  icsBtn?.addEventListener("click", downloadMeetingIcs);
 
   dateInput?.addEventListener("input", update);
   startSelect?.addEventListener("change", update);

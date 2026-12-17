@@ -90,7 +90,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
 </ToolLayout>
 
 <script>
-  import { labelForZone } from "../lib/cities";
+  import { getCityCoords, labelForZone } from "../lib/cities";
+  import { getSunTimesUtc, utcMinutesToDate } from "../lib/sun";
   import {
     formatInZone,
     formatOffsetLabel,
@@ -108,6 +109,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
 
   const pageAbort = pageSignal();
   const STORAGE_KEY = "chronova.world-clock.zones";
+  const LABELS_KEY = "chronova.world-clock.labels";
   const FORMAT_KEY = "chronova.world-clock.format";
   const MAX_ZONES = 12;
   const DEFAULT_ZONES = [
@@ -127,6 +129,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
   const errorEl = byId("wc-error");
 
   let zones: string[] = loadUrlZones() ?? loadZones();
+  let labels: Record<string, string> = loadLabels();
   let sitePrefs = getPrefs();
   let use12Hour = sitePrefs.timeFormat === "12";
   try {
@@ -194,17 +197,46 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     }
   }
 
+  function loadLabels(): Record<string, string> {
+    try {
+      const raw = window.localStorage.getItem(LABELS_KEY);
+      if (!raw) return {};
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+      const result: Record<string, string> = {};
+      for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+        if (typeof value === "string") result[key] = value.slice(0, 40);
+      }
+      return result;
+    } catch {
+      return {};
+    }
+  }
+
+  function saveLabels() {
+    try {
+      window.localStorage.setItem(LABELS_KEY, JSON.stringify(labels));
+    } catch {
+      /* storage unavailable */
+    }
+  }
+
+  function displayLabel(timeZone: string): string {
+    return labels[timeZone] ?? labelForZone(timeZone).title;
+  }
+
   type CardRefs = {
     time: HTMLElement;
     date: HTMLElement;
     offset: HTMLElement;
     phase: HTMLElement;
     weekday: HTMLElement;
+    sunrise: HTMLElement;
+    sunset: HTMLElement;
   };
   const refs = new Map<string, CardRefs>();
 
   function buildCard(timeZone: string, animate = false) {
-    const label = labelForZone(timeZone);
     const card = document.createElement("article");
     card.className = "card flex min-w-0 flex-col p-5";
     if (animate) card.classList.add("anim-fade-up");
@@ -217,11 +249,34 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     titleWrap.className = "min-w-0";
     const title = document.createElement("h2");
     title.className = "truncate text-[15px] font-semibold tracking-[-0.01em] text-ink";
-    title.textContent = label.title;
+    title.textContent = displayLabel(timeZone);
+    title.title = timeZone;
     const subtitle = document.createElement("p");
     subtitle.className = "mt-0.5 truncate text-xs text-ink-muted";
-    subtitle.textContent = `${label.subtitle} · ${timeZone}`;
+    subtitle.textContent = `${labelForZone(timeZone).subtitle} · ${timeZone}`;
     titleWrap.append(title, subtitle);
+
+    const labelBtn = document.createElement("button");
+    labelBtn.type = "button";
+    labelBtn.className = "flex size-9 items-center justify-center rounded-md border border-line text-[12px] text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink";
+    labelBtn.setAttribute("aria-label", `Rename ${displayLabel(timeZone)}`);
+    labelBtn.title = "Rename";
+    labelBtn.textContent = "✎";
+    labelBtn.addEventListener("click", () => {
+      const current = labels[timeZone] ?? "";
+      const name = window.prompt(`Rename ${displayLabel(timeZone)}`, current);
+      if (name === null) return;
+      const trimmed = name.trim();
+      if (trimmed === "") {
+        delete labels[timeZone];
+      } else {
+        labels[timeZone] = trimmed;
+      }
+      saveLabels();
+      title.textContent = displayLabel(timeZone);
+      labelBtn.setAttribute("aria-label", `Rename ${displayLabel(timeZone)}`);
+      announce(`Label updated for ${displayLabel(timeZone)}`);
+    });
 
     const actions = document.createElement("div");
     actions.className = "flex shrink-0 items-center gap-1";
@@ -232,7 +287,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     const upBtn = document.createElement("button");
     upBtn.type = "button";
     upBtn.className = actionClass;
-    upBtn.setAttribute("aria-label", `Move ${label.title} up`);
+    upBtn.setAttribute("aria-label", `Move ${displayLabel(timeZone)} up`);
     upBtn.title = "Move up";
     upBtn.textContent = "↑";
     upBtn.disabled = index <= 0;
@@ -241,7 +296,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     const downBtn = document.createElement("button");
     downBtn.type = "button";
     downBtn.className = actionClass;
-    downBtn.setAttribute("aria-label", `Move ${label.title} down`);
+    downBtn.setAttribute("aria-label", `Move ${displayLabel(timeZone)} down`);
     downBtn.title = "Move down";
     downBtn.textContent = "↓";
     downBtn.disabled = index < 0 || index >= zones.length - 1;
@@ -250,18 +305,20 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     const removeBtn = document.createElement("button");
     removeBtn.type = "button";
     removeBtn.className = actionClass;
-    removeBtn.setAttribute("aria-label", `Remove ${label.title}`);
+    removeBtn.setAttribute("aria-label", `Remove ${displayLabel(timeZone)}`);
     removeBtn.title = "Remove";
     removeBtn.textContent = "×";
     removeBtn.addEventListener("click", () => {
       zones = zones.filter((zone) => zone !== timeZone);
+      delete labels[timeZone];
       saveZones();
+      saveLabels();
       syncUrl();
       render();
-      announce(`${label.title} removed from world clock`);
+      announce(`${displayLabel(timeZone)} removed from world clock`);
     });
 
-    actions.append(upBtn, downBtn, removeBtn);
+    actions.append(labelBtn, upBtn, downBtn, removeBtn);
     head.append(titleWrap, actions);
 
     const time = document.createElement("p");
@@ -285,15 +342,26 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     phase.className = "badge px-2 py-0.5 text-[11px]";
     phaseWrap.append(phase);
 
+    const sunWrap = document.createElement("span");
+    sunWrap.className = "flex items-center gap-1";
+    const sunIcon = document.createElement("span");
+    sunIcon.className = "text-[11px] text-ink-muted";
+    sunIcon.textContent = "☀";
+    const sunrise = document.createElement("span");
+    sunrise.className = "tabular-nums text-ink";
+    const sunset = document.createElement("span");
+    sunset.className = "tabular-nums text-ink-secondary";
+    sunWrap.append(sunIcon, sunrise, document.createTextNode(" / "), sunset);
+
     const right = document.createElement("span");
     right.className = "flex items-center gap-2";
-    right.append(weekday, phaseWrap);
+    right.append(weekday, phaseWrap, sunWrap);
 
     footer.append(offset, right);
     card.append(head, time, date, footer);
     grid?.append(card);
 
-    refs.set(timeZone, { time, date, offset, phase, weekday });
+    refs.set(timeZone, { time, date, offset, phase, weekday, sunrise, sunset });
   }
 
   function moveZone(timeZone: string, delta: number) {
@@ -320,6 +388,27 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     if (empty) empty.hidden = zones.length > 0;
     grid.hidden = zones.length === 0;
     tick();
+  }
+
+  const sunCache = new Map<string, { sunrise: string; sunset: string } | null>();
+
+  function sunLabel(zone: string, year: number, month: number, day: number): string | null {
+    const coords = getCityCoords(zone);
+    if (!coords) return null;
+    const cacheKey = `${zone}|${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    if (sunCache.has(cacheKey)) return sunCache.get(cacheKey) ? `${sunCache.get(cacheKey)!.sunrise} / ${sunCache.get(cacheKey)!.sunset}` : null;
+    const times = getSunTimesUtc(year, month, day, coords.lat, coords.lon);
+    let result: { sunrise: string; sunset: string } | null = null;
+    if (times.kind === "normal" && times.sunriseUtcMinutes !== null && times.sunsetUtcMinutes !== null) {
+      const rise = utcMinutesToDate(year, month, day, times.sunriseUtcMinutes);
+      const set = utcMinutesToDate(year, month, day, times.sunsetUtcMinutes);
+      result = {
+        sunrise: formatInZone(rise, zone, { hour: "2-digit", minute: "2-digit", hour12: use12Hour }),
+        sunset: formatInZone(set, zone, { hour: "2-digit", minute: "2-digit", hour12: use12Hour }),
+      };
+    }
+    sunCache.set(cacheKey, result);
+    return result ? `${result.sunrise} / ${result.sunset}` : null;
   }
 
   function tick() {
@@ -370,6 +459,17 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
       }
       node.phase.dataset.phase = phaseKey;
       node.weekday.textContent = formatInZone(now, zone, { weekday: "long" });
+
+      const sunText = sunLabel(zone, parts.year, parts.month, parts.day);
+      if (sunText) {
+        node.sunrise.textContent = sunText.split(" / ")[0];
+        node.sunset.textContent = sunText.split(" / ")[1];
+        node.sunrise.hidden = false;
+        node.sunset.hidden = false;
+      } else {
+        node.sunrise.hidden = true;
+        node.sunset.hidden = true;
+      }
     }
   }
 

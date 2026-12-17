@@ -59,6 +59,7 @@ import CopyButton from "@/components/CopyButton.astro";
 
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
       <button type="button" id="ac-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset</button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
       <span class="text-xs text-ink-muted">Dates are treated as calendar dates — no timezone conversion is applied.</span>
     </div>
   </div>
@@ -286,20 +287,50 @@ import CopyButton from "@/components/CopyButton.astro";
     if (valid) valid.hidden = false;
   }
 
-  setReferenceToToday();
-  calculate();
-
-  dobInput?.addEventListener("input", calculate);
-  refInput?.addEventListener("input", calculate);
+  dobInput?.addEventListener("input", () => { calculate(); syncUrl(); });
+  refInput?.addEventListener("input", () => { calculate(); syncUrl(); });
 
   todayBtn?.addEventListener("click", () => {
     setReferenceToToday();
     calculate();
+    syncUrl();
   });
 
   resetBtn?.addEventListener("click", () => {
     if (dobInput) dobInput.value = "";
     setReferenceToToday();
     calculate();
+    syncUrl();
   });
+
+  /** Keeps the address bar shareable (date of birth and reference date). */
+  function syncUrl(): void {
+    try {
+      const url = new URL(window.location.href);
+      if (dobInput?.value) url.searchParams.set("dob", dobInput.value);
+      else url.searchParams.delete("dob");
+      const ref = refInput?.value ?? "";
+      if (ref) url.searchParams.set("ref", ref);
+      else url.searchParams.delete("ref");
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Restores a shared age calculation from URL parameters when present. */
+  function applyUrlParams(): boolean {
+    const params = new URLSearchParams(window.location.search);
+    const dob = params.get("dob");
+    const ref = params.get("ref");
+    if (!dob) return false;
+    if (dobInput) dobInput.value = dob;
+    if (ref && refInput) refInput.value = ref.slice(0, 10);
+    return true;
+  }
+
+  if (!applyUrlParams()) {
+    setReferenceToToday();
+  }
+  calculate();
 </script>

@@ -1,5 +1,5 @@
 /* Chronova offline service worker — caches visited pages and static assets. */
-const CACHE = "chronova-offline-v2";
+const CACHE = "chronova-offline-v3";
 const PRECACHE = [
   "/",
   "/tools/",
@@ -22,6 +22,10 @@ const PRECACHE = [
   "/sleep-calculator/",
   "/timesheet-calculator/",
   "/guides/",
+  // Tool collections.
+  "/tools/for-freelancers/",
+  "/tools/for-remote-teams/",
+  "/tools/for-students/",
 ];
 
 self.addEventListener("install", (event) => {

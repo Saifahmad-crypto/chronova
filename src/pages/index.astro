@@ -114,6 +114,44 @@ const whyChronova = [
     </div>
   </section>
 
+  <!-- Your day dashboard -->
+  <section class="container-page pt-12 sm:pt-16" aria-labelledby="your-day-heading">
+    <div class="reveal">
+      <SectionHeading
+        id="your-day-heading"
+        eyebrow="Your day"
+        title="A glance at today"
+        description="Local time, saved reminders, active countdowns, and your pinned tools — all read from this browser, never uploaded."
+        href="/"
+        linkLabel="View today"
+      />
+    </div>
+    <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="card p-5 sm:p-6">
+        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Local time</p>
+        <p id="yd-now" class="mt-1.5 text-[2rem] font-semibold tabular-nums text-ink sm:text-[2.25rem]">--:--:--</p>
+        <p id="yd-zone" class="mt-1 text-sm text-ink-secondary">Detecting timezone…</p>
+        <p id="yd-working" class="mt-3 text-xs leading-relaxed text-ink-secondary"></p>
+      </div>
+
+      <div class="card p-5 sm:p-6 flex flex-col gap-3">
+        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Today's reminders</p>
+        <div id="yd-reminders" class="min-h-[3.5rem] flex flex-col gap-2 text-sm leading-relaxed">
+          <p class="text-xs text-ink-muted">Loading…</p>
+        </div>
+        <p id="yd-reminders-empty" class="mt-2 text-xs text-ink-muted hidden">No reminders for today.</p>
+      </div>
+
+      <div class="card p-5 sm:p-6 flex flex-col gap-3">
+        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Active countdown</p>
+        <div id="yd-countdown" class="min-h-[3.5rem] flex flex-col gap-2 text-sm leading-relaxed">
+          <p class="text-xs text-ink-muted">No active countdown.</p>
+        </div>
+        <a id="yd-countdown-link" href="/countdown/" class="mt-auto inline-block rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-accent-strong transition-colors hover:bg-accent-soft">Open countdown</a>
+      </div>
+    </div>
+  </section>
+
   <!-- Pinned tools (filled in from localStorage when present) -->
   <section class="container-page pt-12 sm:pt-16" data-pinned-section hidden aria-labelledby="pinned-tools-heading">
     <div class="flex items-center justify-between gap-4">
@@ -213,7 +251,13 @@ const whyChronova = [
     FAVORITES_EVENT,
   } from "../lib/favorites";
   import { clearRecentHrefs, getRecentHrefs, normalizePath, RECENTS_EVENT } from "../lib/recents";
-  import { pageSignal } from "../lib/tool-ui";
+  import { pageSignal, pad2 } from "../lib/tool-ui";
+  import { parseISODate } from "../lib/date-math";
+
+  type Reminder = { id: string; title: string; date: string; time: string };
+  const REMINDERS_KEY = "chronova-reminders";
+  const COUNTDOWN_KEY = "chronova.countdown.state";
+  type SavedCountdown = { name: string; date: string; time: string };
 
   type RecentEntry = {
     href: string;
@@ -319,4 +363,142 @@ const whyChronova = [
 
   initRecents();
   document.addEventListener("astro:page-load", initRecents);
+
+  // Your day dashboard --------------------------------------------------
+  const initYourDay = () => {
+    const nowEl = document.querySelector<HTMLElement>("#yd-now");
+    const zoneEl = document.querySelector<HTMLElement>("#yd-zone");
+    const workingEl = document.querySelector<HTMLElement>("#yd-working");
+    const remindersEl = document.querySelector<HTMLElement>("#yd-reminders");
+    const remindersEmpty = document.querySelector<HTMLElement>("#yd-reminders-empty");
+    const countdownEl = document.querySelector<HTMLElement>("#yd-countdown");
+    const countdownLink = document.querySelector<HTMLAnchorElement>("#yd-countdown-link");
+
+    const loadReminders = (): Reminder[] => {
+      try {
+        const raw = localStorage.getItem(REMINDERS_KEY);
+        if (!raw) return [];
+        const parsed: unknown = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(
+          (item): item is Reminder =>
+            typeof item === "object" && item !== null && typeof (item as Reminder).id === "string" && typeof (item as Reminder).date === "string",
+        );
+      } catch {
+        return [];
+      }
+    };
+
+    const nowString = (): string => {
+      const now = new Date();
+      return `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+    };
+
+    const tickClock = () => {
+      if (nowEl) nowEl.textContent = nowString();
+      if (zoneEl) {
+        try {
+          zoneEl.textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        } catch {
+          zoneEl.textContent = "";
+        }
+      }
+      renderWorkingHours();
+    };
+
+    const renderWorkingHours = () => {
+      if (!workingEl) return;
+      const hour = new Date().getHours();
+      const inHours = hour >= 9 && hour < 18;
+      workingEl.textContent = inHours
+        ? "Working hours (09:00–18:00 local)."
+        : "Outside working hours — a good time for deep work or a break.";
+    };
+
+    const renderReminders = () => {
+      if (!remindersEl || !remindersEmpty) return;
+      const reminders = loadReminders();
+      const now = new Date();
+      const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+      const due = reminders.filter((r) => r.date === today);
+      remindersEmpty.hidden = due.length > 0;
+      remindersEl.replaceChildren();
+      if (due.length === 0) {
+        remindersEl.append(document.createTextNode(""));
+        return;
+      }
+      due.slice(0, 5).forEach((reminder) => {
+        const item = document.createElement("p");
+        item.className = "text-sm leading-relaxed text-ink";
+        item.textContent = reminder.time ? `${reminder.time} · ${reminder.title}` : reminder.title;
+        remindersEl.append(item);
+      });
+      if (due.length > 5) {
+        const more = document.createElement("p");
+        more.className = "text-xs text-ink-muted";
+        more.textContent = `+${due.length - 5} more reminder${due.length > 5 ? "s" : ""} today.`;
+        remindersEl.append(more);
+      }
+    };
+
+    const renderCountdown = () => {
+      if (!countdownEl || !countdownLink) return;
+      try {
+        const raw = localStorage.getItem(COUNTDOWN_KEY);
+        if (!raw) {
+          countdownEl.innerHTML = '<p class="text-xs text-ink-muted">No active countdown.</p>';
+          return;
+        }
+        const parsed: unknown = JSON.parse(raw);
+        if (
+          !parsed ||
+          typeof parsed !== "object" ||
+          Array.isArray(parsed) ||
+          typeof (parsed as SavedCountdown).date !== "string" ||
+          typeof (parsed as SavedCountdown).time !== "string"
+        ) {
+          countdownEl.innerHTML = '<p class="text-xs text-ink-muted">No active countdown.</p>';
+          return;
+        }
+        const saved = parsed as SavedCountdown;
+        const parts = parseISODate(saved.date);
+        if (!parts) {
+          countdownEl.innerHTML = '<p class="text-xs text-ink-muted">No active countdown.</p>';
+          return;
+        }
+        const time = saved.time.split(":").map(Number);
+        const target = new Date(parts.year, parts.month - 1, parts.day, time[0] ?? 0, time[1] ?? 0, 0);
+        const remaining = target.getTime() - Date.now();
+        if (remaining <= 0) {
+          countdownEl.innerHTML = '<p class="text-xs text-ink-muted">No active countdown.</p>';
+          return;
+        }
+        const totalSeconds = Math.max(0, Math.ceil(remaining / 1000));
+        const days = Math.floor(totalSeconds / 86_400);
+        const hours = Math.floor((totalSeconds % 86_400) / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const label = saved.name ? saved.name : "your event";
+        countdownEl.replaceChildren();
+        const name = document.createElement("p");
+        name.className = "text-sm font-medium text-ink";
+        name.textContent = label;
+        const value = document.createElement("p");
+        value.className = "mt-0.5 text-[20px] font-semibold tabular-nums text-ink";
+        value.textContent = days > 0 ? `${days}d ${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}` : `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+        countdownEl.append(name, value);
+      } catch {
+        countdownEl.innerHTML = '<p class="text-xs text-ink-muted">No active countdown.</p>';
+      }
+    };
+
+    tickClock();
+    renderReminders();
+    renderCountdown();
+
+    const clockTimer = window.setInterval(tickClock, 1000);
+    window.addEventListener("astro:before-swap", () => window.clearInterval(clockTimer), { once: true });
+  };
+
+  initYourDay();
+  document.addEventListener("astro:page-load", initYourDay);
 </script>

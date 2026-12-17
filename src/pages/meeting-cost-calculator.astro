@@ -57,6 +57,11 @@ import CopyButton from "@/components/CopyButton.astro";
       </div>
     </div>
     <p id="mc-error" class="field-error" role="alert" hidden></p>
+
+    <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
+      <span class="text-xs text-ink-muted">Nothing you type is saved or sent anywhere.</span>
+    </div>
   </div>
 
   <section class="mt-5" aria-live="polite" aria-label="Meeting cost result">
@@ -202,9 +207,47 @@ import CopyButton from "@/components/CopyButton.astro";
   }
 
   [peopleInput, hoursInput, minutesInput, rateInput].forEach((input) => {
-    input?.addEventListener("input", compute);
-    input?.addEventListener("change", compute);
+    input?.addEventListener("input", () => { compute(); syncUrl(); });
+    input?.addEventListener("change", () => { compute(); syncUrl(); });
   });
 
-  compute();
+  /** Keeps the address bar shareable (attendees, duration, rate). */
+  function syncUrl(): void {
+    try {
+      const url = new URL(window.location.href);
+      const people = peopleInput?.value ?? "";
+      if (people && people !== "5") url.searchParams.set("people", people);
+      else url.searchParams.delete("people");
+      const hours = hoursInput?.value ?? "";
+      if (hours && hours !== "1") url.searchParams.set("hours", hours);
+      else url.searchParams.delete("hours");
+      const minutes = minutesInput?.value ?? "";
+      if (minutes && minutes !== "0") url.searchParams.set("minutes", minutes);
+      else url.searchParams.delete("minutes");
+      const rate = rateInput?.value ?? "";
+      if (rate && rate !== "50") url.searchParams.set("rate", rate);
+      else url.searchParams.delete("rate");
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Restores a shared meeting cost from URL parameters when present. */
+  function applyUrlParams(): boolean {
+    const params = new URLSearchParams(window.location.search);
+    const has = ["people", "hours", "minutes", "rate"].some((key) => params.has(key));
+    if (!has) return false;
+    if (peopleInput && params.has("people")) peopleInput.value = params.get("people") ?? "5";
+    if (hoursInput && params.has("hours")) hoursInput.value = params.get("hours") ?? "1";
+    if (minutesInput && params.has("minutes")) minutesInput.value = params.get("minutes") ?? "0";
+    if (rateInput && params.has("rate")) rateInput.value = params.get("rate") ?? "50";
+    return true;
+  }
+
+  if (!applyUrlParams()) {
+    compute();
+  } else {
+    compute();
+  }
 </script>

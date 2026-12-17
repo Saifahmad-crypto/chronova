@@ -79,6 +79,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     requestNotifications,
     showToast,
   } from "../lib/tool-ui";
+  import { downloadIcs, slugifyFilename } from "../lib/ics";
 
   type Reminder = { id: string; title: string; date: string; time: string };
   const KEY = "chronova-reminders";
@@ -240,13 +241,47 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
       const right = el("div", "flex shrink-0 items-center gap-2");
       right.append(el("span", badgeClass, badgeText));
+      const icsBtn = el("button", "btn-ghost px-2 py-1 text-xs", ".ics");
+      icsBtn.type = "button";
+      icsBtn.title = "Add this reminder to your calendar";
+      icsBtn.setAttribute("aria-label", `Download calendar file for ${reminder.title}`);
+      icsBtn.addEventListener("click", () => {
+        if (!parseISODate(reminder.date)) return;
+        if (reminder.time) {
+          const ts = dueTimestamp(reminder);
+          if (ts === null) return;
+          const start = new Date(ts);
+          const content = downloadIcs(`${slugifyFilename(reminder.title, "chronova-reminder")}.ics`, [
+            {
+              title: reminder.title,
+              description: "Reminder saved from Chronova.",
+              start,
+              end: new Date(start.getTime() + 30 * 60 * 1000),
+              alarmMinutesBefore: 15,
+            },
+          ]);
+          if (content) showToast("Calendar reminder downloaded", "success");
+        } else {
+          const content = downloadIcs(`${slugifyFilename(reminder.title, "chronova-reminder")}.ics`, [
+            {
+              title: reminder.title,
+              description: "All-day reminder saved from Chronova.",
+              start: new Date(),
+              end: new Date(),
+              allDayDate: reminder.date,
+            },
+          ]);
+          if (content) showToast("Calendar reminder downloaded", "success");
+        }
+      });
       const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Delete");
+      right.append(remove);
+      right.append(icsBtn);
       remove.addEventListener("click", () => {
         reminders = reminders.filter((entry) => entry.id !== reminder.id);
         save();
         render();
       });
-      right.append(remove);
       card.append(left, right);
       listEl.append(card);
     }

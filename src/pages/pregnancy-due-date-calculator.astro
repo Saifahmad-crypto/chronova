@@ -49,6 +49,11 @@ import CopyButton from "@/components/CopyButton.astro";
       </div>
     </div>
     <p id="pd-error" class="field-error" role="alert" hidden></p>
+
+    <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
+      <span class="text-xs text-ink-muted">Nothing you type is saved or sent anywhere.</span>
+    </div>
   </div>
 
   <section class="mt-5" aria-live="polite" aria-label="Estimated due date result">
@@ -237,10 +242,43 @@ import CopyButton from "@/components/CopyButton.astro";
       lmpInput.value = localISODate(base);
     }
   }
-  lmpInput?.addEventListener("input", compute);
-  lmpInput?.addEventListener("change", compute);
-  cycleInput?.addEventListener("input", compute);
-  cycleInput?.addEventListener("change", compute);
+  lmpInput?.addEventListener("input", () => { compute(); syncUrl(); });
+  lmpInput?.addEventListener("change", () => { compute(); syncUrl(); });
+  cycleInput?.addEventListener("input", () => { compute(); syncUrl(); });
+  cycleInput?.addEventListener("change", () => { compute(); syncUrl(); });
 
+  /** Keeps the address bar shareable (LMP date and cycle length). */
+  function syncUrl(): void {
+    try {
+      const url = new URL(window.location.href);
+      if (lmpInput?.value) url.searchParams.set("lmp", lmpInput.value);
+      else url.searchParams.delete("lmp");
+      const cycle = cycleInput?.value ?? "";
+      if (cycle && cycle !== "28") url.searchParams.set("cycle", cycle);
+      else url.searchParams.delete("cycle");
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Restores a shared pregnancy estimate from URL parameters when present. */
+  function applyUrlParams(): boolean {
+    const params = new URLSearchParams(window.location.search);
+    const lmp = params.get("lmp");
+    const cycle = params.get("cycle");
+    if (!lmp) return false;
+    if (lmpInput) lmpInput.value = lmp.slice(0, 10);
+    if (cycleInput && cycle) cycleInput.value = cycle.slice(0, 2);
+    return true;
+  }
+
+  if (!applyUrlParams()) {
+    if (lmpInput) {
+      const base = new Date();
+      base.setDate(base.getDate() - 28);
+      lmpInput.value = localISODate(base);
+    }
+  }
   compute();
 </script>

@@ -38,9 +38,18 @@ import ToolLayout from "@/components/ToolLayout.astro";
 >
   <div class="grid gap-5 lg:grid-cols-2">
     <section class="panel" aria-labelledby="sleep-wake-heading">
-      <h2 id="sleep-wake-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
-        I want to wake up at…
-      </h2>
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <h2 id="sleep-wake-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
+          I want to wake up at…
+        </h2>
+        <label for="sleep-age-group" class="field-label">Age group</label>
+        <select id="sleep-age-group" class="input">
+          <option value="adult">Adult (18–64)</option>
+          <option value="teen">Teenager (13–17)</option>
+          <option value="child">Child (6–12)</option>
+          <option value="senior">Older adult (65+)</option>
+        </select>
+      </div>
       <div class="mt-3 max-w-[12rem]">
         <label for="sleep-wake" class="field-label">Wake-up time</label>
         <input id="sleep-wake" type="time" class="input tabular-nums" value="07:00" />
@@ -53,9 +62,18 @@ import ToolLayout from "@/components/ToolLayout.astro";
     </section>
 
     <section class="panel" aria-labelledby="sleep-bed-heading">
-      <h2 id="sleep-bed-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
-        I plan to go to bed at…
-      </h2>
+      <div class="flex items-center justify-between gap-3 mb-3">
+        <h2 id="sleep-bed-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
+          I plan to go to bed at…
+        </h2>
+        <label for="sleep-age-group-bed" class="field-label">Age group</label>
+        <select id="sleep-age-group-bed" class="input">
+          <option value="adult">Adult (18–64)</option>
+          <option value="teen">Teenager (13–17)</option>
+          <option value="child">Child (6–12)</option>
+          <option value="senior">Older adult (65+)</option>
+        </select>
+      </div>
       <div class="mt-3 max-w-[12rem]">
         <label for="sleep-bedtime" class="field-label">Bedtime</label>
         <input id="sleep-bedtime" type="time" class="input tabular-nums" value="23:00" />
@@ -68,50 +86,68 @@ import ToolLayout from "@/components/ToolLayout.astro";
     </section>
   </div>
 
+  <section class="panel mt-6" aria-labelledby="sleep-debt-heading">
+    <h2 id="sleep-debt-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
+      Sleep log (this browser only)
+    </h2>
+    <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+      Log how long you actually slept each night to track your sleep debt against your target.
+    </p>
+    <div class="mt-4 grid gap-3 sm:grid-cols-3">
+      <div>
+        <label for="sleep-log-date" class="field-label">Date</label>
+        <input id="sleep-log-date" type="date" class="input" />
+      </div>
+      <div>
+        <label for="sleep-log-hours" class="field-label">Hours slept</label>
+        <input id="sleep-log-hours" type="number" class="input tabular-nums" min="0" max="24" step="0.5" inputmode="decimal" />
+      </div>
+      <button type="button" id="sleep-log-add" class="btn-primary shrink-0 sm:self-end">Log sleep</button>
+    </div>
+    <ul id="sleep-log-list" class="mt-4 grid gap-2 sm:grid-cols-3"></ul>
+    <div id="sleep-log-summary" class="mt-4 rounded-control border border-line bg-surface-subtle p-3 text-sm">
+      <p class="text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted">Sleep debt vs target</p>
+      <p id="sleep-debt-text" class="mt-1 text-sm text-ink">Log a few nights to see your average and sleep debt.</p>
+    </div>
+  </section>
+
   <p class="mt-4 text-center text-xs text-ink-muted">
-    Times are shown in your device's local 24-hour clock. Based on 90-minute cycles with 15 minutes to fall asleep.
+    Times are shown in your device's local 24-hour clock. Based on 90-minute cycles with 15 minutes to fall asleep. Age recommendations are general guides — how rested you feel is the best signal.
   </p>
 </ToolLayout>
 
 <script>
-  import { byId, el } from "../lib/tool-ui";
+  import { byId, el, showToast } from "../lib/tool-ui";
+  import {
+    SLEEP_CYCLES as CYCLES,
+    SLEEP_CYCLE_MIN as CYCLE_MIN,
+    formatClockMinutes,
+    formatSleepDuration,
+    parseClockMinutes,
+    suggestBedtimes,
+    suggestWaketimes,
+    recommendedCycleIndex,
+    sleepDebtSummary,
+    type SleepAgeGroup,
+    SLEEP_AGE_GUIDE,
+  } from "../lib/calc-extra";
 
-  const CYCLES = [6, 5, 4] as const;
-  const FALL_ASLEEP_MIN = 15;
-  const CYCLE_MIN = 90;
+  const SLEEP_LOG_KEY = "chronova-sleep-log";
+  type SleepLogEntry = { date: string; hours: number };
 
   const wakeInput = byId<HTMLInputElement>("sleep-wake");
   const bedInput = byId<HTMLInputElement>("sleep-bedtime");
+  const wakeAgeSelect = byId<HTMLSelectElement>("sleep-age-group");
+  const bedAgeSelect = byId<HTMLSelectElement>("sleep-age-group-bed");
   const bedtimesList = byId<HTMLUListElement>("sleep-bedtimes");
   const waketimesList = byId<HTMLUListElement>("sleep-waketimes");
   const bedtimesNote = byId("sleep-bedtimes-note");
   const waketimesNote = byId("sleep-waketimes-note");
-
-  function parseTime(value: string): number | null {
-    const match = /^(\d{1,2}):(\d{2})/.exec(value.trim());
-    if (!match) return null;
-    const hour = Number(match[1]);
-    const minute = Number(match[2]);
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-    return hour * 60 + minute;
-  }
-
-  function normalize(minutes: number): number {
-    return ((Math.round(minutes) % 1440) + 1440) % 1440;
-  }
-
-  function formatMinutes(total: number): string {
-    const mins = normalize(total);
-    const hour = Math.floor(mins / 60);
-    const minute = mins % 60;
-    return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-  }
-
-  function formatSleepDuration(minutes: number): string {
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return `${hours}h${mins ? ` ${mins}m` : ""}`;
-  }
+  const logDateInput = byId<HTMLInputElement>("sleep-log-date");
+  const logHoursInput = byId<HTMLInputElement>("sleep-log-hours");
+  const logAddBtn = byId<HTMLButtonElement>("sleep-log-add");
+  const logList = byId<HTMLUListElement>("sleep-log-list");
+  const debtText = byId<HTMLElement>("sleep-debt-text");
 
   function renderList(
     list: HTMLUListElement | null,
@@ -138,7 +174,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       const time = el(
         "p",
         `font-mono text-lg font-semibold tabular-nums ${index === recommendedIndex ? "text-accent-strong" : "text-ink"}`,
-        formatMinutes(value),
+        formatClockMinutes(value),
       );
       const cycles = CYCLES[index];
       const meta = el(
@@ -155,41 +191,145 @@ import ToolLayout from "@/components/ToolLayout.astro";
     });
   }
 
+  function loadLog(): SleepLogEntry[] {
+    try {
+      const raw = localStorage.getItem(SLEEP_LOG_KEY);
+      if (!raw) return [];
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (item): item is SleepLogEntry =>
+          typeof item === "object" && item !== null && typeof (item as SleepLogEntry).date === "string" && typeof (item as SleepLogEntry).hours === "number",
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  function saveLog(list: SleepLogEntry[]): void {
+    try {
+      localStorage.setItem(SLEEP_LOG_KEY, JSON.stringify(list.slice(-200)));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  let log: SleepLogEntry[] = loadLog();
+
+  function renderLog(): void {
+    if (!logList || !debtText) return;
+    logList.replaceChildren();
+    const sorted = [...log].sort((a, b) => b.date.localeCompare(a.date));
+    sorted.forEach((entry) => {
+      const li = el("li", "flex items-center justify-between gap-3 p-2 border-b border-line/50 text-sm");
+      li.append(el("span", "text-ink", entry.date));
+      li.append(el("span", "tabular-nums text-ink", `${entry.hours.toFixed(1)} hours`));
+      const remove = el("button", "btn-ghost px-2 text-xs", "Delete");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Delete sleep log for ${entry.date}`);
+      remove.addEventListener("click", () => {
+        log = log.filter((item) => item.date !== entry.date);
+        saveLog(log);
+        renderLog();
+        renderDebt();
+        showToast("Sleep log entry removed");
+      });
+      li.append(remove);
+      logList.append(li);
+    });
+  }
+
+  function renderDebt(): void {
+    if (!debtText) return;
+    const targetGroup = (wakeAgeSelect?.value ?? "adult") as SleepAgeGroup;
+    const target = SLEEP_AGE_GUIDE[targetGroup].recommendedHours;
+    const summary = sleepDebtSummary(log.map((e) => e.hours), target);
+    if (summary.nights === 0) {
+      debtText.textContent = `Log a few nights to see your average vs the ${target}h target.`;
+      return;
+    }
+    const status = summary.deficit > 30 ? "building up" : summary.deficit > 0 ? "slightly behind" : "on track";
+    debtText.textContent = `${summary.nights} night${summary.nights === 1 ? "" : "s"} logged · average ${summary.average.toFixed(1)}h vs ${target}h target · sleep debt ${summary.deficit.toFixed(1)}h (${status}).`;
+  }
+
+  function pickRecommendedIndex(group: SleepAgeGroup): number {
+    return recommendedCycleIndex(group);
+  }
+
   function renderBedtimes(): void {
-    if (!wakeInput) return;
-    const wake = parseTime(wakeInput.value);
+    if (!wakeInput || !wakeAgeSelect) return;
+    const wake = parseClockMinutes(wakeInput.value);
     if (wake === null) {
       renderList(bedtimesList, [], "Choose a valid wake-up time to see suggested bedtimes.", -1);
       if (bedtimesNote) bedtimesNote.textContent = "";
       return;
     }
-    const values = CYCLES.map((cycles) => wake - (cycles * CYCLE_MIN + FALL_ASLEEP_MIN));
-    renderList(bedtimesList, values, "", 1);
+    const group = wakeAgeSelect.value as SleepAgeGroup;
+    const values = suggestBedtimes(wake);
+    const recommended = pickRecommendedIndex(group);
+    renderList(bedtimesList, values, "", recommended);
     if (bedtimesNote) {
-      bedtimesNote.textContent = `To wake at ${formatMinutes(wake)} feeling fresher, aim for about ${formatSleepDuration(5 * CYCLE_MIN)} of sleep — the 5-cycle bedtime is highlighted.`;
+      const guide = SLEEP_AGE_GUIDE[group];
+      bedtimesNote.textContent = `To wake at ${formatClockMinutes(wake)} feeling fresher, aim for about ${guide.recommendedHours}h of sleep — the ${guide.recommendedHours}h bedtime is highlighted for ${guide.label.toLowerCase()}.`;
     }
   }
 
   function renderWaketimes(): void {
-    if (!bedInput) return;
-    const bed = parseTime(bedInput.value);
+    if (!bedInput || !bedAgeSelect) return;
+    const bed = parseClockMinutes(bedInput.value);
     if (bed === null) {
       renderList(waketimesList, [], "Choose a valid bedtime to see suggested wake-up times.", -1);
       if (waketimesNote) waketimesNote.textContent = "";
       return;
     }
-    const values = CYCLES.map((cycles) => bed + FALL_ASLEEP_MIN + cycles * CYCLE_MIN);
-    renderList(waketimesList, values, "", 1);
+    const group = bedAgeSelect.value as SleepAgeGroup;
+    const values = suggestWaketimes(bed);
+    const recommended = pickRecommendedIndex(group);
+    renderList(waketimesList, values, "", recommended);
     if (waketimesNote) {
-      waketimesNote.textContent = `Sleeping at ${formatMinutes(bed)}: the highlighted 5-cycle alarm is about ${formatSleepDuration(5 * CYCLE_MIN)} later.`;
+      const guide = SLEEP_AGE_GUIDE[group];
+      waketimesNote.textContent = `Sleeping at ${formatClockMinutes(bed)}: the highlighted wake-up is about ${guide.recommendedHours}h later for ${guide.label.toLowerCase()}.`;
     }
   }
 
+  logAddBtn?.addEventListener("click", () => {
+    const date = logDateInput?.value ?? "";
+    const hoursRaw = logHoursInput?.value ?? "";
+    const hours = Number(hoursRaw);
+    if (!date) {
+      showToast("Pick a date first");
+      return;
+    }
+    if (!Number.isFinite(hours) || hours < 0 || hours > 24) {
+      showToast("Enter hours slept between 0 and 24");
+      return;
+    }
+    if (log.some((e) => e.date === date)) {
+      showToast("That date is already logged — edit it instead");
+      return;
+    }
+    log = [...log, { date, hours }];
+    saveLog(log);
+    renderLog();
+    renderDebt();
+    if (logHoursInput) logHoursInput.value = "";
+    showToast("Sleep logged", "success");
+  });
+
   wakeInput?.addEventListener("input", renderBedtimes);
   wakeInput?.addEventListener("change", renderBedtimes);
+  wakeAgeSelect?.addEventListener("change", renderBedtimes);
   bedInput?.addEventListener("input", renderWaketimes);
   bedInput?.addEventListener("change", renderWaketimes);
+  bedAgeSelect?.addEventListener("change", renderWaketimes);
+
+  if (!logDateInput?.value && logDateInput) {
+    const today = new Date();
+    logDateInput.value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  }
 
   renderBedtimes();
   renderWaketimes();
+  renderLog();
+  renderDebt();
 </script>

@@ -76,6 +76,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       <button type="button" id="cd-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset to New Year</button>
       <button type="button" id="cd-notify" class="btn-ghost px-2.5 py-1.5 text-xs">Enable alert notification</button>
       <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
+      <button type="button" id="cd-ics" class="btn-ghost px-2.5 py-1.5 text-xs">Add to calendar (.ics)</button>
       <span class="text-xs text-ink-muted">Updates four times a second.</span>
     </div>
   </div>
@@ -146,6 +147,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     showToast,
   } from "../lib/tool-ui";
   import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
+  import { downloadIcs, slugifyFilename } from "../lib/ics";
 
   const STATE_KEY = "chronova.countdown.state";
   type SavedCountdown = { name: string; date: string; time: string };
@@ -510,6 +512,25 @@ import ToolLayout from "@/components/ToolLayout.astro";
   resetBtn?.addEventListener("click", () => {
     resetToNewYear();
     showToast("Countdown reset to New Year");
+  });
+
+  byId<HTMLButtonElement>("cd-ics")?.addEventListener("click", () => {
+    if (!targetDate || targetMs === null) {
+      showToast("Enter a valid future date and time first");
+      return;
+    }
+    const title = eventName && eventName !== "your event" ? eventName : "Countdown";
+    const end = new Date(targetDate.getTime() + 60 * 60 * 1000);
+    const content = downloadIcs(`${slugifyFilename(title, "chronova-countdown")}.ics`, [
+      {
+        title,
+        description: `Countdown target: ${title} — saved from Chronova.`,
+        start: targetDate,
+        end,
+        alarmMinutesBefore: 60,
+      },
+    ]);
+    if (content) showToast(`Calendar file downloaded for ${title}`, "success");
   });
 
   document.addEventListener(

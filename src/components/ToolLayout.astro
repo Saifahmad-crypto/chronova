@@ -6,6 +6,7 @@ import ToolCard from "@/components/ToolCard.astro";
 import { getTool, tools, toolsInCategory, type Tool } from "@/data/tools";
 import { getCategory } from "@/data/categories";
 import { getIcon } from "@/lib/icons";
+import { guides } from "@/data/guides";
 import { site } from "@/data/site";
 
 export interface FaqItem {
@@ -22,9 +23,11 @@ interface Props {
   faqs: FaqItem[];
   /** Optional preferred related tool slugs; filled up automatically. */
   related?: string[];
+  /** Optional page-specific Open Graph image path (e.g. /og/tools/world-clock.png). */
+  image?: string;
 }
 
-const { slug, seoTitle, seoDescription, intro, howTo, faqs, related } = Astro.props;
+const { slug, seoTitle, seoDescription, intro, howTo, faqs, related, image } = Astro.props;
 
 const tool = getTool(slug);
 if (!tool) throw new Error(`ToolLayout: unknown tool "${slug}"`);
@@ -83,7 +86,7 @@ const jsonLd = [
 ];
 ---
 
-<BaseLayout title={seoTitle} description={seoDescription} path={tool.route} jsonLd={jsonLd}>
+<BaseLayout title={seoTitle} description={seoDescription} path={tool.route} image={image} jsonLd={jsonLd}>
   <div class="container-page pt-8 sm:pt-10">
     <Breadcrumbs
       items={[
@@ -196,6 +199,34 @@ const jsonLd = [
           }
         </div>
       </section>
+
+      <!-- Guide cross-links -->
+      {
+        (() => {
+          const relatedGuides = guides.filter((guide) => guide.relatedTools.includes(slug));
+          if (relatedGuides.length === 0) return null;
+          return (
+            <section class="reveal mt-12" aria-labelledby="guides-heading">
+              <h2 id="guides-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
+                Related guides
+              </h2>
+              <div class="mt-4 divide-y divide-line border-y border-line">
+                {
+                  relatedGuides.map((guide) => (
+                    <a
+                      href={`/guides/${guide.slug}/`}
+                      class="block py-3.5 text-sm font-medium text-ink transition-colors hover:text-accent-strong"
+                    >
+                      {guide.title}
+                      <span class="ml-1 text-xs text-ink-muted">{guide.readingTime}</span>
+                    </a>
+                  ))
+                }
+              </div>
+            </section>
+          );
+        })()
+      }
 
       <section class="reveal mt-12" aria-labelledby="related-heading">
         <div class="flex items-end justify-between gap-4">

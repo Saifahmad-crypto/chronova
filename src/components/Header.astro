@@ -167,6 +167,22 @@ function isActive(href: string): boolean {
       </div>
 
       <div class="border-t border-line pt-4">
+        <p class="field-label mb-2">Backup &amp; restore</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-backup-export class="btn-secondary flex-1 px-3 py-2 text-xs">
+            Export backup
+          </button>
+          <button type="button" data-backup-import class="btn-secondary flex-1 px-3 py-2 text-xs">
+            Import backup
+          </button>
+          <input type="file" accept="application/json,.json" data-backup-file hidden />
+        </div>
+        <p data-backup-status class="mt-1.5 text-xs text-ink-muted" role="status" aria-live="polite">
+          Save your pinned tools, reminders, timers and preferences to a local JSON file.
+        </p>
+      </div>
+
+      <div class="border-t border-line pt-4">
         <button type="button" data-install-app hidden class="btn-secondary w-full gap-2 px-3 py-2 text-xs">
           Install Chronova app
         </button>
@@ -200,6 +216,15 @@ function isActive(href: string): boolean {
 
 <script>
   import { getPrefs, onPrefsChange, savePrefs, type SitePrefs } from "../lib/prefs";
+  import {
+    applyBackup,
+    collectBackup,
+    countLocalEntries,
+    parseBackup,
+    serializeBackup,
+  } from "../lib/backup";
+  import { downloadTextFile } from "../lib/ics";
+  import { showToast } from "../lib/tool-ui";
 
   const initHeader = () => {
     const header = document.querySelector<HTMLElement>("[data-header]");
@@ -431,6 +456,77 @@ function isActive(href: string): boolean {
       const value = dateSelect.value;
       savePrefs({ dateFormat: value === "dmy" || value === "ymd" ? value : "mdy" });
     });
+
+    // Backup & restore ----------------------------------------------------
+    const exportBtn = header.querySelector<HTMLButtonElement>("[data-backup-export]");
+    const importBtn = header.querySelector<HTMLButtonElement>("[data-backup-import]");
+    const fileInput = header.querySelector<HTMLInputElement>("[data-backup-file]");
+    const backupStatus = header.querySelector<HTMLElement>("[data-backup-status]");
+    const setBackupStatus = (message: string) => {
+      if (backupStatus) backupStatus.textContent = message;
+    };
+
+    exportBtn?.addEventListener("click", () => {
+      const payload = collectBackup();
+      const count = Object.keys(payload.data).length;
+      if (count === 0) {
+        setBackupStatus("Nothing to export yet — save a reminder, timer, or preference first.");
+        showToast("No saved data to export yet");
+        return;
+      }
+      const stamp = payload.exportedAt.slice(0, 10);
+      downloadTextFile(
+        `chronova-backup-${stamp}.json`,
+        serializeBackup(payload),
+        "application/json;charset=utf-8",
+      );
+      const message = `Exported ${count} saved item${count === 1 ? "" : "s"} to a JSON file.`;
+      setBackupStatus(message);
+      showToast(message, "success");
+    });
+
+    importBtn?.addEventListener("click", () => {
+      if (fileInput) {
+        fileInput.value = "";
+        fileInput.click();
+      }
+    });
+
+    fileInput?.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const result = parseBackup(text);
+        if (!result.ok) {
+          setBackupStatus(result.error);
+          showToast(result.error, "default", { duration: 4200 });
+          return;
+        }
+        const ok = window.confirm(
+          `Restore ${result.entryCount} saved item${result.entryCount === 1 ? "" : "s"} from this backup? This replaces saved Chronova data in this browser.`,
+        );
+        if (!ok) {
+          setBackupStatus("Import cancelled.");
+          return;
+        }
+        const applied = applyBackup(result.payload, { replace: true });
+        const message = `Restored ${applied} item${applied === 1 ? "" : "s"}. Reloading…`;
+        setBackupStatus(message);
+        showToast(message, "success");
+        window.setTimeout(() => window.location.reload(), 650);
+      } catch {
+        setBackupStatus("Couldn't read that file. Try exporting a fresh backup.");
+        showToast("Couldn't read that backup file");
+      }
+    });
+
+    const localCount = countLocalEntries();
+    if (localCount > 0) {
+      setBackupStatus(
+        `${localCount} saved item${localCount === 1 ? "" : "s"} in this browser. Export them to keep a copy.`,
+      );
+    }
   };
 
   initHeader();

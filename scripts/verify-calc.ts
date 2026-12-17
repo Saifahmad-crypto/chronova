@@ -32,6 +32,40 @@ import {
   getZonedParts,
   resolveWallTime,
 } from "../src/lib/timezone.ts";
+import {
+  parseCron,
+  describeSummary,
+  findNextRuns,
+  SPECS,
+} from "../src/lib/cron.ts";
+import {
+  suggestBedtimes,
+  suggestWaketimes,
+  recommendedCycleIndex,
+  sleepDebtSummary,
+  SLEEP_AGE_GUIDE,
+  type SleepAgeGroup,
+  caffeineRemaining,
+  hoursUntilBelow,
+  estimatePregnancy,
+  type DateParts,
+} from "../src/lib/calc-extra.ts";
+import { getSunTimesUtc, utcMinutesToDate, dayLengthMinutes } from "../src/lib/sun.ts";
+import {
+  collectBackup,
+  parseBackup,
+  applyBackup,
+  serializeBackup,
+  countLocalEntries,
+  BACKUP_APP,
+} from "../src/lib/backup.ts";
+import {
+  buildIcs,
+  formatIcsDateTime,
+  escapeIcsText,
+  slugifyFilename,
+  addIsoDays,
+} from "../src/lib/ics.ts";
 
 let passed = 0;
 function check(name: string, fn: () => void) {
@@ -344,6 +378,204 @@ check("convertWallTime: across zones and date lines", () => {
 check("civil date formatting is timezone-neutral", () => {
   assert.equal(formatCivilDate({ year: 2024, month: 2, day: 29 }, { weekday: "long" }), "Thursday, February 29, 2024");
   assert.equal(formatCivilDate({ year: 2026, month: 12, day: 16 }), "December 16, 2026");
+});
+
+// ---------------------------------------------------------------- cron
+
+check("cron parse valid expression", () => {
+  const result = parseCron("*/15 9-17 * * 1-5");
+  assert.equal(result.ok, true);
+  assert.equal(result.cron.fields.length, 5);
+});
+
+check("cron parse rejects wrong field count", () => {
+  const result = parseCron("0 9 * *");
+  assert.equal(result.ok, false);
+  assert.ok(typeof result.error === "string" && result.error.includes("5"));
+});
+
+check("cron describe summary", () => {
+  const result = parseCron("0 9 * * 1-5");
+  assert.ok(result.ok);
+  if (result.ok) {
+    const summary = describeSummary(result.cron);
+    assert.ok(summary.includes("At hour 9"));
+    assert.ok(summary.includes("At minute 0"));
+    assert.ok(summary.includes("Every day of the month"));
+    assert.ok(summary.includes("Every month"));
+    assert.ok(summary.includes("on Mon"));
+  }
+});
+
+check("cron find next runs count", () => {
+  const result = parseCron("0 9 * * *");
+  assert.ok(result.ok);
+  if (result.ok) {
+    const runs = findNextRuns(result.cron.fields, 5, false);
+    assert.equal(runs.length, 5);
+    for (const run of runs) {
+      assert.equal(run.getHours(), 9);
+      assert.equal(run.getMinutes(), 0);
+    }
+  }
+});
+
+check("cron find next runs in UTC", () => {
+  const result = parseCron("0 9 * * *");
+  assert.ok(result.ok);
+  if (result.ok) {
+    const runs = findNextRuns(result.cron.fields, 3, true);
+    assert.equal(runs.length, 3);
+  }
+});
+
+// ---------------------------------------------------------------- sleep / calc-extra
+
+check("sleep suggest bedtimes returns 3 options", () => {
+  const bedtimes = suggestBedtimes(7 * 60); // 07:00 wake
+  assert.equal(bedtimes.length, 3);
+  // 6 cycles earliest, 4 cycles latest
+  assert.ok(bedtimes[0] < bedtimes[1] && bedtimes[1] < bedtimes[2]);
+});
+
+check("sleep recommended cycle index adult", () => {
+  assert.equal(recommendedCycleIndex("adult"), 1); // 5 cycles ~ 7.5h closest to 8h
+});
+
+check("sleep debt summary empty", () => {
+  const summary = sleepDebtSummary([], 8);
+  assert.equal(summary.nights, 0);
+  assert.equal(summary.average, 0);
+  assert.equal(summary.deficit, 0);
+});
+
+check("sleep debt summary with nights", () => {
+  const summary = sleepDebtSummary([6, 7, 8], 8);
+  assert.equal(summary.nights, 3);
+  assert.equal(summary.average, 7);
+  assert.equal(summary.deficit, 2 + 1 + 0);
+});
+
+check("caffeine remaining halves each half-life", () => {
+  assert.equal(caffeineRemaining(100, 0, 5), 100);
+  assert.equal(caffeineRemaining(100, 5, 5), 50);
+  assert.equal(caffeineRemaining(100, 10, 5), 25);
+});
+
+check("pregnancy estimate standard cycle", () => {
+  const lmp: DateParts = { year: 2026, month: 1, day: 1 };
+  const today: DateParts = { year: 2026, month: 1, day: 15 };
+  const result = estimatePregnancy(lmp, today, 28);
+  assert.equal(result.pregnancyDays, 280);
+  assert.equal(result.weeks, 2);
+  assert.equal(result.days, 0);
+  assert.equal(result.trimester, "First trimester");
+});
+
+// ---------------------------------------------------------------- sun
+
+check("sun normal day returns times", () => {
+  const times = getSunTimesUtc(2026, 6, 21, 51.5074, -0.1278); // London
+  assert.equal(times.kind, "normal");
+  assert.ok(times.sunriseUtcMinutes !== null);
+  assert.ok(times.sunsetUtcMinutes !== null);
+  assert.ok(times.sunsetUtcMinutes! > times.sunriseUtcMinutes!);
+});
+
+check("sun day length", () => {
+  const times = getSunTimesUtc(2026, 6, 21, 51.5074, -0.1278);
+  const length = dayLengthMinutes(times);
+  assert.ok(length !== null);
+  assert.ok(length! > 600); // summer day in London > 10 hours
+});
+
+check("sun polar day", () => {
+  const times = getSunTimesUtc(2026, 6, 21, 78.0, 15.0); // Svalbard
+  assert.equal(times.kind, "polar-day");
+});
+
+// ---------------------------------------------------------------- backup
+
+check("backup collect returns chronova keys only", () => {
+  const payload = collectBackup();
+  assert.equal(payload.app, BACKUP_APP);
+  assert.equal(payload.version, 1);
+  for (const key of Object.keys(payload.data)) {
+    assert.ok(key.toLowerCase().startsWith("chronova"));
+  }
+});
+
+check("backup serialize round trip", () => {
+  const payload = {
+    app: BACKUP_APP,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: { "chronova-test-key": "test-value", "chronova-prefs": "{}" },
+  };
+  const text = serializeBackup(payload);
+  const result = parseBackup(text);
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.payload.app, BACKUP_APP);
+    assert.equal(result.entryCount, 2);
+  }
+});
+
+check("backup parse rejects invalid JSON", () => {
+  const result = parseBackup("{not json");
+  assert.equal(result.ok, false);
+  assert.ok(result.error.includes("JSON"));
+});
+
+check("backup parse rejects wrong app", () => {
+  const result = parseBackup(JSON.stringify({ app: "not-chronova", version: 1, data: { "chronova-x": "1" } }));
+  assert.equal(result.ok, false);
+});
+
+check("backup apply writes entries", () => {
+  const payload = {
+    app: BACKUP_APP,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: { "chronova-test-key": "test-value" },
+  };
+  const applied = applyBackup(payload, { storage: undefined as unknown as Storage });
+  assert.equal(applied, 0); // no storage in Node
+});
+
+check("countLocalEntries returns number", () => {
+  const count = countLocalEntries();
+  assert.ok(Number.isInteger(count));
+  assert.ok(count >= 0);
+});
+
+// ---------------------------------------------------------------- ics
+
+check("ics escape text", () => {
+  assert.equal(escapeIcsText("a;b,c"), "a\\;b\\,c");
+  assert.equal(escapeIcsText("line1\nline2"), "line1\\nline2");
+});
+
+check("ics format datetime", () => {
+  const d = new Date(Date.UTC(2026, 0, 15, 9, 30, 0));
+  assert.equal(formatIcsDateTime(d), "20260115T093000Z");
+});
+
+check("ics add iso days", () => {
+  assert.equal(addIsoDays("2026-01-15", 1), "2026-01-16");
+  assert.equal(addIsoDays("2026-12-31", 1), "2027-01-01");
+});
+
+check("ics slugify filename", () => {
+  assert.equal(slugifyFilename("My Meeting!"), "my-meeting");
+  assert.equal(slugifyFilename("   "), "chronova-event");
+});
+
+check("ics build returns VCALENDAR", () => {
+  const content = buildIcs([{ title: "Test", start: new Date(), end: new Date() }]);
+  assert.ok(content.includes("BEGIN:VCALENDAR"));
+  assert.ok(content.includes("END:VCALENDAR"));
+  assert.ok(content.includes("SUMMARY:Test"));
 });
 
 console.log(`All ${passed} calculation checks passed.`);

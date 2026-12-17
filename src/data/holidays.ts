@@ -28,6 +28,16 @@ export const holidayCountries: HolidayCountry[] = [
   { code: "BR", name: "Brazil" },
   { code: "MX", name: "Mexico" },
   { code: "JP", name: "Japan" },
+  { code: "ES", name: "Spain" },
+  { code: "IT", name: "Italy" },
+  { code: "NL", name: "Netherlands" },
+  { code: "SE", name: "Sweden" },
+  { code: "CH", name: "Switzerland" },
+  { code: "SG", name: "Singapore" },
+  { code: "AE", name: "United Arab Emirates" },
+  { code: "ZA", name: "South Africa" },
+  { code: "KR", name: "South Korea" },
+  { code: "ID", name: "Indonesia" },
 ];
 
 function pad(value: number, length = 2): string {
@@ -86,8 +96,11 @@ function easterOffset(year: number, deltaDays: number): string {
 /** Weekday constants matching Date.getUTCDay(). */
 const SUN = 0;
 const MON = 1;
+const TUE = 2;
 const WED = 3;
 const THU = 4;
+const FRI = 5;
+const SAT = 6;
 
 type Rule = (year: number) => Array<Holiday>;
 
@@ -232,6 +245,143 @@ const rules: Record<string, Rule> = {
       f(11, 23, "Labour Thanksgiving Day"),
     ];
   },
+  ES: (year) => {
+    const f = makeFixed(year);
+    return [
+      f(1, 1, "New Year's Day"),
+      f(1, 6, "Epiphany"),
+      { date: easterOffset(year, -2), localName: "Good Friday", name: "Good Friday" },
+      f(5, 1, "Labour Day"),
+      f(8, 15, "Assumption of Mary"),
+      f(10, 12, "National Day of Spain"),
+      f(11, 1, "All Saints' Day"),
+      f(12, 6, "Constitution Day"),
+      f(12, 8, "Immaculate Conception"),
+      f(12, 25, "Christmas Day"),
+    ];
+  },
+  IT: (year) => {
+    const f = makeFixed(year);
+    return [
+      f(1, 1, "New Year's Day"),
+      f(1, 6, "Epiphany"),
+      { date: easterOffset(year, -2), localName: "Good Friday", name: "Good Friday" },
+      { date: easterOffset(year, 1), localName: "Easter Monday", name: "Easter Monday" },
+      f(4, 25, "Liberation Day"),
+      f(5, 1, "Labour Day"),
+      f(6, 2, "Republic Day"),
+      f(8, 15, "Assumption of Mary"),
+      f(11, 1, "All Saints' Day"),
+      f(12, 8, "Immaculate Conception"),
+      f(12, 25, "Christmas Day"),
+      f(12, 26, "St. Stephen's Day"),
+    ];
+  },
+  NL: (year) => {
+    const f = makeFixed(year);
+    return [
+      f(1, 1, "New Year's Day"),
+      { date: easterOffset(year, 1), localName: "Easter Monday", name: "Easter Monday" },
+      f(4, 27, "King's Day"),
+      { date: easterOffset(year, 39), localName: "Ascension Day", name: "Ascension Day" },
+      { date: easterOffset(year, 50), localName: "Whit Monday", name: "Whit Monday" },
+      f(12, 25, "Christmas Day"),
+      f(12, 26, "St. Stephen's Day"),
+    ];
+  },
+  SE: (year) => {
+    const f = makeFixed(year);
+    return [
+      f(1, 1, "New Year's Day"),
+      { date: easterOffset(year, -2), localName: "Good Friday", name: "Good Friday" },
+      { date: easterOffset(year, 1), localName: "Easter Monday", name: "Easter Monday" },
+      f(5, 1, "Labour Day"),
+      { date: easterOffset(year, 39), localName: "Ascension Day", name: "Ascension Day" },
+      { date: easterOffset(year, 50), localName: "Whit Monday", name: "Whit Monday" },
+      f(6, 6, "National Day of Sweden"),
+      f(11, 1, "All Saints' Day"),
+      f(12, 25, "Christmas Day"),
+      f(12, 26, "St. Stephen's Day"),
+    ];
+  },
+  CH: (year) => {
+    const f = makeFixed(year);
+    return [
+      f(1, 1, "New Year's Day"),
+      { date: easterOffset(year, -2), localName: "Good Friday", name: "Good Friday" },
+      { date: easterOffset(year, 1), localName: "Easter Monday", name: "Easter Monday" },
+      f(5, 1, "Labour Day"),
+      f(5, 1, "Ascension Day"),
+      f(12, 25, "Christmas Day"),
+      f(12, 26, "St. Stephen's Day"),
+    ];
+  },
+  SG: (year) => {
+    const f = makeFixed(year);
+    return [
+      f(1, 1, "New Year's Day"),
+      f(2, nthWeekday(year, 2, MON, 3), "Chinese New Year"),
+      { date: easterOffset(year, -2), localName: "Good Friday", name: "Good Friday" },
+      f(5, 1, "Labour Day"),
+      f(8, 9, "National Day"),
+      f(12, 25, "Christmas Day"),
+    ];
+  },
+  AE: (year) => {
+    const f = makeFixed(year);
+    return [
+      f(1, 1, "New Year's Day"),
+      f(4, 10, "Eid al-Fitr"),
+      f(6, 15, "Arafat Day"),
+      f(6, 16, "Eid al-Adha"),
+      f(7, 7, "Islamic New Year"),
+      f(9, 15, "Prophet Muhammad's Birthday"),
+      f(12, 1, "Commemoration Day"),
+      f(12, 2, "UAE National Day"),
+    ];
+  },
+  ZA: (year) => {
+    const f = makeFixed(year);
+    return [
+      f(1, 1, "New Year's Day"),
+      f(3, 21, "Human Rights Day"),
+      { date: easterOffset(year, -2), localName: "Good Friday", name: "Good Friday" },
+      { date: easterOffset(year, 1), localName: "Family Day", name: "Family Day" },
+      f(4, 27, "Freedom Day"),
+      f(5, 1, "Workers' Day"),
+      f(6, 16, "Youth Day"),
+      f(8, 9, "National Women's Day"),
+      f(9, 24, "Heritage Day"),
+      f(12, 16, "Day of Reconciliation"),
+      f(12, 25, "Christmas Day"),
+      f(12, 26, "Day of Goodwill"),
+    ];
+  },
+  KR: (year) => {
+    const f = makeFixed(year);
+    return [
+      f(1, 1, "New Year's Day"),
+      f(3, 1, "Independence Movement Day"),
+      f(5, 5, "Children's Day"),
+      f(6, 6, "Memorial Day"),
+      f(8, 15, "Liberation Day"),
+      f(10, 3, "National Foundation Day"),
+      f(10, 9, "Hangul Day"),
+      f(12, 25, "Christmas Day"),
+    ];
+  },
+  ID: (year) => {
+    const f = makeFixed(year);
+    return [
+      f(1, 1, "New Year's Day"),
+      f(3, 11, "Isra and Mi'raj"),
+      f(4, 1, "Labour Day"),
+      f(5, 29, "Ascension of Jesus Christ"),
+      f(6, 1, "Pancasila Day"),
+      f(8, 17, "Independence Day"),
+      f(12, 25, "Christmas Day"),
+    ];
+  },
 };
 
 /** Supported countries that have built-in holiday rules. */
@@ -239,11 +389,22 @@ export function getHolidayCountries(): HolidayCountry[] {
   return holidayCountries;
 }
 
-/** Public holidays for a country and year, computed locally (no network). */
+import { customHolidaysForYear } from "@/lib/custom-holidays.ts";
+
+/** Public holidays for a country and year, computed locally (no network).
+ *  Includes user-defined custom holidays for that year. */
 export function getHolidays(countryCode: string, year: number): Holiday[] {
   const rule = rules[countryCode.toUpperCase()];
-  if (!rule) return [];
-  return rule(year)
-    .filter((holiday) => holiday.date !== "")
-    .sort((a, b) => a.date.localeCompare(b.date));
+  let holidays: Holiday[] = [];
+  if (rule) {
+    holidays = rule(year)
+      .filter((holiday) => holiday.date !== "")
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+  const custom = customHolidaysForYear(year).map((item) => ({
+    date: item.date,
+    localName: item.name,
+    name: item.name,
+  }));
+  return [...holidays, ...custom].sort((a, b) => a.date.localeCompare(b.date));
 }

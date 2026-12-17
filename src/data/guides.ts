@@ -405,6 +405,191 @@ export const guides: Guide[] = [
     ],
     relatedTools: ["pomodoro-timer", "timer", "sleep-calculator", "stopwatch"],
   },
+  {
+    slug: "pomodoro-vs-50-min-focus",
+    title: "Pomodoro vs 50-Minute Focus: Which Sprint Length Works?",
+    description:
+      "Compare the classic 25-minute Pomodoro with 50-minute focus sprints, when to use each, and how to choose the rhythm that fits your work.",
+    readingTime: "6 min read",
+    updated: "December 2026",
+    intro:
+      "Focus techniques work by giving you a fixed sprint length and a real break afterward. The classic Pomodoro uses 25 minutes of work plus a 5-minute break; a growing alternative uses 50 minutes of work plus a 10-minute break. Neither is objectively better — the right length depends on the kind of task and how long your attention holds.",
+    sections: [
+      {
+        heading: "The 25-minute Pomodoro",
+        paragraphs: [
+          "Twenty-five minutes is short enough to start even when you're resisting a task, and long enough to make real progress. The 5-minute break is a genuine pause — stand up, look away from the screen, drink water — not a chance to check social media.",
+          "It works well for admin, email, studying, and tasks you're procrastinating on. The downside is that deep creative or programming work can feel interrupted right when you're getting into flow.",
+        ],
+        bullets: [
+          "Best for: starting hard tasks, admin, email, studying.",
+          "Cycle: 25 minutes work, 5 minutes break, repeat.",
+          "Longer break after every 4 sprints.",
+        ],
+      },
+      {
+        heading: "The 50-minute focus sprint",
+        paragraphs: [
+          "Fifty minutes matches the length of many meetings, lectures, and natural work blocks. A 10-minute break gives enough time to step away properly without losing the thread of a harder task.",
+          "It suits writing, coding, design, and any work that needs a runway to reach depth. The risk is that fatigue builds faster, so the break matters more.",
+        ],
+        bullets: [
+          "Best for: deep work, writing, coding, design.",
+          "Cycle: 50 minutes work, 10 minutes break, repeat.",
+          "Use a timer so you don't watch the clock.",
+        ],
+      },
+      {
+        heading: "How to choose",
+        paragraphs: [
+          "If you're avoiding starting, use 25 minutes — the barrier to begin is lower. If you're already in flow but need structure, use 50 minutes. You can also mix both: 25-minute sprints in the morning when energy is lower, 50-minute sprints after lunch for deeper work.",
+          "Track how you feel at the end of the day, not how many sprints you completed. A technique that leaves you exhausted isn't sustainable.",
+        ],
+      },
+    ],
+    takeaways: [
+      "25-minute Pomodoro is best for starting and shallow tasks.",
+      "50-minute sprints suit deep creative or technical work.",
+      "Match the sprint to the task, and take the break seriously.",
+    ],
+    relatedTools: ["pomodoro-timer", "timer", "sleep-calculator"],
+  },
+  {
+    slug: "how-to-read-a-time-card",
+    title: "How to Read a Time Card",
+    description:
+      "A plain-language guide to reading time cards and timesheets: clock-in and clock-out times, break deductions, overtime, and how total hours turn into pay.",
+    readingTime: "5 min read",
+    updated: "December 2026",
+    intro:
+      "A time card records when you start and stop work each day. Reading one correctly matters for pay, overtime, and spotting mistakes. This guide walks through the parts of a time card, how breaks and overtime are handled, and what to check before signing off.",
+    sections: [
+      {
+        heading: "What a time card shows",
+        paragraphs: [
+          "Each row is one workday: the date, clock-in time, clock-out time, and any unpaid break. From these you get the day's worked hours — elapsed time minus breaks.",
+          "Overnight shifts (for example 22:00 to 06:00) cross midnight, so the end time is after the start time on the clock but belongs to the next calendar day. Good time tools handle this automatically.",
+        ],
+        bullets: [
+          "Clock-in = when work starts.",
+          "Clock-out = when work ends.",
+          "Break time is subtracted from the total.",
+        ],
+      },
+      {
+        heading: "Breaks and overtime",
+        paragraphs: [
+          "Paid breaks count as worked time; unpaid meal breaks do not. A 30-minute unpaid lunch means an 09:00–17:00 day with lunch is 7.5 worked hours, not 8.",
+          "Overtime usually starts after a threshold such as 8 hours a day or 40 hours a week, and is often paid at 1.5× the normal rate. Rules vary by country, employer, and contract, so check yours.",
+        ],
+      },
+      {
+        heading: "Before you sign",
+        paragraphs: [
+          "Add each day's worked hours to get the week's total. Compare it against your payslip. Common errors are missed clock-outs, breaks deducted twice, and shifts spanning midnight recorded as negative hours.",
+          "If something looks wrong, raise it with payroll before it's paid out — corrections are easier before payroll runs.",
+        ],
+      },
+    ],
+    takeaways: [
+      "Worked hours = elapsed time minus unpaid breaks.",
+      "Overnight shifts cross midnight — check they're not recorded as negative.",
+      "Verify breaks and overtime against your contract before signing.",
+    ],
+    relatedTools: ["timesheet-calculator", "time-card-pay-calculator"],
+  },
+  {
+    slug: "caffeine-and-sleep",
+    title: "Caffeine & Sleep: How Long It Stays in Your System",
+    description:
+      "How caffeine half-life works, when to stop drinking coffee to protect your sleep, and how to read a caffeine decay curve without giving up your morning cup.",
+    readingTime: "5 min read",
+    updated: "December 2026",
+    intro:
+      "Caffeine has a half-life of about 5 to 6 hours — meaning half of it is still in your system that many hours after your last cup. That afternoon espresso can cut into your sleep even if you fall asleep fine, because it reduces deep sleep quality. This guide explains the math and how to time caffeine around bedtime.",
+    sections: [
+      {
+        heading: "How caffeine half-life works",
+        paragraphs: [
+          "After a 100 mg cup of coffee, roughly 50 mg remains after 5–6 hours, 25 mg after 10–12 hours, and traces can last into the next morning. Caffeine blocks adenosine, the chemical that builds sleep pressure during the day.",
+          "Everyone metabolizes caffeine at a different rate. Genetics, age, pregnancy, and some medications can stretch or shorten the half-life.",
+        ],
+        bullets: [
+          "Half-life ≈ 5–6 hours for most adults.",
+          "Quarter-life ≈ 10–12 hours.",
+          "Timing matters more than total amount.",
+        ],
+      },
+      {
+        heading: "When to stop caffeine",
+        paragraphs: [
+          "A common rule: stop caffeine 8 to 10 hours before bedtime. If you sleep at 23:00, your last coffee should be around 13:00–15:00. Sensitive people may need to stop by midday.",
+          "It's not just coffee — tea, energy drinks, some sodas, and even chocolate contain caffeine. The total adds up.",
+        ],
+      },
+      {
+        heading: "Better sleep without quitting",
+        paragraphs: [
+          "Front-load caffeine to the morning and switch to decaf or water in the afternoon. If you need a pre-workout coffee, train earlier in the day so the caffeine clears before bedtime.",
+          "Track your sleep for a week — if you wake up unrefreshed even after 7–8 hours, try moving your last caffeine earlier and see if it changes.",
+        ],
+      },
+    ],
+    takeaways: [
+      "Half of caffeine remains after 5–6 hours.",
+      "Stop caffeine 8–10 hours before bed as a starting rule.",
+      "Track your sleep to find your personal cutoff.",
+    ],
+    relatedTools: ["caffeine-half-life-calculator", "sleep-calculator"],
+  },
+  {
+    slug: "pregnancy-due-date-vs-ultrasound",
+    title: "Pregnancy Due Date: LMP Estimate vs Ultrasound",
+    description:
+      "How the LMP-based due date estimate works, why an early ultrasound can shift it, and what to discuss with your midwife or doctor.",
+    readingTime: "5 min read",
+    updated: "December 2026",
+    intro:
+      "The standard pregnancy due date is estimated from the first day of your last menstrual period (LMP) — about 280 days, adjusted for cycle length. But an early ultrasound measures the embryo directly and can give a more accurate due date, especially if your cycles are irregular or you're unsure of your LMP.",
+    sections: [
+      {
+        heading: "The LMP estimate",
+        paragraphs: [
+          "Naegele's rule adds 280 days (40 weeks) to the first day of your last period, then adjusts for cycle length. A 30-day cycle adds 2 days; a 26-day cycle subtracts 2. This counts pregnancy from the LMP, not from conception.",
+          "It assumes regular ovulation around day 14. If your cycles are irregular, you ovulate later, or you conceived shortly after a pill or miscarriage, the LMP date can be off by a week or more.",
+        ],
+        bullets: [
+          "Due date ≈ LMP + 280 days, adjusted for cycle length.",
+          "Counts from LMP, not conception.",
+          "Assumes regular, ~28-day cycles.",
+        ],
+      },
+      {
+        heading: "The ultrasound estimate",
+        paragraphs: [
+          "An early ultrasound (ideally between 8 and 14 weeks) measures the embryo's crown-rump length to date the pregnancy. This is usually more accurate than LMP because it measures actual development rather than assuming a cycle pattern.",
+          "If the ultrasound due date differs from the LMP date by more than about a week, your care provider may update the official due date based on the scan.",
+        ],
+      },
+      {
+        heading: "What to discuss with your care provider",
+        paragraphs: [
+          "Bring your LMP date and your usual cycle length. Ask whether an early ultrasound is recommended, especially if your periods are irregular. Remember: only about 1 in 25 babies arrive on the exact due date — most come within a couple of weeks either side.",
+        ],
+        bullets: [
+          "Share your LMP and cycle length.",
+          "Ask about an early ultrasound if cycles are irregular.",
+          "Treat the due date as a planning window, not a deadline.",
+        ],
+      },
+    ],
+    takeaways: [
+      "LMP estimate ≈ LMP + 280 days, cycle-adjusted.",
+      "Early ultrasound is usually more accurate.",
+      "Due date is a window — most births happen within two weeks either side.",
+    ],
+    relatedTools: ["pregnancy-due-date-calculator", "age-calculator", "date-calculator"],
+  },
 ];
 
 export const guideBySlug = new Map(guides.map((guide) => [guide.slug, guide]));

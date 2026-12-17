@@ -17,5 +17,28 @@
       "sizes": "512x512",
       "type": "image/png"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Pomodoro Timer",
+      "short_name": "Pomodoro",
+      "description": "Focus in timed sprints with breaks",
+      "url": "/pomodoro-timer/",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "World Clock",
+      "short_name": "World Clock",
+      "description": "Live local time in cities worldwide",
+      "url": "/world-clock/",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Meeting Planner",
+      "short_name": "Meeting Planner",
+      "description": "Find the best meeting time across zones",
+      "url": "/meeting-planner/",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
   ]
 }

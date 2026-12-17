@@ -22,7 +22,7 @@ import { holidayCountries } from "@/data/holidays";
     {
       question: "Which countries are supported?",
       answer:
-        "The built-in dataset covers the United States, United Kingdom, India, Canada, Australia, Germany, France, Brazil, Mexico, and Japan. It focuses on national public holidays.",
+        "The built-in dataset covers 20 countries — the United States, United Kingdom, India, Canada, Australia, Germany, France, Brazil, Mexico, Japan, Spain, Italy, the Netherlands, Sweden, Switzerland, Singapore, the United Arab Emirates, South Africa, South Korea, and Indonesia. You can also add your own custom holidays, which appear here and in the Long Weekend Finder. It focuses on national public holidays.",
     },
     {
       question: "Why do some holidays vary by year?",
@@ -61,12 +61,39 @@ import { holidayCountries } from "@/data/holidays";
       <ul id="hf-list" class="mt-3 space-y-2"></ul>
     </div>
   </section>
+
+  <!-- Custom holidays manager -->
+  <section class="panel mt-6" aria-labelledby="custom-holidays-heading">
+    <h2 id="custom-holidays-heading" class="text-sm font-semibold tracking-[-0.01em] text-ink">
+      Custom holidays
+    </h2>
+    <p class="mt-1 text-xs text-ink-muted">
+      Add your own holidays — they appear in Holiday Finder and Long Weekend Finder and are saved in this browser only.
+    </p>
+    <div class="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+      <div>
+        <label for="ch-date" class="field-label">Date</label>
+        <input id="ch-date" type="date" class="input" />
+      </div>
+      <div>
+        <label for="ch-name" class="field-label">Holiday name</label>
+        <input id="ch-name" type="text" class="input" placeholder="e.g. Family day" />
+      </div>
+      <button type="button" id="ch-add" class="btn-primary shrink-0 sm:self-end">Add</button>
+    </div>
+    <ul id="ch-list" class="mt-3 space-y-1"></ul>
+  </section>
 </ToolLayout>
 
 <script>
   import { getHolidays } from "../data/holidays";
   import { formatCivilDate, parseISODate } from "../lib/date-math";
-  import { byId, el, readInteger, setInvalid } from "../lib/tool-ui";
+  import {
+    addCustomHoliday,
+    customHolidaysForYear,
+    removeCustomHoliday,
+  } from "../lib/custom-holidays";
+  import { byId, el, readInteger, setInvalid, showToast } from "../lib/tool-ui";
 
   const countrySelect = byId<HTMLSelectElement>("hf-country");
   const yearInput = byId<HTMLInputElement>("hf-year");
@@ -123,8 +150,72 @@ import { holidayCountries } from "@/data/holidays";
     if (resultEl) resultEl.hidden = false;
   }
 
-  countrySelect?.addEventListener("change", load);
+  countrySelect?.addEventListener("change", () => { load(); renderCustomHolidays(); });
   yearInput?.addEventListener("input", load);
   if (yearInput && !yearInput.value) yearInput.value = String(new Date().getFullYear());
   load();
+
+  // Custom holidays -------------------------------------------------------
+  const chDateInput = byId<HTMLInputElement>("ch-date");
+  const chNameInput = byId<HTMLInputElement>("ch-name");
+  const chAddBtn = byId<HTMLButtonElement>("ch-add");
+  const chList = byId<HTMLUListElement>("ch-list");
+
+  renderCustomHolidays();
+
+  function renderCustomHolidays(): void {
+    if (!chList) return;
+    const year = readInteger(yearInput);
+    if (year === null) {
+      chList.replaceChildren();
+      return;
+    }
+    const customs = customHolidaysForYear(year);
+    chList.replaceChildren();
+    if (customs.length === 0) {
+      chList.append(el("li", "text-xs text-ink-muted", "No custom holidays for this year."));
+      return;
+    }
+    customs.forEach((holiday) => {
+      const item = el("li", "flex items-center justify-between gap-2 p-1.5 rounded-control border border-line bg-surface-subtle text-sm");
+      const info = el("div", "flex flex-col min-w-0");
+      info.append(el("span", "text-sm font-medium text-ink", holiday.name));
+      info.append(el("span", "text-xs text-ink-muted", holiday.date));
+      item.append(info);
+      const remove = el("button", "btn-ghost px-2 text-xs text-ink-muted hover:text-red-600 dark:hover:text-red-400", "Delete");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `Delete custom holiday ${holiday.name}`);
+      remove.addEventListener("click", () => {
+        removeCustomHoliday(holiday.id);
+        renderCustomHolidays();
+        load();
+        showToast("Custom holiday removed");
+      });
+      item.append(remove);
+      chList.append(item);
+    });
+  }
+
+  chAddBtn?.addEventListener("click", () => {
+    const date = chDateInput?.value ?? "";
+    const name = chNameInput?.value.trim() ?? "";
+    if (!date) {
+      showToast("Pick a date first");
+      return;
+    }
+    if (!name) {
+      showToast("Enter a holiday name");
+      return;
+    }
+    const added = addCustomHoliday(date, name);
+    if (!added) {
+      showToast("That custom holiday already exists");
+      return;
+    }
+    if (chDateInput) chDateInput.value = "";
+    if (chNameInput) chNameInput.value = "";
+    renderCustomHolidays();
+    load();
+    showToast("Custom holiday added", "success");
+  });
 </script>
