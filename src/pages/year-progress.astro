@@ -121,7 +121,14 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const remaining = total - elapsed;
     const pct = (elapsed / total) * 100;
 
-    setText(byId("yp-out-pct"), `${pct.toFixed(2)}%`);
+    const pctEl = byId("yp-out-pct");
+    const pctText = `${pct.toFixed(2)}%`;
+    if (pctEl && pctEl.textContent !== pctText) {
+      setText(pctEl, pctText);
+      pctEl.classList.remove("anim-value");
+      void pctEl.offsetWidth;
+      pctEl.classList.add("anim-value");
+    }
     const bar = byId("yp-bar");
     if (bar) {
       if (valid?.hidden) {

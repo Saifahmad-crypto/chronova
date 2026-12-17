@@ -163,8 +163,67 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         });
       };
 
+      const initSegmented = () => {
+        document.querySelectorAll<HTMLElement>(".segmented:not([data-seg-bound])").forEach((root) => {
+          root.setAttribute("data-seg-bound", "");
+          const thumb = document.createElement("span");
+          thumb.className = "segmented-thumb";
+          thumb.setAttribute("aria-hidden", "true");
+          root.insertBefore(thumb, root.firstChild);
+          root.classList.add("segmented-enhanced");
+
+          const sync = () => {
+            const active = root.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+            if (!active) return;
+            const rootRect = root.getBoundingClientRect();
+            const btnRect = active.getBoundingClientRect();
+            const x = btnRect.left - rootRect.left - root.clientLeft;
+            thumb.style.width = `${btnRect.width}px`;
+            thumb.style.transform = `translate3d(${x}px, 0, 0)`;
+          };
+
+          // Place the thumb without animating from zero width on first paint.
+          thumb.style.transition = "none";
+          sync();
+          void thumb.offsetWidth;
+          thumb.style.transition = "";
+
+          const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          let lastActive = root.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+          let hideTimer = 0;
+
+          const onAriaChange = () => {
+            const active = root.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+            if (!active) return;
+            if (active !== lastActive) {
+              lastActive = active;
+              root.classList.add("is-seg-animating");
+              window.clearTimeout(hideTimer);
+              hideTimer = window.setTimeout(() => {
+                root.classList.remove("is-seg-animating");
+              }, reducedMotion ? 0 : 280);
+            }
+            window.requestAnimationFrame(sync);
+          };
+
+          const observer = new MutationObserver(onAriaChange);
+          observer.observe(root, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+          const scheduleSync = () => window.requestAnimationFrame(sync);
+          if ("ResizeObserver" in window) {
+            const resizeObserver = new ResizeObserver(scheduleSync);
+            resizeObserver.observe(root);
+          }
+          window.addEventListener("resize", scheduleSync, { passive: true });
+          document.fonts?.ready.then(scheduleSync).catch(() => {});
+        });
+      };
+
       initReveal();
-      document.addEventListener("astro:page-load", initReveal);
+      initSegmented();
+      document.addEventListener("astro:page-load", () => {
+        initReveal();
+        initSegmented();
+      });
     </script>
   </body>
 </html>

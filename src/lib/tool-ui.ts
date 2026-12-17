@@ -188,19 +188,17 @@ export function initCopyButtons(): void {
 
     const label = button.querySelector<HTMLElement>("[data-copy-label]");
     const original = label?.dataset.originalLabel ?? label?.textContent ?? "Copy";
-    if (label) {
-      label.dataset.originalLabel = original;
-      label.textContent = "Copied";
-    }
-    button.classList.add("is-copied");
+    if (label) label.dataset.originalLabel = original;
 
     const ok = await copyText(text);
     if (label) label.textContent = ok ? "Copied" : "Press Ctrl+C";
+    if (ok) button.classList.add("is-copied");
+    else button.classList.add("is-copy-failed");
     announce(ok ? "Copied to clipboard" : "Copy failed — select the text manually");
 
     window.setTimeout(() => {
       if (label) label.textContent = original;
-      button.classList.remove("is-copied");
+      button.classList.remove("is-copied", "is-copy-failed");
     }, 1600);
   });
 }

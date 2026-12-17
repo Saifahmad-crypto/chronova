@@ -1,5 +1,5 @@
 ---
-import { Copy } from "@lucide/astro";
+import { Copy, Check } from "@lucide/astro";
 
 interface Props {
   /** CSS selector for an element whose text should be copied. */
@@ -19,6 +19,9 @@ const { target, value, label = "Copy", class: className } = Astro.props;
   data-copy-target={target}
   data-copy-value={value}
 >
-  <Copy class="size-3.5" aria-hidden="true" />
+  <span class="copy-icon-wrap" aria-hidden="true">
+    <Copy class="copy-icon copy-icon-copy" />
+    <Check class="copy-icon copy-icon-check" />
+  </span>
   <span data-copy-label>{label}</span>
 </button>

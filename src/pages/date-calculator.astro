@@ -92,7 +92,7 @@ import CopyButton from "@/components/CopyButton.astro";
       </p>
     </div>
 
-    <div id="dc-valid" class="result-box" hidden>
+    <div id="dc-valid" class="result-box flash-surface" hidden>
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p class="result-label">Resulting date</p>
@@ -158,6 +158,14 @@ import CopyButton from "@/components/CopyButton.astro";
   );
 
   let operation: Operation = "add";
+  let lastResultText = "";
+
+  function flashResultBox() {
+    if (!valid || valid.hidden) return;
+    valid.classList.remove("is-flashing");
+    void valid.offsetWidth;
+    valid.classList.add("is-flashing");
+  }
 
   const longDate = (parts: DateParts) =>
     formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -272,7 +280,15 @@ import CopyButton from "@/components/CopyButton.astro";
     const hasShift = shiftParts.length > 0;
     const shiftText = joinParts(shiftParts);
 
-    setText(byId("dc-out-value"), longDate(result));
+    const valueEl = byId("dc-out-value");
+    const nextValue = longDate(result);
+    setText(valueEl, nextValue);
+    if (valueEl && lastResultText !== "" && nextValue !== lastResultText) {
+      valueEl.classList.remove("anim-value");
+      void valueEl.offsetWidth;
+      valueEl.classList.add("anim-value");
+    }
+    lastResultText = nextValue;
     setText(
       byId("dc-out-lead"),
       hasShift
@@ -320,6 +336,7 @@ import CopyButton from "@/components/CopyButton.astro";
     button.addEventListener("click", () => {
       setOperation(button.dataset.dcOp === "subtract" ? "subtract" : "add");
       calculate();
+      flashResultBox();
     });
   });
 

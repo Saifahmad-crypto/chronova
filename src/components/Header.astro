@@ -110,10 +110,11 @@ function isActive(href: string): boolean {
 
   <div id="mobile-menu" data-menu-panel hidden class="border-t border-line bg-surface md:hidden">
     <nav class="container-page flex flex-col gap-0.5 py-3" aria-label="Mobile">
-      {primaryNav.map((link) => (
+      {primaryNav.map((link, index) => (
         <a
           href={link.href}
           aria-current={isActive(link.href) ? "page" : undefined}
+          style={`--menu-delay: ${index * 35}ms`}
           class:list={[
             "rounded-control px-3 py-2.5 text-sm font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.98]",
             isActive(link.href)
@@ -143,6 +144,12 @@ function isActive(href: string): boolean {
   win.__cvHeaderKeys = keys;
 
   if (header) {
+    const syncScrolled = () => {
+      header.classList.toggle("is-scrolled", window.scrollY > 8);
+    };
+    syncScrolled();
+    window.addEventListener("scroll", syncScrolled, { passive: true, signal: keys.signal });
+
     const searchPanel = header.querySelector<HTMLElement>("[data-search-panel]");
     const menuPanel = header.querySelector<HTMLElement>("[data-menu-panel]");
     const searchToggles = header.querySelectorAll<HTMLButtonElement>("[data-search-toggle]");
