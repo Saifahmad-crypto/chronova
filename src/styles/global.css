@@ -938,3 +938,251 @@ details[open] > :not(summary) {
     transform: none !important;
   }
 }
+
+/* ==========================================================================
+   Premium polish — glassmorphism, skeleton, empty states, scroll bar,
+   focus rings, ripple, sound toggle, gradient accents
+   ========================================================================== */
+
+/* Focus ring — prominent for keyboard users ------------------------------ */
+@utility focus-ring {
+  &:focus-visible {
+    outline: none !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 45%, transparent);
+  }
+}
+
+/* Ripple effect for buttons ---------------------------------------------- */
+@utility ripple {
+  position: relative;
+  overflow: hidden;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    background: color-mix(in srgb, white 25%, transparent);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    transition: width 400ms ease, height 400ms ease, opacity 400ms ease;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:active::after {
+    width: 200%;
+    height: 200%;
+    opacity: 1;
+    transition: width 0ms, height 0ms, opacity 200ms ease;
+  }
+}
+
+/* Scroll progress bar ------------------------------------------------------ */
+  #cv-scroll-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--color-accent), var(--color-accent-strong));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 120ms var(--ease-out-soft);
+  z-index: 60;
+}
+
+/* Glassmorphism card variant ---------------------------------------------- */
+@utility card-glass {
+  @apply rounded-card border border-line/60 bg-surface/80 backdrop-blur-md;
+  box-shadow: var(--shadow-soft);
+  transition:
+    transform 220ms var(--ease-out-soft),
+    border-color 180ms ease,
+    box-shadow 220ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-glass:hover {
+    transform: translateY(-3px);
+    border-color: var(--color-line-strong);
+    box-shadow: var(--shadow-lifted);
+  }
+}
+
+/* Skeleton screens -------------------------------------------------------- */
+@utility skeleton {
+  @apply rounded-control bg-surface-subtle;
+  position: relative;
+  overflow: hidden;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      var(--color-surface-subtle) 25%,
+      color-mix(in srgb, var(--color-accent) 12%, transparent) 37%,
+      var(--color-surface-subtle) 62%
+    );
+    background-size: 200% 100%;
+    animation: cv-shimmer 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes cv-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Skeleton text lines */
+@utility skeleton-line {
+  @apply h-4 rounded-full bg-surface-subtle mb-2.5;
+  animation: cv-shimmer 1.6s ease-in-out infinite;
+}
+
+.skeleton-line.short { width: 60%; }
+.skeleton-line.long  { width: 100%; }
+
+/* Enhanced empty state ---------------------------------------------------- */
+.empty-state {
+  @apply flex flex-col items-center justify-center gap-4 p-10 sm:p-16 text-center;
+}
+
+.empty-state svg.empty-icon {
+  width: 64px;
+  height: 64px;
+  color: var(--color-accent-line);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.04));
+}
+
+.empty-state h3 {
+  @apply text-lg font-semibold tracking-[-0.01em] text-ink;
+}
+
+.empty-state p {
+  @apply text-sm leading-relaxed text-ink-secondary max-w-xs sm:max-w-md;
+}
+
+/* Empty state action button */
+.empty-state .btn-accent {
+  @apply mt-2 sm:mt-0;
+}
+
+/* Gradient accent text ---------------------------------------------------- */
+.text-gradient-accent {
+  background: linear-gradient(135deg, var(--color-accent-strong), #7c3aed);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Premium button variants -------------------------------------------------- */
+.btn-premium {
+  @apply inline-flex items-center justify-center gap-2 rounded-control px-4 py-3
+    text-sm font-medium leading-none
+    border border-line/60 bg-surface/90 backdrop-blur-sm text-ink
+    transition-[color,background-color,border-color,transform,box-shadow] duration-200;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+
+.btn-premium:hover {
+  @apply border-line-strong text-ink;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-soft);
+}
+
+.btn-premium:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Sound toggle button ----------------------------------------------------- */
+.btn-sound {
+  @apply ripple focus-ring size-11 p-0 rounded-full text-ink-muted hover:text-ink
+    transition-colors duration-200;
+}
+
+.btn-sound.sound-on {
+  color: var(--color-accent-strong);
+}
+
+/* Live region for screen readers only */
+.sr-only-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* Tool card premium hover lift -------------------------------------------- */
+.tool-card-premium {
+  transition:
+    transform 260ms var(--ease-out-soft),
+    border-color 180ms ease,
+    box-shadow 260ms ease,
+    background-color 260ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tool-card-premium:hover {
+    transform: translateY(-4px);
+    border-color: var(--color-accent-line);
+    box-shadow: var(--shadow-lifted);
+  }
+}
+
+/* Toast premium variants -------------------------------------------------- */
+.toast-success {
+  background: color-mix(in srgb, #16a34a 15%, var(--color-canvas));
+  border-color: color-mix(in srgb, #16a34a 35%, transparent);
+  color: var(--color-canvas);
+}
+
+.toast-default {
+  background: var(--color-ink);
+  border-color: var(--color-line-strong);
+  color: var(--color-canvas);
+}
+
+/* Guide card premium ------------------------------------------------------ */
+.guide-card {
+  @apply card-glass p-6 sm:p-8;
+  transition:
+    transform 260ms var(--ease-out-soft),
+    border-color 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .guide-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--color-accent-line);
+  }
+}
+
+/* Category card premium --------------------------------------------------- */
+.category-card-premium {
+  @apply card-glass cursor-pointer;
+  transition:
+    transform 260ms var(--ease-out-soft),
+    border-color 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .category-card-premium:hover {
+    transform: translateY(-3px);
+    border-color: var(--color-accent-line);
+  }
+}
+
+.category-card-premium .group-hover\\:text-accent-strong {
+  /* ensured via tailwind arbitrary variants in HTML */
+}

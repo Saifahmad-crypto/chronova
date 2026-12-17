@@ -146,6 +146,9 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     }
   </head>
   <body class="flex min-h-dvh flex-col">
+    <!-- Scroll progress bar -->
+    <div id="cv-scroll-progress" aria-hidden="true"></div>
+
     <a
       href="#main-content"
       class="sr-only z-[60] rounded-control bg-ink px-4 py-2 text-sm font-medium text-canvas focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
@@ -481,6 +484,106 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         initSegmented();
         initBackToTop();
       });
+    </script>
+
+    <script>
+      // Scroll progress bar
+      const initScrollProgress = () => {
+        const bar = document.getElementById("cv-scroll-progress");
+        if (!bar) return;
+        const sync = () => {
+          const max = document.documentElement.scrollHeight - window.innerHeight;
+          const pct = max > 0 ? Math.min(1, window.scrollY / max) : 0;
+          bar.style.transform = `scaleX(${pct})`;
+        };
+        sync();
+        window.addEventListener("scroll", sync, { passive: true });
+      };
+
+      // Sound system — subtle clicks/ticks, off by default, stored in localStorage
+      const initSound = () => {
+        const win = window as unknown as {
+          __cvSoundBound?: boolean;
+          __cvSoundOn?: boolean;
+          __cvAudioCtx?: AudioContext;
+        };
+        if (win.__cvSoundBound) return;
+        win.__cvSoundBound = true;
+
+        try {
+          win.__cvSoundOn = JSON.parse(localStorage.getItem("chronova-sound") ?? "false");
+        } catch {
+          win.__cvSoundOn = false;
+        }
+
+        let audioCtx: AudioContext | null = null;
+        const getCtx = () => {
+          if (!audioCtx && typeof AudioContext !== "undefined") {
+            audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+          }
+          return audioCtx;
+        };
+
+        const playTick = (type: "click" | "success" | "error" = "click") => {
+          if (!win.__cvSoundOn) return;
+          const ctx = getCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          gain.gain.setValueAtTime(0.05, now);
+          if (type === "click") {
+            osc.frequency.setValueAtTime(800, now);
+            osc.frequency.exponentialRampToValueAtTime(1200, now + 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            osc.start(now);
+            osc.stop(now + 0.08);
+          } else if (type === "success") {
+            osc.frequency.setValueAtTime(600, now);
+            osc.frequency.exponentialRampToValueAtTime(1000, now + 0.1);
+            gain.gain.linearRampToValueAtTime(0.05, now + 0.1);
+            gain.gain.linearRampToValueAtTime(0, now + 0.18);
+            osc.start(now);
+            osc.stop(now + 0.18);
+          } else {
+            osc.frequency.setValueAtTime(200, now);
+            osc.frequency.exponentialRampToValueAtTime(100, now + 0.12);
+            gain.gain.linearRampToValueAtTime(0.06, now + 0.02);
+            gain.gain.linearRampToValueAtTime(0, now + 0.14);
+            osc.start(now);
+            osc.stop(now + 0.14);
+          }
+        };
+
+        const toggleSound = () => {
+          win.__cvSoundOn = !win.__cvSoundOn;
+          try {
+            localStorage.setItem("chronova-sound", JSON.stringify(win.__cvSoundOn));
+          } catch {
+            /* ignore */
+          }
+          playSoundBtn?.classList.toggle("sound-on", Boolean(win.__cvSoundOn));
+          playSoundBtn?.setAttribute("aria-pressed", String(win.__cvSoundOn));
+          playSoundBtn?.setAttribute("aria-label", win.__cvSoundOn ? "Sound on" : "Sound off");
+          if (win.__cvSoundOn) playTick("click");
+        };
+
+        const playSoundBtn = document.querySelector<HTMLButtonElement>("[data-sound-toggle]");
+        playSoundBtn?.addEventListener("click", toggleSound);
+        playSoundBtn?.setAttribute("aria-pressed", String(win.__cvSoundOn));
+        playSoundBtn?.setAttribute("aria-label", win.__cvSoundOn ? "Sound on" : "Sound off");
+
+        // Expose for tool scripts
+        window.addEventListener("chronova:play-sound", (event) => {
+          const detail = (event as CustomEvent<{ type?: "click" | "success" | "error" }>).detail;
+          playTick(detail?.type);
+        });
+      };
+
+      initScrollProgress();
+      initSound();
     </script>
   </body>
 </html>

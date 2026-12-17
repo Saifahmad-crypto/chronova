@@ -60,9 +60,19 @@ const hourLabel = (hour: number) =>
         <span class="text-xs text-ink-muted">Up to 6 · the first one is the reference clock</span>
       </div>
       <ul id="mp-list" class="mt-2 flex flex-wrap gap-2" aria-label="Participants"></ul>
-      <p id="mp-empty" class="text-sm text-ink-muted" hidden>
-        No participants yet. Add a city above to build the planner.
-      </p>
+      <div id="mp-empty" class="empty-state mt-4" hidden>
+        <div class="w-16 h-16 rounded-full bg-surface/50 flex items-center justify-center mb-4 border border-line/50">
+          <svg class="w-8 h-8 text-ink-muted" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M21 21l-4.3-4.3" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <h3 class="text-lg font-semibold tracking-[-0.01em] text-ink">No participants yet</h3>
+        <p class="text-sm leading-relaxed text-ink-secondary max-w-xs sm:max-w-md">
+          Add a city above to build your meeting planner.
+        </p>
+      </div>
     </div>
 
     <p id="mp-error" class="field-error" role="alert" hidden></p>

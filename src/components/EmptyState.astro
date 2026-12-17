@@ -1,0 +1,70 @@
+---
+interface Props {
+  /** Illustration variant: 'empty', 'search', 'offline', 'success', 'error' */
+  variant?: "empty" | "search" | "offline" | "success" | "error";
+  title: string;
+  description?: string;
+  actionLabel?: string;
+  actionHref?: string;
+  actionOnClick?: string;
+}
+
+const { variant = "empty", title, description, actionLabel, actionHref, actionOnClick } = Astro.props;
+
+const illustrations: Record<string, string> = {
+  empty: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  `,
+  search: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8" />
+      <path d="M21 21l-4.3-4.3" />
+    </svg>
+  `,
+  offline: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+      <line x1="8" x2="16" y1="21" y2="21" />
+      <line x1="12" x2="12" y1="17" y2="21" />
+    </svg>
+  `,
+  success: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+      <polyline points="22 4 12 14.01 9 11.01" />
+    </svg>
+  `,
+  error: `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <line x1="15" x2="9" y1="15" y2="9" />
+    </svg>
+  `,
+};
+
+---
+
+<div class="empty-state" role="status" aria-label={title}>
+  <div class="w-16 h-16 rounded-full bg-surface/50 flex items-center justify-center mb-4 border border-line/50">
+    <svg
+      class="w-8 h-8 text-ink-muted"
+      aria-hidden="true"
+      dangerouslySetInnerHTML={illustrations[variant] ?? illustrations.empty}
+    />
+  </div>
+  <h3 class="text-lg font-semibold tracking-[-0.01em] text-ink">{title}</h3>
+  {description && <p class="text-sm leading-relaxed text-ink-secondary max-w-xs sm:max-w-md">{description}</p>}
+  {actionLabel && actionHref && (
+    <a href={actionHref} class="mt-2 sm:mt-0 btn-accent ripple focus-ring">
+      {actionLabel}
+    </a>
+  )}
+  {actionLabel && actionOnClick && (
+    <button type="button" class="mt-2 sm:mt-0 btn-accent ripple focus-ring" onclick={actionOnClick}>
+      {actionLabel}
+    </button>
+  )}
+</div>

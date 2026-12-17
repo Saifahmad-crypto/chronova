@@ -112,6 +112,17 @@ function isActive(href: string): boolean {
 
       <button
         type="button"
+        data-sound-toggle
+        class="btn-sound size-11 p-0 sm:hidden"
+        aria-label="Sound off"
+        aria-pressed="false"
+        title="Sound"
+      >
+        <span class="size-[18px]" aria-hidden="true">🔊</span>
+      </button>
+
+      <button
+        type="button"
         data-menu-toggle
         class="btn-ghost size-11 p-0 sm:size-9 md:hidden"
         aria-label="Open menu"
