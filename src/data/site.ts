@@ -18,6 +18,7 @@ export const primaryNav: NavLink[] = [
   { label: "Tools", href: "/tools" },
   { label: "Categories", href: "/categories" },
   { label: "About", href: "/about" },
+  { label: "Contact", href: "/contact" },
 ];
 
 export const footerColumns: { title: string; links: NavLink[] }[] = [
@@ -27,6 +28,7 @@ export const footerColumns: { title: string; links: NavLink[] }[] = [
       { label: "All tools", href: "/tools" },
       { label: "Categories", href: "/categories" },
       { label: "About", href: "/about" },
+      { label: "Contact", href: "/contact" },
     ],
   },
   {
