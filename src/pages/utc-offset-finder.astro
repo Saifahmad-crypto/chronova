@@ -1,0 +1,164 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import ZoneSelect from "@/components/ZoneSelect.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="utc-offset-finder"
+  seoTitle="UTC Offset Finder — Timezone Offset on Any Date"
+  seoDescription="Find the UTC offset for any IANA timezone on a chosen date, see whether daylight saving time is active, and compare the winter and summer offsets."
+  intro="Find the UTC offset of any timezone on a specific date. The tool resolves the offset from the IANA database so daylight saving is reflected, and also shows the zone's standard and daylight offsets for the year so you can see whether it observes DST."
+  howTo={[
+    "Select a timezone.",
+    "Pick the date you want the offset for — it defaults to today.",
+    "Read the offset (UTC±HH:MM) and whether daylight saving time applies on that date.",
+  ]}
+  faqs={[
+    {
+      question: "Why does the offset change by date?",
+      answer:
+        "Many timezones observe daylight saving time, shifting their offset by one hour during part of the year. The offset shown is the one in force on your chosen date.",
+    },
+    {
+      question: "How do I read a negative offset?",
+      answer:
+        "A negative offset such as UTC-05:00 means local time is five hours behind UTC. A positive offset such as UTC+05:30 means it is ahead of UTC.",
+    },
+    {
+      question: "What happens on a DST transition day?",
+      answer:
+        "The tool samples the chosen date at midday UTC. If you need the exact transition instant, use the DST Checker tool.",
+    },
+  ]}
+  related={["dst-checker", "timezone-search", "utc-converter"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="uof-zone" class="field-label">Timezone</label>
+        <ZoneSelect id="uof-zone" selected="UTC" />
+      </div>
+      <div>
+        <label for="uof-date" class="field-label">Date</label>
+        <input id="uof-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+    </div>
+    <p id="uof-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="UTC offset result">
+    <div id="uof-empty" class="result-box">
+      <p class="result-label">UTC offset</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Pick a timezone and date to see its UTC offset.</p>
+    </div>
+    <div id="uof-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Offset on this date</p>
+            <p id="uof-out-offset" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl">--</p>
+            <p id="uof-out-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#uof-copy-summary" label="Copy" />
+        </div>
+        <p id="uof-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">Offset in minutes</dt>
+          <dd id="uof-out-minutes" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Daylight saving on this date</dt>
+          <dd id="uof-out-dst" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Standard / DST offsets</dt>
+          <dd id="uof-out-both" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { parseISODate } from "../lib/date-math";
+  import {
+    formatOffsetLabel,
+    formatZoneLabel,
+    getOffsetMinutes,
+    getLocalTimeZone,
+  } from "../lib/timezone";
+  import { byId, localISODate, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+
+  const zoneSelect = byId<HTMLSelectElement>("uof-zone");
+  const dateInput = byId<HTMLInputElement>("uof-date");
+  const errorEl = byId("uof-error");
+  const empty = byId("uof-empty");
+  const valid = byId("uof-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function calculate() {
+    if (!zoneSelect || !dateInput) return;
+    setError(null);
+    setInvalid(dateInput, false);
+    if (!dateInput.value) {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const date = parseISODate(dateInput.value);
+    if (!date) {
+      setInvalid(dateInput, true);
+      setError("That date isn't valid.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const zone = zoneSelect.value || "UTC";
+    const noon = new Date(Date.UTC(date.year, date.month - 1, date.day, 12, 0, 0));
+    const offset = getOffsetMinutes(noon, zone);
+
+    // Compare January and July offsets to infer standard vs daylight saving.
+    const jan = new Date(Date.UTC(date.year, 0, 15, 12, 0, 0));
+    const jul = new Date(Date.UTC(date.year, 6, 15, 12, 0, 0));
+    const janOffset = getOffsetMinutes(jan, zone);
+    const julOffset = getOffsetMinutes(jul, zone);
+    const observesDst = janOffset !== julOffset;
+    const standardOffset = observesDst ? Math.min(janOffset, julOffset) : offset;
+    const daylightOffset = observesDst ? Math.max(janOffset, julOffset) : offset;
+    const isDst = observesDst && offset !== standardOffset;
+
+    setText(byId("uof-out-offset"), formatOffsetLabel(offset));
+    setText(
+      byId("uof-out-lead"),
+      `${formatZoneLabel(zone)} is ${formatOffsetLabel(offset)} on ${dateInput.value}. Local time is ${offset === 0 ? "the same as UTC" : `${Math.abs(Math.floor(offset / 60))}h ${Math.abs(offset % 60)}m ${offset > 0 ? "ahead of" : "behind"} UTC`}.`,
+    );
+    setText(byId("uof-out-minutes"), `${offset} minutes`);
+    setText(byId("uof-out-dst"), observesDst ? (isDst ? "Yes — active" : "No — standard time") : "No — no DST observed");
+    setText(
+      byId("uof-out-both"),
+      observesDst
+        ? `${formatOffsetLabel(standardOffset)} / ${formatOffsetLabel(daylightOffset)}`
+        : `${formatOffsetLabel(standardOffset)} (no change)`,
+    );
+    setText(
+      byId("uof-copy-summary"),
+      `${formatZoneLabel(zone)} on ${dateInput.value}: ${formatOffsetLabel(offset)} (${offset} minutes). DST: ${observesDst ? (isDst ? "active" : "not active") : "not observed"}.`,
+    );
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  zoneSelect?.addEventListener("change", calculate);
+  dateInput?.addEventListener("input", calculate);
+  if (zoneSelect) setSelectValue(zoneSelect, getLocalTimeZone());
+  if (dateInput && !dateInput.value) dateInput.value = localISODate();
+  calculate();
+</script>

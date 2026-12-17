@@ -1,0 +1,160 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="time-duration-calculator"
+  seoTitle="Time Duration Calculator — Elapsed Time Between Two Times"
+  seoDescription="Calculate the duration between a start time and an end time, including across midnight, with hours and minutes, decimal hours, and total minutes."
+  intro="Work out how long something lasts. Enter a start time and an end time to get the elapsed duration in hours and minutes, decimal hours, and total minutes — and if the end time is earlier than the start, the calculator understands that it crosses midnight."
+  howTo={[
+    "Enter the start time and the end time.",
+    "If the end time is earlier than the start time, it is treated as the next day.",
+    "Read the duration in hours and minutes, decimal hours, and total minutes.",
+  ]}
+  faqs={[
+    {
+      question: "Can the duration cross midnight?",
+      answer:
+        "Yes. If the end time is earlier than the start time, the calculator adds 24 hours and notes that the duration crosses midnight.",
+    },
+    {
+      question: "Does it show seconds?",
+      answer:
+        "The result includes total seconds as well as hours and minutes, so you can see exact durations down to the second.",
+    },
+    {
+      question: "Can I calculate across multiple days?",
+      answer:
+        "This tool compares times within a single day or overnight. For multi-day spans, use the Working Hours Calculator or the Days Between Dates tool.",
+    },
+  ]}
+  related={["working-hours-calculator", "time-since", "time-unit-converter"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="tdc-start" class="field-label">Start time</label>
+        <input id="tdc-start" type="time" class="input" />
+      </div>
+      <div>
+        <label for="tdc-end" class="field-label">End time</label>
+        <input id="tdc-end" type="time" class="input" />
+      </div>
+    </div>
+    <p id="tdc-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Duration result">
+    <div id="tdc-empty" class="result-box">
+      <p class="result-label">Duration</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a start and end time to calculate the duration.</p>
+    </div>
+    <div id="tdc-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Elapsed duration</p>
+            <p id="tdc-out-main" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">--</p>
+            <p id="tdc-out-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#tdc-copy-summary" label="Copy result" />
+        </div>
+        <p id="tdc-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">Decimal hours</dt>
+          <dd id="tdc-out-hours" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Total minutes</dt>
+          <dd id="tdc-out-minutes" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Total seconds</dt>
+          <dd id="tdc-out-seconds" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId, setInvalid, setText } from "../lib/tool-ui";
+
+  const startInput = byId<HTMLInputElement>("tdc-start");
+  const endInput = byId<HTMLInputElement>("tdc-end");
+  const errorEl = byId("tdc-error");
+  const empty = byId("tdc-empty");
+  const valid = byId("tdc-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function toSeconds(value: string): number | null {
+    const match = /^(\d{2}):(\d{2})(?::(\d{2}))?/.exec(value);
+    if (!match) return null;
+    const h = Number(match[1]);
+    const m = Number(match[2]);
+    const s = match[3] ? Number(match[3]) : 0;
+    if (h > 23 || m > 59 || s > 59) return null;
+    return h * 3600 + m * 60 + s;
+  }
+
+  function calculate() {
+    if (!startInput || !endInput) return;
+    setError(null);
+    setInvalid(startInput, false);
+    setInvalid(endInput, false);
+    if (!startInput.value || !endInput.value) {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const start = toSeconds(startInput.value);
+    const end = toSeconds(endInput.value);
+    if (start === null) {
+      setInvalid(startInput, true);
+      setError("Enter a valid start time.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    if (end === null) {
+      setInvalid(endInput, true);
+      setError("Enter a valid end time.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    let diff = end - start;
+    let overnight = false;
+    if (diff < 0) {
+      diff += 86400;
+      overnight = true;
+    }
+    const hours = Math.floor(diff / 3600);
+    const minutes = Math.floor((diff % 3600) / 60);
+    const seconds = diff % 60;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    setText(byId("tdc-out-main"), `${hours} hour${hours === 1 ? "" : "s"} ${minutes} minute${minutes === 1 ? "" : "s"}${seconds ? ` ${seconds} second${seconds === 1 ? "" : "s"}` : ""}`);
+    setText(byId("tdc-out-note"), overnight ? `The end time is earlier than the start, so the duration crosses midnight (${pad(hours)}:${pad(minutes)}:${pad(seconds)}).` : `Duration: ${pad(hours)}:${pad(minutes)}:${pad(seconds)}.`);
+    setText(byId("tdc-out-hours"), (diff / 3600).toFixed(2));
+    setText(byId("tdc-out-minutes"), (diff / 60).toFixed(1));
+    setText(byId("tdc-out-seconds"), String(diff));
+    setText(byId("tdc-copy-summary"), `${hours}h ${minutes}m${seconds ? ` ${seconds}s` : ""}${overnight ? " (overnight)" : ""}`);
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  startInput?.addEventListener("input", calculate);
+  endInput?.addEventListener("input", calculate);
+  if (startInput && !startInput.value) startInput.value = "09:00";
+  if (endInput && !endInput.value) endInput.value = "17:30";
+  calculate();
+</script>

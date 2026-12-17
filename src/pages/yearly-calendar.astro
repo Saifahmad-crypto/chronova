@@ -1,0 +1,91 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="yearly-calendar"
+  seoTitle="Yearly Calendar — Full Year View with All 12 Months"
+  seoDescription="View a complete calendar for any year with all 12 months, week numbers, and today highlighted. Works for any year from 1 to 9999."
+  intro="View a complete year at a glance. All twelve months are laid out with week numbers and weekday columns, and today is highlighted when you're viewing the current year. Works for any year from 1 to 9999."
+  howTo={[
+    "Enter the year you want to see — it defaults to the current year.",
+    "Browse all twelve months in the grid, with ISO week numbers in the first column.",
+    "Today is highlighted automatically when viewing the current year.",
+  ]}
+  faqs={[
+    {
+      question: "Are the week numbers ISO 8601?",
+      answer:
+        "Yes. Weeks start on Monday and the numbers follow ISO 8601, so the first and last weeks can belong to the neighbouring week-year.",
+    },
+    {
+      question: "Does it handle leap years?",
+      answer: "Yes — February shows 29 days in leap years and 28 in common years.",
+    },
+    {
+      question: "Can I print the yearly calendar?",
+      answer:
+        "You can use your browser's print function to save or print the page. For a cleaner single-month printout, try the Printable Calendar tool.",
+    },
+  ]}
+  related={["monthly-calendar", "calendar-generator", "printable-calendar"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="ycal-year" class="field-label">Year</label>
+        <input id="ycal-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder="e.g. 2026" />
+      </div>
+      <button type="button" id="ycal-this" class="btn-secondary">This year</button>
+    </div>
+    <p id="ycal-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Yearly calendar">
+    <div id="ycal-grid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { buildMonthCalendar, localToday } from "../lib/calendar-grid";
+  import { byId, readInteger, setInvalid } from "../lib/tool-ui";
+
+  const yearInput = byId<HTMLInputElement>("ycal-year");
+  const thisBtn = byId<HTMLButtonElement>("ycal-this");
+  const errorEl = byId("ycal-error");
+  const grid = byId("ycal-grid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function render() {
+    if (!yearInput || !grid) return;
+    setError(null);
+    setInvalid(yearInput, false);
+    const year = readInteger(yearInput);
+    if (year === null || year < 1 || year > 9999) {
+      setInvalid(yearInput, true);
+      setError(yearInput.value.trim() === "" ? null : "Enter a whole year between 1 and 9999.");
+      grid.replaceChildren();
+      return;
+    }
+    const today = localToday();
+    const highlight = today.year === year ? today : null;
+    const fragment = document.createDocumentFragment();
+    for (let month = 1; month <= 12; month += 1) {
+      fragment.append(buildMonthCalendar(year, month, { weekStartsOn: 1, showWeekNumbers: true, highlight }));
+    }
+    grid.replaceChildren(fragment);
+  }
+
+  yearInput?.addEventListener("input", render);
+  thisBtn?.addEventListener("click", () => {
+    if (yearInput) yearInput.value = String(new Date().getFullYear());
+    render();
+  });
+  if (yearInput && !yearInput.value) yearInput.value = String(new Date().getFullYear());
+  render();
+</script>

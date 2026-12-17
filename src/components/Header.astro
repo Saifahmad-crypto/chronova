@@ -1,5 +1,5 @@
 ---
-import { Search, Menu, X } from "@lucide/astro";
+import { Search, Menu, X, Sun, Moon } from "@lucide/astro";
 import SearchBar from "@/components/SearchBar.astro";
 import { primaryNav, site } from "@/data/site";
 
@@ -50,6 +50,17 @@ function isActive(href: string): boolean {
     </nav>
 
     <div class="ml-auto flex items-center gap-1.5">
+      <button
+        type="button"
+        data-theme-toggle
+        class="btn-ghost size-9 p-0"
+        aria-label="Switch to dark mode"
+        aria-pressed="false"
+      >
+        <Sun class="size-[18px] dark:hidden" aria-hidden="true" />
+        <Moon class="hidden size-[18px] dark:block" aria-hidden="true" />
+      </button>
+
       <button
         type="button"
         data-search-toggle
@@ -179,4 +190,29 @@ function isActive(href: string): boolean {
       }
     });
   }
+
+  // Theme toggle -------------------------------------------------------
+  const themeToggle = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+  const root = document.documentElement;
+  const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+
+  const applyThemeMeta = (isDark: boolean) => {
+    if (metaThemeColor) metaThemeColor.content = isDark ? "#0b0d12" : "#fafafa";
+    if (themeToggle) {
+      themeToggle.setAttribute("aria-pressed", String(isDark));
+      themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");;
+    }
+  };
+
+  applyThemeMeta(root.classList.contains("dark"));
+
+  themeToggle?.addEventListener("click", () => {
+    const isDark = root.classList.toggle("dark");
+    try {
+      localStorage.setItem("chronova-theme", isDark ? "dark" : "light");
+    } catch {
+      /* ignore */
+    }
+    applyThemeMeta(isDark);
+  });
 </script>

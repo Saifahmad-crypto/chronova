@@ -1,0 +1,162 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import ZoneSelect from "@/components/ZoneSelect.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="date-to-timestamp"
+  seoTitle="Date to Timestamp — Convert a Date to Unix Epoch"
+  seoDescription="Convert a date and time in any timezone into a Unix timestamp in seconds and milliseconds, with ISO 8601 output and validation."
+  intro="Convert a calendar date and time into a Unix timestamp. Pick the date and time, choose the timezone they are in, and get the epoch value in both seconds and milliseconds — along with the equivalent ISO 8601 instant and UTC time."
+  howTo={[
+    "Choose the date and optional time you want to convert.",
+    "Select the timezone that date and time are in.",
+    "Read the Unix timestamp in seconds and milliseconds and copy either value.",
+  ]}
+  faqs={[
+    {
+      question: "Why does the timezone matter?",
+      answer:
+        "A Unix timestamp is an absolute instant. The same wall-clock date and time represents a different instant depending on which timezone it is in, so the timezone is needed to compute the correct epoch value.",
+    },
+    {
+      question: "What if I leave the time blank?",
+      answer: "The time defaults to midnight (00:00) in the selected timezone.",
+    },
+    {
+      question: "What happens if the time falls in a DST gap?",
+      answer:
+        "The tool warns that the time does not exist in that timezone. If the time is ambiguous (clocks fall back), it uses the earlier occurrence and notes it.",
+    },
+  ]}
+  related={["timestamp-to-date", "unix-timestamp-converter", "iso-8601-converter"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div>
+        <label for="dtt-date" class="field-label">Date</label>
+        <input id="dtt-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="dtt-time" class="field-label">Time (optional)</label>
+        <input id="dtt-time" type="time" class="input" />
+      </div>
+      <div>
+        <label for="dtt-zone" class="field-label">Timezone</label>
+        <ZoneSelect id="dtt-zone" selected="UTC" />
+      </div>
+    </div>
+    <p id="dtt-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Unix timestamp">
+    <div id="dtt-empty" class="result-box">
+      <p class="result-label">Unix timestamp</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Pick a date to convert it to a Unix timestamp.</p>
+    </div>
+    <div id="dtt-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">ISO 8601 instant</p>
+            <p id="dtt-out-iso" class="mt-1.5 break-all font-mono text-lg font-semibold text-ink sm:text-xl">--</p>
+            <p id="dtt-out-zone" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#dtt-copy-summary" label="Copy" />
+        </div>
+        <p id="dtt-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2">
+        <div class="result-stat">
+          <dt class="result-label">Unix seconds</dt>
+          <dd id="dtt-out-seconds" class="mt-1 font-mono text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Unix milliseconds</dt>
+          <dd id="dtt-out-ms" class="mt-1 font-mono text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { parseISODate } from "../lib/date-math";
+  import { formatZoneLabel, getLocalTimeZone, resolveWallTime } from "../lib/timezone";
+  import { byId, localISODate, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+
+  const dateInput = byId<HTMLInputElement>("dtt-date");
+  const timeInput = byId<HTMLInputElement>("dtt-time");
+  const zoneSelect = byId<HTMLSelectElement>("dtt-zone");
+  const errorEl = byId("dtt-error");
+  const empty = byId("dtt-empty");
+  const valid = byId("dtt-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function calculate() {
+    if (!dateInput || !zoneSelect) return;
+    setError(null);
+    setInvalid(dateInput, false);
+    if (!dateInput.value) {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const date = parseISODate(dateInput.value);
+    if (!date) {
+      setInvalid(dateInput, true);
+      setError("That date isn't valid.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    let hour = 0;
+    let minute = 0;
+    if (timeInput && timeInput.value) {
+      const match = /^(\d{2}):(\d{2})/.exec(timeInput.value);
+      if (match) {
+        hour = Number(match[1]);
+        minute = Number(match[2]);
+      }
+    }
+    const zone = zoneSelect.value || "UTC";
+    let resolution;
+    try {
+      resolution = resolveWallTime({ ...date, hour, minute }, zone);
+    } catch {
+      setError("That date and time is out of the supported range.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    if (resolution.status === "nonexistent") {
+      setError("That local time doesn't exist in this timezone — clocks jump forward for daylight saving.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const instant = resolution.status === "ambiguous" ? resolution.candidates[0].date : resolution.date;
+    const seconds = Math.floor(instant.getTime() / 1000);
+    const ms = instant.getTime();
+    setText(byId("dtt-out-seconds"), String(seconds));
+    setText(byId("dtt-out-ms"), String(ms));
+    setText(byId("dtt-out-iso"), instant.toISOString());
+    setText(byId("dtt-out-zone"), `${formatZoneLabel(zone)}${resolution.status === "ambiguous" ? " · ambiguous time, using the earlier occurrence" : ""}`);
+    setText(byId("dtt-copy-summary"), String(seconds));
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  dateInput?.addEventListener("input", calculate);
+  timeInput?.addEventListener("input", calculate);
+  zoneSelect?.addEventListener("change", calculate);
+  if (zoneSelect) setSelectValue(zoneSelect, getLocalTimeZone());
+  if (dateInput && !dateInput.value) dateInput.value = localISODate();
+  calculate();
+</script>

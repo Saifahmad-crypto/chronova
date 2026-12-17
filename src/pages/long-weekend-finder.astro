@@ -1,0 +1,156 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { holidayCountries } from "@/data/holidays";
+---
+
+<ToolLayout
+  slug="long-weekend-finder"
+  seoTitle="Long Weekend Finder — Spot Holiday Bridge Opportunities"
+  seoDescription="Find long-weekend opportunities for any country and year from built-in public holiday rules, including bridge-day suggestions. Works offline with no API."
+  intro="Turn public holidays into longer breaks. Pick a country and year to see which holidays already create a three-day weekend and which fall on a Tuesday, Wednesday, or Thursday where taking one or two bridge days unlocks a longer break. All calculated offline with built-in data."
+  howTo={[
+    "Select a country and year.",
+    "Review the holidays that fall on a Friday or Monday for natural long weekends.",
+    "Check the bridge suggestions for Tuesday, Wednesday, and Thursday holidays.",
+  ]}
+  faqs={[
+    {
+      question: "What is a bridge day?",
+      answer:
+        "A bridge day is a working day taken as leave between a weekend and a public holiday — for example, taking Monday off when a holiday falls on Tuesday to make a four-day weekend.",
+    },
+    {
+      question: "Does this need an internet connection?",
+      answer:
+        "No. Public holidays are computed locally from built-in country rules, so the tool works completely offline with no API calls.",
+    },
+    {
+      question: "Why are some holidays marked as already on a weekend?",
+      answer:
+        "If a public holiday falls on a Saturday or Sunday, it does not create an extra day off unless the country observes a substitute day. The tool still lists it for reference.",
+    },
+  ]}
+  related={["holiday-finder", "yearly-calendar", "days-between-dates"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="lwf-country" class="field-label">Country</label>
+        <select id="lwf-country" class="input">
+          {holidayCountries.map((country) => <option value={country.code}>{country.name}</option>)}
+        </select>
+      </div>
+      <div>
+        <label for="lwf-year" class="field-label">Year</label>
+        <input id="lwf-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" />
+      </div>
+    </div>
+    <p class="field-hint">Built-in data — works offline, no API calls. National public holidays only.</p>
+    <p id="lwf-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Long weekend opportunities">
+    <div id="lwf-empty" class="result-box">
+      <p class="result-label">Long weekends</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Pick a country and year to find long-weekend opportunities.
+      </p>
+    </div>
+    <div id="lwf-result" hidden>
+      <p id="lwf-summary" class="text-sm text-ink-secondary"></p>
+      <ul id="lwf-list" class="mt-3 space-y-2"></ul>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { getHolidays } from "../data/holidays";
+  import { addDays, formatCivilDate, parseISODate, toISO, weekdayIndex } from "../lib/date-math";
+  import { byId, el, readInteger, setInvalid } from "../lib/tool-ui";
+
+  const countrySelect = byId<HTMLSelectElement>("lwf-country");
+  const yearInput = byId<HTMLInputElement>("lwf-year");
+  const errorEl = byId("lwf-error");
+  const emptyEl = byId("lwf-empty");
+  const resultEl = byId("lwf-result");
+  const listEl = byId("lwf-list");
+  const summaryEl = byId("lwf-summary");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function load() {
+    if (!countrySelect || !yearInput) return;
+    setError(null);
+    setInvalid(yearInput, false);
+    const year = readInteger(yearInput);
+    if (year === null || year < 1 || year > 9999) {
+      setInvalid(yearInput, true);
+      setError("Enter a whole year between 1 and 9999.");
+      if (emptyEl) emptyEl.hidden = false;
+      if (resultEl) resultEl.hidden = true;
+      return;
+    }
+    const holidays = getHolidays(countrySelect.value, year);
+    const shortDate = (isoDate: string) => {
+      const parts = parseISODate(isoDate);
+      return parts ? formatCivilDate(parts, { weekday: "short", day: "numeric", month: "short" }) : isoDate;
+    };
+
+    if (listEl) {
+      listEl.replaceChildren();
+      if (holidays.length === 0) {
+        listEl.append(el("li", "text-sm text-ink-secondary", "No holidays found to evaluate."));
+      }
+      for (const holiday of holidays) {
+        const parts = parseISODate(holiday.date);
+        if (!parts) continue;
+        const dow = weekdayIndex(parts);
+        let tag = "";
+        let detail = "";
+        let badgeClass = "badge";
+        if (dow === 5) {
+          tag = "3-day weekend";
+          detail = `${shortDate(holiday.date)} → ${shortDate(toISO(addDays(parts, 2)))}`;
+          badgeClass = "badge-accent";
+        } else if (dow === 1) {
+          tag = "3-day weekend";
+          detail = `${shortDate(toISO(addDays(parts, -2)))} → ${shortDate(holiday.date)}`;
+          badgeClass = "badge-accent";
+        } else if (dow === 2) {
+          tag = "4-day break · 1 bridge day";
+          detail = `${shortDate(toISO(addDays(parts, -3)))} → ${shortDate(holiday.date)} (take Monday off)`;
+        } else if (dow === 4) {
+          tag = "4-day break · 1 bridge day";
+          detail = `${shortDate(holiday.date)} → ${shortDate(toISO(addDays(parts, 3)))} (take Friday off)`;
+        } else if (dow === 3) {
+          tag = "5-day break · 2 bridge days";
+          detail = "Take Tuesday and Thursday off around the Wednesday holiday.";
+        } else {
+          tag = "Falls on a weekend";
+          detail = "No extra day off unless a substitute holiday is observed.";
+        }
+        const item = el("li", "rounded-control border border-line bg-surface px-3.5 py-2.5");
+        const top = el("div", "flex flex-wrap items-center justify-between gap-2");
+        top.append(el("p", "text-sm font-medium text-ink", `${holiday.localName || holiday.name} · ${shortDate(holiday.date)}`));
+        top.append(el("span", `${badgeClass} shrink-0`, tag));
+        item.append(top);
+        if (detail) item.append(el("p", "mt-1 text-xs text-ink-muted", detail));
+        listEl.append(item);
+      }
+    }
+    if (summaryEl) {
+      summaryEl.textContent = `${holidays.length} holiday${holidays.length === 1 ? "" : "s"} evaluated for ${year}.`;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+    if (resultEl) resultEl.hidden = false;
+  }
+
+  countrySelect?.addEventListener("change", load);
+  yearInput?.addEventListener("input", load);
+  if (yearInput && !yearInput.value) yearInput.value = String(new Date().getFullYear());
+  load();
+</script>

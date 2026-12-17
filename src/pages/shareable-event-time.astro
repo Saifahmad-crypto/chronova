@@ -1,0 +1,216 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import ZoneSelect from "@/components/ZoneSelect.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="shareable-event-time"
+  seoTitle="Shareable Event Time — Timezone-Aware Event Details &amp; iCal"
+  seoDescription="Create shareable event details with the time in the event's timezone and UTC, and download a ready-to-use iCal (.ics) calendar event."
+  intro="Create clear, timezone-aware event details you can share with anyone. Enter the event name, date, time, and timezone to generate a readable summary that includes both the local time and UTC — then copy it or download an iCal file to add the event to any calendar app."
+  howTo={[
+    "Enter the event name, date, and time.",
+    "Choose the timezone the event is in.",
+    "Copy the shareable details or click Download .ics to add it to a calendar.",
+  ]}
+  faqs={[
+    {
+      question: "What is an .ics file?",
+      answer:
+        "An .ics (iCalendar) file is a standard calendar format supported by Google Calendar, Apple Calendar, Outlook, and most other calendar apps. Open it to add the event.",
+    },
+    {
+      question: "Why include both local time and UTC?",
+      answer:
+        "Including UTC alongside the local time removes ambiguity for recipients in different timezones — they can convert the UTC instant reliably.",
+    },
+    {
+      question: "Does the calendar event include a timezone?",
+      answer:
+        "The .ics is generated in UTC so it is interpreted correctly by any calendar app regardless of the recipient's timezone settings.",
+    },
+  ]}
+  related={["event-countdown", "meeting-time-converter", "timezone-converter"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <label for="set-name" class="field-label">Event name</label>
+        <input id="set-name" type="text" class="input" placeholder="e.g. Team planning meeting" maxlength="100" />
+      </div>
+      <div>
+        <label for="set-date" class="field-label">Date</label>
+        <input id="set-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="set-time" class="field-label">Time</label>
+        <input id="set-time" type="time" class="input" value="10:00" />
+      </div>
+      <div class="sm:col-span-2">
+        <label for="set-zone" class="field-label">Event timezone</label>
+        <ZoneSelect id="set-zone" selected="UTC" />
+      </div>
+    </div>
+    <p id="set-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Shareable event details">
+    <div id="set-empty" class="result-box">
+      <p class="result-label">Shareable details</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Fill in the event details to generate a shareable summary.</p>
+    </div>
+    <div id="set-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <p class="result-label">Shareable summary</p>
+          <div class="flex gap-2">
+            <CopyButton target="#set-text" label="Copy details" />
+            <button type="button" id="set-ics" class="btn-secondary px-2.5 py-1.5 text-xs">Download .ics</button>
+          </div>
+        </div>
+        <pre id="set-text" class="mt-3 whitespace-pre-wrap break-words font-mono text-sm leading-relaxed text-ink"></pre>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { formatCivilDate, parseISODate, type DateParts } from "../lib/date-math";
+  import {
+    formatOffsetLabel,
+    formatZoneLabel,
+    getLocalTimeZone,
+    getZonedParts,
+    resolveWallTime,
+  } from "../lib/timezone";
+  import { byId, localISODate, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+
+  const nameInput = byId<HTMLInputElement>("set-name");
+  const dateInput = byId<HTMLInputElement>("set-date");
+  const timeInput = byId<HTMLInputElement>("set-time");
+  const zoneSelect = byId<HTMLSelectElement>("set-zone");
+  const errorEl = byId("set-error");
+  const empty = byId("set-empty");
+  const valid = byId("set-valid");
+  const textEl = byId("set-text");
+  const icsBtn = byId<HTMLButtonElement>("set-ics");
+
+  let currentInstant: Date | null = null;
+  let currentName = "";
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  function calculate() {
+    if (!dateInput || !timeInput || !zoneSelect) return;
+    setError(null);
+    setInvalid(dateInput, false);
+    const date = parseISODate(dateInput.value);
+    if (!date) {
+      currentInstant = null;
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const tm = /^(\d{2}):(\d{2})/.exec(timeInput.value);
+    if (!tm) {
+      setError("Enter a valid time.");
+      currentInstant = null;
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const zone = zoneSelect.value || "UTC";
+    let resolution;
+    try {
+      resolution = resolveWallTime({ ...date, hour: Number(tm[1]), minute: Number(tm[2]) }, zone);
+    } catch {
+      setError("That date and time is out of range.");
+      currentInstant = null;
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    if (resolution.status === "nonexistent") {
+      setError("That local time doesn't exist in this timezone (daylight saving gap).");
+      currentInstant = null;
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const instant = resolution.status === "ambiguous" ? resolution.candidates[0].date : resolution.date;
+    currentInstant = instant;
+    currentName = nameInput?.value.trim() || "Event";
+
+    const zoned = getZonedParts(instant, zone);
+    const zonedParts: DateParts = { year: zoned.year, month: zoned.month, day: zoned.day };
+    const localDate = formatCivilDate(zonedParts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const utcDate = instant.toISOString();
+    const utcHuman = `${instant.getUTCFullYear()}-${pad(instant.getUTCMonth() + 1)}-${pad(instant.getUTCDate())} ${pad(instant.getUTCHours())}:${pad(instant.getUTCMinutes())} UTC`;
+    const offset = formatOffsetLabel(Math.round((Date.UTC(zoned.year, zoned.month - 1, zoned.day, zoned.hour, zoned.minute, zoned.second) - instant.getTime()) / 60000));
+
+    const lines = [
+      `Event: ${currentName}`,
+      `Date: ${localDate}`,
+      `Time: ${pad(zoned.hour)}:${pad(zoned.minute)} (${formatZoneLabel(zone)}, ${offset})`,
+      `UTC: ${utcHuman}`,
+      `ISO 8601: ${utcDate}`,
+    ];
+    setText(textEl, lines.join("\n"));
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  function icsEscape(value: string): string {
+    return value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  }
+
+  function formatIcsUtc(date: Date): string {
+    return `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}T${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`;
+  }
+
+  icsBtn?.addEventListener("click", () => {
+    if (!currentInstant) return;
+    const start = currentInstant;
+    const end = new Date(start.getTime() + 3600_000);
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Chronova//Shareable Event//EN",
+      "BEGIN:VEVENT",
+      `UID:${Date.now().toString(36)}@chronova`,
+      `DTSTAMP:${formatIcsUtc(new Date())}`,
+      `DTSTART:${formatIcsUtc(start)}`,
+      `DTEND:${formatIcsUtc(end)}`,
+      `SUMMARY:${icsEscape(currentName)}`,
+      "END:VEVENT",
+      "END:VCALENDAR",
+      "",
+    ].join("\r\n");
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${currentName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "event"}.ics`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  [nameInput, dateInput, timeInput].forEach((input) => input?.addEventListener("input", calculate));
+  zoneSelect?.addEventListener("change", calculate);
+  if (zoneSelect) setSelectValue(zoneSelect, getLocalTimeZone());
+  if (dateInput && !dateInput.value) {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    dateInput.value = localISODate(tomorrow);
+  }
+  calculate();
+</script>

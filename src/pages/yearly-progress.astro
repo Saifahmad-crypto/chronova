@@ -1,0 +1,157 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="yearly-progress"
+  seoTitle="Yearly Progress — Year Percentage with Month Breakdown"
+  seoDescription="Track yearly progress in days and percentage with a month-by-month breakdown and clear leap-year handling. Updated live for the current year."
+  intro="Track how much of the year has passed, with a month-by-month breakdown. See the elapsed and remaining days, the percentage complete, and exactly which months are done — all with correct leap-year handling and live updates for the current year."
+  howTo={[
+    "Enter a year, or keep the current year to see live progress.",
+    "Check the percentage and the progress bar at the top.",
+    "Scroll through the month-by-month breakdown to see which months are complete.",
+  ]}
+  faqs={[
+    {
+      question: "How is the percentage computed?",
+      answer:
+        "Elapsed days divided by the total days in the year (365 or 366), shown to two decimal places.",
+    },
+    {
+      question: "What does the month breakdown show?",
+      answer:
+        "Each month is marked complete, in progress, or upcoming, along with its number of days and its share of the year.",
+    },
+    {
+      question: "Is February 29 handled?",
+      answer: "Yes. In leap years February shows 29 days and the year total is 366.",
+    },
+  ]}
+  related={["year-progress", "day-of-week", "monthly-calendar"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="yrp-year" class="field-label">Year</label>
+        <input id="yrp-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder="e.g. 2026" />
+      </div>
+      <button type="button" id="yrp-this" class="btn-secondary">This year</button>
+    </div>
+    <p id="yrp-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Yearly progress">
+    <div id="yrp-empty" class="result-box">
+      <p class="result-label">Yearly progress</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a year to see its progress.</p>
+    </div>
+    <div id="yrp-valid" hidden>
+      <div class="result-box">
+        <p class="result-label">Progress through the year</p>
+        <p id="yrp-out-pct" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl">--</p>
+        <div class="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-line" role="presentation">
+          <div id="yrp-bar" class="h-full rounded-full bg-accent transition-[width] duration-300" style="width: 0%"></div>
+        </div>
+        <p id="yrp-out-lead" class="mt-3 text-sm leading-relaxed text-ink-secondary"></p>
+      </div>
+      <div class="panel mt-4">
+        <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Month breakdown</h2>
+        <div id="yrp-months" class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"></div>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { dayOfYear, daysInMonth, daysInYear, isLeapYear, monthName } from "../lib/date-math";
+  import { byId, el, readInteger, setInvalid, setText } from "../lib/tool-ui";
+
+  const yearInput = byId<HTMLInputElement>("yrp-year");
+  const thisBtn = byId<HTMLButtonElement>("yrp-this");
+  const errorEl = byId("yrp-error");
+  const empty = byId("yrp-empty");
+  const valid = byId("yrp-valid");
+  const monthsEl = byId("yrp-months");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function calculate() {
+    if (!yearInput) return;
+    setError(null);
+    setInvalid(yearInput, false);
+    if (yearInput.value.trim() === "") {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const year = readInteger(yearInput);
+    if (year === null || year < 1 || year > 9999) {
+      setInvalid(yearInput, true);
+      setError("Enter a whole year between 1 and 9999.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const total = daysInYear(year);
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1;
+    const currentDay = now.getDate();
+    let elapsed = 0;
+    if (year < currentYear) elapsed = total;
+    else if (year === currentYear) elapsed = dayOfYear({ year, month: currentMonth, day: currentDay });
+    const remaining = total - elapsed;
+    const pct = (elapsed / total) * 100;
+
+    setText(byId("yrp-out-pct"), `${pct.toFixed(2)}%`);
+    const bar = byId("yrp-bar");
+    if (bar) bar.style.width = `${pct}%`;
+    setText(
+      byId("yrp-out-lead"),
+      year === currentYear
+        ? `Day ${elapsed} of ${total} in ${year} — ${remaining} day${remaining === 1 ? "" : "s"} left. ${isLeapYear(year) ? "Leap year." : ""}`
+        : year < currentYear
+          ? `${year} is complete — ${total} days have elapsed.`
+          : `${year} hasn't started yet — all ${total} days remain.`,
+    );
+
+    if (monthsEl) {
+      monthsEl.replaceChildren();
+      for (let month = 1; month <= 12; month += 1) {
+        const days = daysInMonth(year, month);
+        let status = "Upcoming";
+        let badgeClass = "badge";
+        if (year < currentYear || (year === currentYear && month < currentMonth)) {
+          status = "Complete";
+          badgeClass = "badge-accent";
+        } else if (year === currentYear && month === currentMonth) {
+          status = "In progress";
+          badgeClass = "badge-accent";
+        }
+        const share = ((days / total) * 100).toFixed(1);
+        const row = el("div", "flex items-center justify-between gap-2 rounded-control border border-line bg-surface px-3 py-2");
+        const left = el("div", "min-w-0");
+        left.append(el("p", "text-sm font-medium text-ink", monthName(month)));
+        left.append(el("p", "text-xs text-ink-muted", `${days} days · ${share}%`));
+        row.append(left, el("span", `${badgeClass} shrink-0`, status));
+        monthsEl.append(row);
+      }
+    }
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  yearInput?.addEventListener("input", calculate);
+  thisBtn?.addEventListener("click", () => {
+    if (yearInput) yearInput.value = String(new Date().getFullYear());
+    calculate();
+  });
+  if (yearInput && !yearInput.value) yearInput.value = String(new Date().getFullYear());
+  calculate();
+</script>

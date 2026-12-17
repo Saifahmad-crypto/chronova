@@ -1,0 +1,129 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="calendar-generator"
+  seoTitle="Calendar Generator — Custom Month Calendar to Print"
+  seoDescription="Generate a customizable monthly calendar for any month and year with configurable week start, week numbers, and a print-friendly layout."
+  intro="Generate a clean monthly calendar for any month and year. Choose whether the week starts on Monday or Sunday, optionally show ISO week numbers, and print or save the result as a PDF using your browser."
+  howTo={[
+    "Choose the month and year you want.",
+    "Pick the week start (Monday or Sunday) and toggle week numbers.",
+    "Click Print / Save as PDF to print the calendar.",
+  ]}
+  faqs={[
+    {
+      question: "How do I save the calendar as a PDF?",
+      answer:
+        "Click Print / Save as PDF and choose 'Save as PDF' as the printer destination in your browser's print dialog.",
+    },
+    {
+      question: "Which week-start options are available?",
+      answer:
+        "You can start weeks on Monday (ISO style) or Sunday (common in the US and some other regions).",
+    },
+    {
+      question: "Does the calendar include holidays?",
+      answer:
+        "This generator shows dates and week numbers only. Use the Holiday Finder to look up public holidays for a country.",
+    },
+  ]}
+  related={["printable-calendar", "yearly-calendar", "monthly-calendar"]}
+>
+  <div class="panel print:hidden">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <label for="cg-month" class="field-label">Month</label>
+        <select id="cg-month" class="input">
+          <option value="1">January</option>
+          <option value="2">February</option>
+          <option value="3">March</option>
+          <option value="4">April</option>
+          <option value="5">May</option>
+          <option value="6">June</option>
+          <option value="7">July</option>
+          <option value="8">August</option>
+          <option value="9">September</option>
+          <option value="10">October</option>
+          <option value="11">November</option>
+          <option value="12">December</option>
+        </select>
+      </div>
+      <div>
+        <label for="cg-year" class="field-label">Year</label>
+        <input id="cg-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" />
+      </div>
+      <div>
+        <label for="cg-weekstart" class="field-label">Week starts on</label>
+        <select id="cg-weekstart" class="input">
+          <option value="1">Monday</option>
+          <option value="0">Sunday</option>
+        </select>
+      </div>
+      <div class="flex items-end">
+        <label class="flex cursor-pointer items-center gap-2 text-sm font-medium text-ink">
+          <input id="cg-weeknumbers" type="checkbox" class="size-4 accent-accent" checked />
+          Show week numbers
+        </label>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-2">
+      <button type="button" id="cg-print" class="btn-primary">Print / Save as PDF</button>
+    </div>
+    <p id="cg-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Generated calendar">
+    <div id="cg-output" class="mx-auto max-w-xl"></div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { buildMonthCalendar, localToday } from "../lib/calendar-grid";
+  import { byId, readInteger, setInvalid } from "../lib/tool-ui";
+
+  const monthSelect = byId<HTMLSelectElement>("cg-month");
+  const yearInput = byId<HTMLInputElement>("cg-year");
+  const weekStartSelect = byId<HTMLSelectElement>("cg-weekstart");
+  const weekNumbersInput = byId<HTMLInputElement>("cg-weeknumbers");
+  const printBtn = byId<HTMLButtonElement>("cg-print");
+  const output = byId("cg-output");
+  const errorEl = byId("cg-error");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function render() {
+    if (!monthSelect || !yearInput || !output) return;
+    setError(null);
+    setInvalid(yearInput, false);
+    const month = Number(monthSelect.value);
+    const year = readInteger(yearInput);
+    if (year === null || year < 1 || year > 9999) {
+      setInvalid(yearInput, true);
+      setError(yearInput.value.trim() === "" ? null : "Enter a whole year between 1 and 9999.");
+      output.replaceChildren();
+      return;
+    }
+    const weekStartsOn = weekStartSelect?.value === "0" ? 0 : 1;
+    const showWeekNumbers = weekNumbersInput?.checked ?? true;
+    const today = localToday();
+    const highlight = today.year === year && today.month === month ? today : null;
+    output.replaceChildren(buildMonthCalendar(year, month, { weekStartsOn, showWeekNumbers, highlight }));
+  }
+
+  monthSelect?.addEventListener("change", render);
+  yearInput?.addEventListener("input", render);
+  weekStartSelect?.addEventListener("change", render);
+  weekNumbersInput?.addEventListener("change", render);
+  printBtn?.addEventListener("click", () => window.print());
+
+  const now = new Date();
+  if (monthSelect) monthSelect.value = String(now.getMonth() + 1);
+  if (yearInput) yearInput.value = String(now.getFullYear());
+  render();
+</script>

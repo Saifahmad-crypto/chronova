@@ -1,0 +1,159 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="time-until"
+  seoTitle="Time Until Calculator — Live Countdown to Any Date"
+  seoDescription="Calculate how much time remains until a chosen date and time, shown as a live countdown in days, hours, minutes, and seconds."
+  intro="Find out exactly how long until an event, deadline, or date. Enter a future date and time to see a live countdown showing the days, hours, minutes, and seconds remaining — if the date has already passed, the tool tells you how long ago it was."
+  howTo={[
+    "Pick the date and time you are counting down to.",
+    "Read the live countdown in days, hours, minutes, and seconds.",
+    "The countdown updates automatically every second.",
+  ]}
+  faqs={[
+    {
+      question: "What happens if I enter a date in the past?",
+      answer:
+        "The tool tells you the time has already passed and shows how long ago it was, instead of a countdown.",
+    },
+    {
+      question: "Is the countdown saved?",
+      answer:
+        "No — this tool calculates live from the date you enter. To save countdowns across visits, use the Event Countdown tool.",
+    },
+    {
+      question: "Which timezone is used?",
+      answer: "The date and time use your browser's local timezone.",
+    },
+  ]}
+  related={["time-since", "event-countdown", "countdown"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="tu-target" class="field-label">Target date &amp; time</label>
+        <input id="tu-target" type="datetime-local" class="input" />
+      </div>
+      <div class="flex gap-2">
+        <button type="button" id="tu-tomorrow" class="btn-secondary">Tomorrow</button>
+        <button type="button" id="tu-week" class="btn-secondary">In 1 week</button>
+      </div>
+    </div>
+    <p id="tu-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Time until result">
+    <div id="tu-empty" class="result-box">
+      <p class="result-label">Time remaining</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Pick a date and time to start the countdown.</p>
+    </div>
+    <div id="tu-valid" hidden>
+      <div class="result-box">
+        <p class="result-label" id="tu-out-label">Time remaining</p>
+        <p id="tu-out-main" class="mt-1.5 font-mono text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-4xl">--</p>
+        <p id="tu-out-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-4">
+        <div class="result-stat">
+          <dt class="result-label">Days</dt>
+          <dd id="tu-out-d" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Hours</dt>
+          <dd id="tu-out-h" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Minutes</dt>
+          <dd id="tu-out-m" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Seconds</dt>
+          <dd id="tu-out-s" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId, localDateTimeValue, setInvalid, setText, splitDuration } from "../lib/tool-ui";
+
+  const targetInput = byId<HTMLInputElement>("tu-target");
+  const tomorrowBtn = byId<HTMLButtonElement>("tu-tomorrow");
+  const weekBtn = byId<HTMLButtonElement>("tu-week");
+  const errorEl = byId("tu-error");
+  const empty = byId("tu-empty");
+  const valid = byId("tu-valid");
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function tick() {
+    if (!targetInput) return;
+    const raw = targetInput.value;
+    if (!raw) {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const target = new Date(raw);
+    if (!Number.isFinite(target.getTime())) {
+      setInvalid(targetInput, true);
+      setError("Enter a valid date and time.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    setError(null);
+    setInvalid(targetInput, false);
+    let diff = target.getTime() - Date.now();
+    const passed = diff < 0;
+    if (passed) diff = -diff;
+    const { days, hours, minutes, seconds } = splitDuration(diff);
+
+    setText(byId("tu-out-label"), passed ? "Time since" : "Time remaining");
+    setText(byId("tu-out-main"), `${days}d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}`);
+    setText(
+      byId("tu-out-note"),
+      passed
+        ? `That date has already passed — it was ${target.toLocaleString()}.`
+        : `Counting down to ${target.toLocaleString()}.`,
+    );
+    setText(byId("tu-out-d"), String(days));
+    setText(byId("tu-out-h"), String(hours));
+    setText(byId("tu-out-m"), String(minutes));
+    setText(byId("tu-out-s"), String(seconds));
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  targetInput?.addEventListener("input", tick);
+  tomorrowBtn?.addEventListener("click", () => {
+    if (!targetInput) return;
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(0, 0, 0, 0);
+    targetInput.value = localDateTimeValue(d);
+    tick();
+  });
+  weekBtn?.addEventListener("click", () => {
+    if (!targetInput) return;
+    targetInput.value = localDateTimeValue(new Date(Date.now() + 7 * 86_400_000));
+    tick();
+  });
+  if (targetInput && !targetInput.value) {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(0, 0, 0, 0);
+    targetInput.value = localDateTimeValue(d);
+  }
+  tick();
+  window.setInterval(tick, 1000);
+</script>

@@ -1,0 +1,184 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="anniversary-countdown"
+  seoTitle="Anniversary Countdown — Years Together &amp; Next Anniversary"
+  seoDescription="Track upcoming anniversaries with a live countdown to the next one, the number of years together, and local storage so anniversaries are saved."
+  intro="Keep track of the anniversaries that matter. Add the date you started and a label, and see a live countdown to the next anniversary along with how many years you will be celebrating. Everything is saved in your browser's local storage."
+  howTo={[
+    "Enter a label (optional) and the original anniversary date.",
+    "Click Add anniversary to track it.",
+    "The card shows the next anniversary date, the years together, and a live countdown.",
+  ]}
+  faqs={[
+    {
+      question: "How are years together counted?",
+      answer:
+        "The years together equals the upcoming anniversary year minus the starting year. For example, a date in 2015 reaches 11 years on its 2026 anniversary.",
+    },
+    {
+      question: "What about a 29 February anniversary?",
+      answer: "In non-leap years the anniversary is observed on 28 February, the last day of the month.",
+    },
+    {
+      question: "Is my data private?",
+      answer: "Yes — anniversaries are stored only in your browser's localStorage and never sent anywhere.",
+    },
+  ]}
+  related={["birthday-countdown", "event-countdown", "days-between-dates"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <div>
+        <label for="ac-name" class="field-label">Label (optional)</label>
+        <input id="ac-name" type="text" class="input" placeholder="e.g. Wedding day" maxlength="60" />
+      </div>
+      <div>
+        <label for="ac-date" class="field-label">Anniversary date</label>
+        <input id="ac-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <button type="button" id="ac-add" class="btn-primary">Add anniversary</button>
+    </div>
+    <p id="ac-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Anniversary countdowns">
+    <div id="ac-list" class="grid gap-3"></div>
+    <div id="ac-empty" class="result-box">
+      <p class="result-label">Anniversary countdown</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved anniversaries yet — add one above.</p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { compareDates, daysInMonth, formatCivilDate, parseISODate, type DateParts } from "../lib/date-math";
+  import { byId, el, splitDuration } from "../lib/tool-ui";
+
+  type SavedAnniversary = { id: string; name: string; startYear: number; month: number; day: number };
+  const KEY = "chronova-anniversaries";
+
+  const nameInput = byId<HTMLInputElement>("ac-name");
+  const dateInput = byId<HTMLInputElement>("ac-date");
+  const addBtn = byId<HTMLButtonElement>("ac-add");
+  const errorEl = byId("ac-error");
+  const listEl = byId("ac-list");
+  const emptyEl = byId("ac-empty");
+
+  let anniversaries: SavedAnniversary[] = load();
+
+  function load(): SavedAnniversary[] {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (item): item is SavedAnniversary =>
+          typeof item === "object" && item !== null && typeof (item as SavedAnniversary).id === "string" && typeof (item as SavedAnniversary).month === "number",
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(anniversaries));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function nextAnniversary(month: number, day: number): DateParts {
+    const now = new Date();
+    const today: DateParts = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+    let year = today.year;
+    let candidate: DateParts = { year, month, day: Math.min(day, daysInMonth(year, month)) };
+    if (compareDates(candidate, today) < 0) {
+      year += 1;
+      candidate = { year, month, day: Math.min(day, daysInMonth(year, month)) };
+    }
+    return candidate;
+  }
+
+  function msUntil(target: DateParts): number {
+    return new Date(target.year, target.month - 1, target.day, 0, 0, 0).getTime() - Date.now();
+  }
+
+  function formatRemaining(ms: number): string {
+    if (ms <= 0) return "Today! 🎉";
+    const { days, hours, minutes, seconds } = splitDuration(ms);
+    return `${days}d ${hours}h ${minutes}m ${seconds}s`;
+  }
+
+  function tick() {
+    for (const item of anniversaries) {
+      const target = document.getElementById(`ac-${item.id}`);
+      if (!target) continue;
+      target.textContent = formatRemaining(msUntil(nextAnniversary(item.month, item.day)));
+    }
+  }
+
+  function render() {
+    if (!listEl || !emptyEl) return;
+    listEl.replaceChildren();
+    emptyEl.hidden = anniversaries.length > 0;
+    for (const item of anniversaries) {
+      const next = nextAnniversary(item.month, item.day);
+      const years = next.year - item.startYear;
+      const card = el("div", "rounded-card border border-line bg-surface p-4");
+      const top = el("div", "flex flex-wrap items-start justify-between gap-2");
+      const left = el("div", "min-w-0");
+      left.append(el("p", "text-sm font-semibold text-ink", item.name || "Anniversary"));
+      const dateLabel = formatCivilDate(next, { weekday: "long", day: "numeric", month: "long" });
+      left.append(el("p", "text-xs text-ink-muted", `${dateLabel}, ${next.year} · ${years} year${years === 1 ? "" : "s"} together`));
+      const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Delete");
+      remove.addEventListener("click", () => {
+        anniversaries = anniversaries.filter((entry) => entry.id !== item.id);
+        save();
+        render();
+      });
+      top.append(left, remove);
+      const countdown = el("p", "mt-2 font-mono text-lg font-semibold text-accent-strong tabular-nums");
+      countdown.id = `ac-${item.id}`;
+      countdown.textContent = formatRemaining(msUntil(next));
+      card.append(top, countdown);
+      listEl.append(card);
+    }
+    tick();
+  }
+
+  addBtn?.addEventListener("click", () => {
+    setError(null);
+    if (!dateInput) return;
+    const parts = parseISODate(dateInput.value);
+    if (!parts) {
+      setError("Pick a valid anniversary date.");
+      dateInput.focus();
+      return;
+    }
+    const name = nameInput?.value.trim() ?? "";
+    anniversaries.push({
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      startYear: parts.year,
+      month: parts.month,
+      day: parts.day,
+    });
+    save();
+    if (nameInput) nameInput.value = "";
+    render();
+  });
+
+  render();
+  window.setInterval(tick, 1000);
+</script>

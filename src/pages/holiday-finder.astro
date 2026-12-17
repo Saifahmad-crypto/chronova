@@ -1,0 +1,129 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { holidayCountries } from "@/data/holidays";
+---
+
+<ToolLayout
+  slug="holiday-finder"
+  seoTitle="Holiday Finder — Public Holidays by Country &amp; Year"
+  seoDescription="Look up public holidays for a country and year with local names, dates, and weekdays. Works fully offline using built-in holiday rules — no API or internet needed."
+  intro="Find public holidays for a country and year. Everything is calculated in your browser using built-in holiday rules, so it works offline with no API calls. Choose a country and year to see every holiday with its date and weekday."
+  howTo={[
+    "Select a country from the list.",
+    "Choose the year you want to look up.",
+    "Browse the public holidays sorted by date.",
+  ]}
+  faqs={[
+    {
+      question: "Does this tool use an API?",
+      answer:
+        "No. Holiday dates are computed locally in your browser from built-in rules (fixed dates, nth-weekday holidays, and Easter-based holidays). Nothing is fetched from the internet.",
+    },
+    {
+      question: "Which countries are supported?",
+      answer:
+        "The built-in dataset covers the United States, United Kingdom, India, Canada, Australia, Germany, France, Brazil, Mexico, and Japan. It focuses on national public holidays.",
+    },
+    {
+      question: "Why do some holidays vary by year?",
+      answer:
+        "Movable holidays such as Easter, Thanksgiving, and bank holidays shift each year. The tool applies the correct rule for the year you choose, so the dates are accurate for any year.",
+    },
+  ]}
+  related={["long-weekend-finder", "yearly-calendar", "days-between-dates"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="hf-country" class="field-label">Country</label>
+        <select id="hf-country" class="input">
+          {holidayCountries.map((country) => <option value={country.code}>{country.name}</option>)}
+        </select>
+      </div>
+      <div>
+        <label for="hf-year" class="field-label">Year</label>
+        <input id="hf-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" />
+      </div>
+    </div>
+    <p class="field-hint">Built-in data — works offline, no API calls. National public holidays only.</p>
+    <p id="hf-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Holidays">
+    <div id="hf-empty" class="result-box">
+      <p class="result-label">Public holidays</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Pick a country and year to see its public holidays.
+      </p>
+    </div>
+    <div id="hf-result" hidden>
+      <p id="hf-summary" class="text-sm text-ink-secondary"></p>
+      <ul id="hf-list" class="mt-3 space-y-2"></ul>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { getHolidays } from "../data/holidays";
+  import { formatCivilDate, parseISODate } from "../lib/date-math";
+  import { byId, el, readInteger, setInvalid } from "../lib/tool-ui";
+
+  const countrySelect = byId<HTMLSelectElement>("hf-country");
+  const yearInput = byId<HTMLInputElement>("hf-year");
+  const errorEl = byId("hf-error");
+  const emptyEl = byId("hf-empty");
+  const resultEl = byId("hf-result");
+  const listEl = byId("hf-list");
+  const summaryEl = byId("hf-summary");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function load() {
+    if (!countrySelect || !yearInput) return;
+    setError(null);
+    setInvalid(yearInput, false);
+    const year = readInteger(yearInput);
+    if (year === null || year < 1 || year > 9999) {
+      setInvalid(yearInput, true);
+      setError("Enter a whole year between 1 and 9999.");
+      if (emptyEl) emptyEl.hidden = false;
+      if (resultEl) resultEl.hidden = true;
+      return;
+    }
+    const holidays = getHolidays(countrySelect.value, year);
+    if (listEl) {
+      listEl.replaceChildren();
+      if (holidays.length === 0) {
+        listEl.append(el("li", "text-sm text-ink-secondary", "No public holidays found for this country and year."));
+      }
+      for (const holiday of holidays) {
+        const parts = parseISODate(holiday.date);
+        const dateLabel = parts ? formatCivilDate(parts, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : holiday.date;
+        const item = el("li", "flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface px-3.5 py-2.5");
+        const left = el("div", "min-w-0");
+        left.append(el("p", "text-sm font-medium text-ink", holiday.localName || holiday.name));
+        if (holiday.name && holiday.name !== holiday.localName) {
+          left.append(el("p", "text-xs text-ink-muted", holiday.name));
+        }
+        const right = el("div", "shrink-0 text-right");
+        right.append(el("p", "text-sm font-medium text-ink tabular-nums", dateLabel));
+        item.append(left, right);
+        listEl.append(item);
+      }
+    }
+    if (summaryEl) {
+      summaryEl.textContent = `${holidays.length} public holiday${holidays.length === 1 ? "" : "s"} in ${year}.`;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+    if (resultEl) resultEl.hidden = false;
+  }
+
+  countrySelect?.addEventListener("change", load);
+  yearInput?.addEventListener("input", load);
+  if (yearInput && !yearInput.value) yearInput.value = String(new Date().getFullYear());
+  load();
+</script>

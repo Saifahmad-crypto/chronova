@@ -1,0 +1,185 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="date-difference"
+  seoTitle="Date Difference — Days, Months & Years Between Dates"
+  seoDescription="Get the detailed difference between two dates in years, months, weeks, and days, plus the total number of days, hours, and minutes."
+  intro="Find the exact distance between two dates. See the difference broken down into whole years, months, and days, alongside the total number of days, weeks, hours, and minutes — all calculated on plain calendar dates unaffected by timezones."
+  howTo={[
+    "Pick a start date and an end date.",
+    "Read the difference in years, months, and days at the top.",
+    "Check the totals for days, weeks, hours, and minutes below.",
+  ]}
+  faqs={[
+    {
+      question: "What if the end date is before the start date?",
+      answer:
+        "The tool swaps the dates automatically and tells you the order was reversed, so the difference is always shown as a positive span.",
+    },
+    {
+      question: "How are months calculated?",
+      answer:
+        "Months are counted as whole calendar months, clamping to the target month's length (for example, 31 January plus one month is 28 or 29 February). The remaining days are counted from that anchor.",
+    },
+    {
+      question: "Are leap years and timezones considered?",
+      answer:
+        "Leap years are handled exactly. Timezones and daylight saving do not affect the result because dates are treated as civil calendar dates.",
+    },
+  ]}
+  related={["days-between-dates", "date-calculator", "add-days"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="dd-start" class="field-label">Start date</label>
+        <input id="dd-start" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="dd-end" class="field-label">End date</label>
+        <input id="dd-end" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+    </div>
+    <p id="dd-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Result">
+    <div id="dd-empty" class="result-box">
+      <p class="result-label">Difference</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Pick two dates to see the difference between them.
+      </p>
+    </div>
+    <div id="dd-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Calendar difference</p>
+            <p id="dd-out-lead" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">--</p>
+            <p id="dd-out-note" class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-muted"></p>
+          </div>
+          <CopyButton target="#dd-copy-summary" label="Copy result" />
+        </div>
+        <p id="dd-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="result-stat">
+          <dt class="result-label">Total days</dt>
+          <dd id="dd-out-days" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Weeks + days</dt>
+          <dd id="dd-out-weeks" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Total hours</dt>
+          <dd id="dd-out-hours" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Total minutes</dt>
+          <dd id="dd-out-minutes" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { calendarSpan, compareDates, diffDays, formatCivilDate, parseISODate, type DateParts } from "../lib/date-math";
+  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+
+  const startInput = byId<HTMLInputElement>("dd-start");
+  const endInput = byId<HTMLInputElement>("dd-end");
+  const errorEl = byId("dd-error");
+  const empty = byId("dd-empty");
+  const valid = byId("dd-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function plural(count: number, unit: string): string {
+    return `${count.toLocaleString("en-US")} ${unit}${count === 1 ? "" : "s"}`;
+  }
+
+  function calculate() {
+    if (!startInput || !endInput) return;
+    setError(null);
+    setInvalid(startInput, false);
+    setInvalid(endInput, false);
+
+    if (!startInput.value || !endInput.value) {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+
+    const start = parseISODate(startInput.value);
+    const end = parseISODate(endInput.value);
+    if (!start) {
+      setInvalid(startInput, true);
+      setError("The start date isn't valid.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    if (!end) {
+      setInvalid(endInput, true);
+      setError("The end date isn't valid.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+
+    let from: DateParts = start;
+    let to: DateParts = end;
+    let swapped = false;
+    if (compareDates(start, end) > 0) {
+      from = end;
+      to = start;
+      swapped = true;
+    }
+
+    const span = calendarSpan(from, to)!;
+    const totalDays = Math.abs(diffDays(start, end));
+    const weeks = Math.floor(totalDays / 7);
+    const remDays = totalDays % 7;
+
+    const parts: string[] = [];
+    if (span.years > 0) parts.push(plural(span.years, "year"));
+    if (span.months > 0) parts.push(plural(span.months, "month"));
+    if (span.days > 0 || parts.length === 0) parts.push(plural(span.days, "day"));
+
+    setText(byId("dd-out-lead"), parts.join(", "));
+    setText(
+      byId("dd-out-note"),
+      swapped
+        ? `The end date was earlier than the start date, so the dates were swapped. Span: ${formatCivilDate(from, { day: "numeric", month: "short", year: "numeric" })} → ${formatCivilDate(to, { day: "numeric", month: "short", year: "numeric" })}.`
+        : `From ${formatCivilDate(from, { day: "numeric", month: "short", year: "numeric" })} to ${formatCivilDate(to, { day: "numeric", month: "short", year: "numeric" })}.`,
+    );
+    setText(byId("dd-out-days"), totalDays.toLocaleString("en-US"));
+    setText(byId("dd-out-weeks"), `${weeks.toLocaleString("en-US")} weeks ${remDays} day${remDays === 1 ? "" : "s"}`);
+    setText(byId("dd-out-hours"), (totalDays * 24).toLocaleString("en-US"));
+    setText(byId("dd-out-minutes"), (totalDays * 24 * 60).toLocaleString("en-US"));
+    setText(byId("dd-copy-summary"), `${parts.join(", ")} — ${totalDays.toLocaleString("en-US")} total days.`);
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  startInput?.addEventListener("input", calculate);
+  endInput?.addEventListener("input", calculate);
+  if (startInput && !startInput.value) startInput.value = localISODate();
+  if (endInput && !endInput.value) endInput.value = localISODate();
+  if (startInput && endInput && startInput.value === endInput.value) {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 30);
+    endInput.value = localISODate(tomorrow);
+  }
+  calculate();
+</script>

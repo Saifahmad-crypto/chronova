@@ -1,0 +1,149 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="milliseconds-converter"
+  seoTitle="Milliseconds Converter — ms to Seconds, Minutes, Hours &amp; Days"
+  seoDescription="Convert milliseconds into seconds, minutes, hours, days, and weeks, with a readable duration breakdown such as days, hours, minutes, and seconds."
+  intro="Convert a value in milliseconds into every common time unit. Enter milliseconds to see the equivalent in seconds, minutes, hours, days, and weeks, plus a human-readable breakdown of days, hours, minutes, seconds, and milliseconds."
+  howTo={[
+    "Enter a number of milliseconds (for example 3600000).",
+    "Read the equivalent values in seconds, minutes, hours, days, and weeks.",
+    "Use the breakdown to read the duration in plain language.",
+  ]}
+  faqs={[
+    {
+      question: "How many milliseconds are in a second?",
+      answer: "There are 1,000 milliseconds in a second, 60,000 in a minute, 3,600,000 in an hour, and 86,400,000 in a day.",
+    },
+    {
+      question: "Does it handle negative values?",
+      answer: "Yes, negative durations are shown with a minus sign on the totals, while the breakdown uses the absolute value.",
+    },
+    {
+      question: "Can I convert in the other direction?",
+      answer: "For converting between arbitrary units like hours to weeks, use the Time Unit Converter tool.",
+    },
+  ]}
+  related={["time-unit-converter", "time-duration-calculator", "timestamp-to-date"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="ms-input" class="field-label">Milliseconds</label>
+        <input id="ms-input" type="number" class="input" step="any" inputmode="decimal" placeholder="e.g. 3600000" />
+      </div>
+      <button type="button" id="ms-now" class="btn-secondary">Use Unix ms now</button>
+    </div>
+    <p id="ms-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Milliseconds conversion">
+    <div id="ms-empty" class="result-box">
+      <p class="result-label">Conversion</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a number of milliseconds to convert it.</p>
+    </div>
+    <div id="ms-valid" hidden>
+      <div class="result-box">
+        <p class="result-label">Human-readable duration</p>
+        <p id="ms-out-human" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">--</p>
+        <p id="ms-out-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div class="result-stat">
+          <dt class="result-label">Seconds</dt>
+          <dd id="ms-out-s" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Minutes</dt>
+          <dd id="ms-out-min" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Hours</dt>
+          <dd id="ms-out-h" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Days</dt>
+          <dd id="ms-out-d" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Weeks</dt>
+          <dd id="ms-out-w" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId, setInvalid, setText } from "../lib/tool-ui";
+
+  const input = byId<HTMLInputElement>("ms-input");
+  const nowBtn = byId<HTMLButtonElement>("ms-now");
+  const errorEl = byId("ms-error");
+  const empty = byId("ms-empty");
+  const valid = byId("ms-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function humanize(ms: number): string {
+    let remaining = Math.abs(ms);
+    const days = Math.floor(remaining / 86_400_000);
+    remaining -= days * 86_400_000;
+    const hours = Math.floor(remaining / 3_600_000);
+    remaining -= hours * 3_600_000;
+    const minutes = Math.floor(remaining / 60_000);
+    remaining -= minutes * 60_000;
+    const seconds = Math.floor(remaining / 1000);
+    const millis = Math.round(remaining - seconds * 1000);
+    const parts: string[] = [];
+    if (days) parts.push(`${days}d`);
+    if (hours) parts.push(`${hours}h`);
+    if (minutes) parts.push(`${minutes}m`);
+    if (seconds) parts.push(`${seconds}s`);
+    if (millis) parts.push(`${millis}ms`);
+    if (parts.length === 0) return "0ms";
+    return `${ms < 0 ? "−" : ""}${parts.join(" ")}`;
+  }
+
+  function calculate() {
+    if (!input) return;
+    setError(null);
+    setInvalid(input, false);
+    if (input.value.trim() === "") {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const value = Number(input.value);
+    if (!Number.isFinite(value)) {
+      setInvalid(input, true);
+      setError("Enter a valid number of milliseconds.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    setText(byId("ms-out-human"), humanize(value));
+    setText(byId("ms-out-note"), `${value.toLocaleString("en-US")} milliseconds`);
+    setText(byId("ms-out-s"), (value / 1000).toLocaleString("en-US", { maximumFractionDigits: 6 }));
+    setText(byId("ms-out-min"), (value / 60_000).toLocaleString("en-US", { maximumFractionDigits: 6 }));
+    setText(byId("ms-out-h"), (value / 3_600_000).toLocaleString("en-US", { maximumFractionDigits: 6 }));
+    setText(byId("ms-out-d"), (value / 86_400_000).toLocaleString("en-US", { maximumFractionDigits: 6 }));
+    setText(byId("ms-out-w"), (value / 604_800_000).toLocaleString("en-US", { maximumFractionDigits: 6 }));
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  input?.addEventListener("input", calculate);
+  nowBtn?.addEventListener("click", () => {
+    if (input) input.value = String(Date.now());
+    calculate();
+  });
+  if (input && !input.value) input.value = "3600000";
+  calculate();
+</script>

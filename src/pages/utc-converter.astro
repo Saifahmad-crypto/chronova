@@ -1,0 +1,174 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import ZoneSelect from "@/components/ZoneSelect.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="utc-converter"
+  seoTitle="UTC Converter — Convert Local Time to UTC and Back"
+  seoDescription="Convert a local date and time in any IANA timezone to Coordinated Universal Time (UTC), with daylight saving handled automatically and a copyable ISO 8601 result."
+  intro="Convert any local wall-clock time to Coordinated Universal Time. Choose the source timezone (it defaults to your browser's timezone), pick a date and time, and see the equivalent UTC date and time — with daylight saving transitions handled correctly."
+  howTo={[
+    "Pick the source timezone — your browser's timezone is selected automatically.",
+    "Enter the local date and time you want to convert.",
+    "Read the UTC equivalent and copy the ISO 8601 timestamp if needed.",
+  ]}
+  faqs={[
+    {
+      question: "Does this account for daylight saving time?",
+      answer:
+        "Yes. Offsets are resolved for the exact date using the IANA timezone database built into your browser, so summer and winter times are handled automatically.",
+    },
+    {
+      question: "What if my time falls in a daylight saving gap or overlap?",
+      answer:
+        "If the time is skipped (spring forward), the tool tells you it does not exist. If it occurs twice (fall back), both possible UTC times are shown so you can pick the right one.",
+    },
+    {
+      question: "What format is the UTC result in?",
+      answer:
+        "It is shown as a readable UTC date and time and as an ISO 8601 string ending in Z, which is the standard way to represent UTC instants.",
+    },
+  ]}
+  related={["timezone-converter", "utc-offset-finder", "timezone-search"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="uc-zone" class="field-label">Source timezone</label>
+        <ZoneSelect id="uc-zone" selected="UTC" />
+      </div>
+      <div>
+        <label for="uc-dt" class="field-label">Local date &amp; time</label>
+        <input id="uc-dt" type="datetime-local" class="input" />
+      </div>
+    </div>
+    <p id="uc-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="UTC result">
+    <div id="uc-empty" class="result-box">
+      <p class="result-label">UTC time</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Choose a timezone and enter a local date and time to convert it to UTC.
+      </p>
+    </div>
+    <div id="uc-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Coordinated Universal Time (UTC)</p>
+            <p id="uc-out-utc" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">--</p>
+            <p id="uc-out-iso" class="mt-2 font-mono text-sm text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#uc-copy-summary" label="Copy ISO" />
+        </div>
+        <p id="uc-copy-summary" class="sr-only"></p>
+        <p id="uc-out-note" class="mt-3 text-sm leading-relaxed text-ink-muted"></p>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { formatZoneLabel, getLocalTimeZone, resolveWallTime } from "../lib/timezone";
+  import { byId, localDateTimeValue, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+
+  const zoneSelect = byId<HTMLSelectElement>("uc-zone");
+  const dtInput = byId<HTMLInputElement>("uc-dt");
+  const errorEl = byId("uc-error");
+  const empty = byId("uc-empty");
+  const valid = byId("uc-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function showEmpty() {
+    if (empty) empty.hidden = false;
+    if (valid) valid.hidden = true;
+  }
+
+  function calculate() {
+    if (!zoneSelect || !dtInput) return;
+    setError(null);
+    setInvalid(dtInput, false);
+    if (!dtInput.value) {
+      showEmpty();
+      return;
+    }
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(dtInput.value);
+    if (!match) {
+      setInvalid(dtInput, true);
+      setError("Enter a valid date and time.");
+      showEmpty();
+      return;
+    }
+    const input = {
+      year: Number(match[1]),
+      month: Number(match[2]),
+      day: Number(match[3]),
+      hour: Number(match[4]),
+      minute: Number(match[5]),
+    };
+    const fromZone = zoneSelect.value || "UTC";
+    let resolution;
+    try {
+      resolution = resolveWallTime(input, fromZone);
+    } catch {
+      setError("That date and time is out of the supported range.");
+      showEmpty();
+      return;
+    }
+
+    if (resolution.status === "nonexistent") {
+      setError("That local time doesn't exist in this timezone — clocks jump forward over it for daylight saving.");
+      showEmpty();
+      return;
+    }
+
+    const build = (instant: Date, offsetMinutes: number) => {
+      const pad = (value: number) => String(value).padStart(2, "0");
+      const utcText = `${instant.getUTCFullYear()}-${pad(instant.getUTCMonth() + 1)}-${pad(instant.getUTCDate())} ${pad(instant.getUTCHours())}:${pad(instant.getUTCMinutes())}:${pad(instant.getUTCSeconds())} UTC`;
+      const sign = offsetMinutes >= 0 ? "+" : "-";
+      const abs = Math.abs(offsetMinutes);
+      const offsetLabel = `UTC${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+      return { utcText, iso: instant.toISOString(), offsetLabel };
+    };
+
+    if (resolution.status === "ambiguous") {
+      const lines = resolution.candidates.map((candidate) => {
+        const info = build(candidate.date, candidate.offsetMinutes);
+        return `${info.utcText} (${info.offsetLabel})`;
+      });
+      setText(byId("uc-out-utc"), lines[0]);
+      setText(byId("uc-out-iso"), resolution.candidates[0].date.toISOString());
+      setText(byId("uc-copy-summary"), resolution.candidates[0].date.toISOString());
+      setText(
+        byId("uc-out-note"),
+        `This local time occurs twice because daylight saving ends. The two possible UTC times are: ${lines.join(" or ")}.`,
+      );
+    } else {
+      const info = build(resolution.date, resolution.offsetMinutes);
+      setText(byId("uc-out-utc"), info.utcText);
+      setText(byId("uc-out-iso"), info.iso);
+      setText(byId("uc-copy-summary"), info.iso);
+      setText(
+        byId("uc-out-note"),
+        `${formatZoneLabel(fromZone)} is ${info.offsetLabel} on this date.`,
+      );
+    }
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  zoneSelect?.addEventListener("change", calculate);
+  dtInput?.addEventListener("input", calculate);
+
+  if (zoneSelect) setSelectValue(zoneSelect, getLocalTimeZone());
+  if (dtInput && !dtInput.value) dtInput.value = localDateTimeValue(new Date());
+  calculate();
+</script>

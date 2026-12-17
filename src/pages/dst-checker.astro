@@ -1,0 +1,163 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import ZoneSelect from "@/components/ZoneSelect.astro";
+---
+
+<ToolLayout
+  slug="dst-checker"
+  seoTitle="DST Checker — Daylight Saving Time Transitions &amp; Status"
+  seoDescription="Check whether a timezone observes daylight saving time, see its transition dates for any year, and find out if DST is currently active."
+  intro="Check daylight saving time for any IANA timezone and year. The tool scans the year to find the exact dates when clocks change, shows the offset before and after each transition, and tells you whether DST is active right now."
+  howTo={[
+    "Select a timezone and a year.",
+    "See whether the zone observes daylight saving time at all.",
+    "Review the transition dates and whether DST is currently active.",
+  ]}
+  faqs={[
+    {
+      question: "How are transition dates found?",
+      answer:
+        "The tool samples the timezone's UTC offset at midday UTC for every day of the year. Any day where the offset differs from the previous day is reported as a transition date.",
+    },
+    {
+      question: "Why do some zones show no transitions?",
+      answer:
+        "Many regions near the equator or that have abolished daylight saving do not change their clocks, so their offset stays constant all year.",
+    },
+    {
+      question: "Are the exact transition hours shown?",
+      answer:
+        "The tool reports the transition date and the offset change (for example UTC+1 to UTC+2). The precise hour varies by zone and is typically 01:00–03:00 local time.",
+    },
+  ]}
+  related={["utc-offset-finder", "timezone-search", "utc-converter"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="dst-zone" class="field-label">Timezone</label>
+        <ZoneSelect id="dst-zone" selected="America/New_York" />
+      </div>
+      <div>
+        <label for="dst-year" class="field-label">Year</label>
+        <input id="dst-year" type="number" class="input" min="1970" max="9999" step="1" inputmode="numeric" />
+      </div>
+    </div>
+    <p id="dst-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="DST result">
+    <div id="dst-valid">
+      <div class="result-box">
+        <p class="result-label">Daylight saving time</p>
+        <p id="dst-out-title" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">--</p>
+        <p id="dst-out-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
+      </div>
+      <div class="panel mt-4">
+        <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Transitions in <span id="dst-out-year"></span></h2>
+        <ul id="dst-out-list" class="mt-3 space-y-2"></ul>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { formatCivilDate, parseISODate } from "../lib/date-math";
+  import { formatOffsetLabel, formatZoneLabel, getOffsetMinutes, getLocalTimeZone } from "../lib/timezone";
+  import { byId, el, readInteger, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+
+  const zoneSelect = byId<HTMLSelectElement>("dst-zone");
+  const yearInput = byId<HTMLInputElement>("dst-year");
+  const errorEl = byId("dst-error");
+  const listEl = byId("dst-out-list");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  type Transition = { iso: string; fromOffset: number; toOffset: number };
+
+  function transitionsInYear(zone: string, year: number): Transition[] {
+    const result: Transition[] = [];
+    const start = Date.UTC(year, 0, 1, 12, 0, 0);
+    const end = Date.UTC(year, 11, 31, 12, 0, 0);
+    const dayMs = 86_400_000;
+    let previous = getOffsetMinutes(new Date(start), zone);
+    for (let t = start + dayMs; t <= end; t += dayMs) {
+      const current = getOffsetMinutes(new Date(t), zone);
+      if (current !== previous) {
+        result.push({ iso: new Date(t).toISOString().slice(0, 10), fromOffset: previous, toOffset: current });
+        previous = current;
+      }
+    }
+    return result;
+  }
+
+  function calculate() {
+    if (!zoneSelect || !yearInput) return;
+    setError(null);
+    setInvalid(yearInput, false);
+    const year = readInteger(yearInput);
+    if (year === null || year < 1970 || year > 9999) {
+      setInvalid(yearInput, true);
+      setError("Enter a year between 1970 and 9999.");
+      return;
+    }
+    const zone = zoneSelect.value || "UTC";
+    const transitions = transitionsInYear(zone, year);
+    const now = new Date();
+    const currentOffset = getOffsetMinutes(now, zone);
+    const jan = getOffsetMinutes(new Date(Date.UTC(year, 0, 15, 12)), zone);
+    const jul = getOffsetMinutes(new Date(Date.UTC(year, 6, 15, 12)), zone);
+    const observes = transitions.length > 0 || jan !== jul;
+    const currentYear = now.getFullYear();
+    const standardOffset = observes ? Math.min(jan, jul) : currentOffset;
+    const isDstNow = observes && currentOffset !== standardOffset;
+
+    setText(
+      byId("dst-out-title"),
+      observes
+        ? `${formatZoneLabel(zone)} observes daylight saving time in ${year}`
+        : `${formatZoneLabel(zone)} does not observe daylight saving time in ${year}`,
+    );
+    setText(
+      byId("dst-out-lead"),
+      observes
+        ? `Clocks change ${transitions.length} time${transitions.length === 1 ? "" : "s"} in ${year}. ${year === currentYear ? `Right now the zone is on ${formatOffsetLabel(currentOffset)} (${isDstNow ? "daylight saving time" : "standard time"}).` : `Standard offset: ${formatOffsetLabel(standardOffset)}.`}`
+        : `The offset stays constant at ${formatOffsetLabel(currentOffset)} for the whole year${year === currentYear ? " and right now" : ""}.`,
+    );
+    setText(byId("dst-out-year"), String(year));
+
+    if (listEl) {
+      listEl.replaceChildren();
+      if (transitions.length === 0) {
+        listEl.append(el("li", "text-sm text-ink-secondary", "No offset changes detected in this year."));
+      } else {
+        for (const transition of transitions) {
+          const parts = parseISODate(transition.iso);
+          const dateLabel = parts
+            ? formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+            : transition.iso;
+          const item = el("li", "flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface px-3.5 py-2.5");
+          item.append(el("span", "text-sm font-medium text-ink", dateLabel));
+          item.append(
+            el(
+              "span",
+              "text-xs font-medium text-ink-secondary tabular-nums",
+              `${formatOffsetLabel(transition.fromOffset)} → ${formatOffsetLabel(transition.toOffset)} (${transition.toOffset > transition.fromOffset ? "+1 hour, spring forward" : "-1 hour, fall back"})`,
+            ),
+          );
+          listEl.append(item);
+        }
+      }
+    }
+  }
+
+  zoneSelect?.addEventListener("change", calculate);
+  yearInput?.addEventListener("input", calculate);
+  if (zoneSelect) setSelectValue(zoneSelect, getLocalTimeZone());
+  if (yearInput && !yearInput.value) yearInput.value = String(new Date().getFullYear());
+  calculate();
+</script>

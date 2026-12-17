@@ -1,0 +1,145 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="discord-timestamp-generator"
+  seoTitle="Discord Timestamp Generator — Copy-Ready &lt;t:...&gt; Markup"
+  seoDescription="Generate Discord timestamp markup in every format (short time, long time, dates, full, relative) for any date and time, ready to copy."
+  intro="Create Discord timestamp markup for any date and time. Pick when something happens in your local time and get every Discord timestamp format — short time, long time, short and long dates, full date-time, and relative — each as a one-click copyable <t:…> tag."
+  howTo={[
+    "Pick the date and time you want to reference — it uses your local timezone.",
+    "Choose or adjust the moment with the date and time fields.",
+    "Copy the Discord markup format you need from the list.",
+  ]}
+  faqs={[
+    {
+      question: "How does Discord timestamp markup work?",
+      answer:
+        "Discord uses <t:UNIX:F> where UNIX is the number of seconds since 1 January 1970 UTC and F is an optional format letter. Discord renders it in each viewer's local timezone automatically.",
+    },
+    {
+      question: "What do the format letters mean?",
+      answer:
+        "t = short time, T = long time, d = short date, D = long date, f = short date/time, F = long date/time, R = relative time. Leaving the letter out uses the default short date/time.",
+    },
+    {
+      question: "Is the time I enter local to me?",
+      answer:
+        "Yes. The date and time picker uses your browser's local timezone and converts it to the UTC Unix timestamp Discord expects.",
+    },
+  ]}
+  related={["event-countdown", "shareable-event-time", "date-to-timestamp"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="dtg-dt" class="field-label">Date &amp; time (your local timezone)</label>
+        <input id="dtg-dt" type="datetime-local" class="input" />
+      </div>
+      <button type="button" id="dtg-now" class="btn-secondary">In 1 hour</button>
+    </div>
+    <p id="dtg-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Discord timestamps">
+    <div id="dtg-empty" class="result-box">
+      <p class="result-label">Discord timestamps</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Pick a date and time to generate Discord timestamp markup.</p>
+    </div>
+    <div id="dtg-valid" hidden>
+      <div class="result-box">
+        <p class="result-label">Unix timestamp</p>
+        <p id="dtg-out-unix" class="mt-1.5 font-mono text-lg font-semibold text-ink tabular-nums"></p>
+        <p id="dtg-out-lead" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+      </div>
+      <div class="panel mt-4">
+        <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Formats</h2>
+        <ul id="dtg-list" class="mt-3 space-y-2"></ul>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId, el, localDateTimeValue, setInvalid, setText } from "../lib/tool-ui";
+
+  const dtInput = byId<HTMLInputElement>("dtg-dt");
+  const nowBtn = byId<HTMLButtonElement>("dtg-now");
+  const errorEl = byId("dtg-error");
+  const empty = byId("dtg-empty");
+  const valid = byId("dtg-valid");
+  const listEl = byId("dtg-list");
+
+  const FORMATS: Array<{ code: string; label: string }> = [
+    { code: "", label: "Default (short date & time)" },
+    { code: "t", label: "Short time" },
+    { code: "T", label: "Long time" },
+    { code: "d", label: "Short date" },
+    { code: "D", label: "Long date" },
+    { code: "f", label: "Short date & time" },
+    { code: "F", label: "Long date & time" },
+    { code: "R", label: "Relative" },
+  ];
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function calculate() {
+    if (!dtInput) return;
+    setError(null);
+    setInvalid(dtInput, false);
+    if (!dtInput.value) {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const instant = new Date(dtInput.value);
+    if (!Number.isFinite(instant.getTime())) {
+      setInvalid(dtInput, true);
+      setError("Enter a valid date and time.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const unix = Math.floor(instant.getTime() / 1000);
+    setText(byId("dtg-out-unix"), String(unix));
+    setText(
+      byId("dtg-out-lead"),
+      `${instant.toLocaleString()} — this is ${unix} seconds since the Unix epoch.`,
+    );
+    if (listEl) {
+      listEl.replaceChildren();
+      for (const format of FORMATS) {
+        const markup = `<t:${unix}${format.code ? `:${format.code}` : ""}>`;
+        const row = el("li", "flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface px-3.5 py-2.5");
+        const left = el("div", "min-w-0");
+        left.append(el("p", "text-xs text-ink-muted", format.label));
+        left.append(el("code", "block break-all font-mono text-sm text-ink", markup));
+        const copy = document.createElement("button");
+        copy.type = "button";
+        copy.className = "btn-secondary px-2.5 py-1.5 text-xs";
+        copy.dataset.copyValue = markup;
+        const label = document.createElement("span");
+        label.dataset.copyLabel = "";
+        label.textContent = "Copy";
+        copy.append(label);
+        row.append(left, copy);
+        listEl.append(row);
+      }
+    }
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  dtInput?.addEventListener("input", calculate);
+  nowBtn?.addEventListener("click", () => {
+    if (dtInput) dtInput.value = localDateTimeValue(new Date(Date.now() + 3600_000));
+    calculate();
+  });
+  if (dtInput && !dtInput.value) dtInput.value = localDateTimeValue(new Date(Date.now() + 3600_000));
+  calculate();
+</script>

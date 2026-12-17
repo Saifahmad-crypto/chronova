@@ -1,0 +1,149 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="time-format-converter"
+  seoTitle="Time Format Converter — 12-Hour ↔ 24-Hour Time"
+  seoDescription="Convert times between 12-hour (AM/PM) and 24-hour formats, including seconds, with instant validation and copyable output."
+  intro="Convert a time between 12-hour and 24-hour formats. Type a time such as 3:45 PM or 15:45 (seconds optional) to see it in both formats, or use the time picker. Useful for schedules, timestamps, and anything that needs consistent time notation."
+  howTo={[
+    "Type a time like 3:45 PM, 15:45, or 09:30:15 — or use the time picker.",
+    "Read the converted 24-hour and 12-hour versions.",
+    "Copy whichever format you need.",
+  ]}
+  faqs={[
+    {
+      question: "How are midnight and noon written?",
+      answer:
+        "Midnight is 00:00 in 24-hour time and 12:00 AM in 12-hour time. Noon is 12:00 in both, written as 12:00 PM.",
+    },
+    {
+      question: "Do I need to include AM/PM?",
+      answer:
+        "If you omit AM/PM, the input is read as 24-hour time, so 15:45 means 3:45 PM. With AM/PM, it is read as 12-hour time.",
+    },
+    {
+      question: "Are seconds supported?",
+      answer: "Yes, both formats accept optional seconds, for example 3:45:30 PM or 15:45:30.",
+    },
+  ]}
+  related={["time-duration-calculator", "utc-converter", "time-unit-converter"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="tfc-input" class="field-label">Time</label>
+        <input id="tfc-input" type="text" class="input" placeholder="e.g. 3:45 PM or 15:45" autocomplete="off" />
+      </div>
+      <button type="button" id="tfc-now" class="btn-secondary">Use current time</button>
+    </div>
+    <p id="tfc-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Converted time">
+    <div id="tfc-empty" class="result-box">
+      <p class="result-label">Converted time</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a time to convert between 12-hour and 24-hour formats.</p>
+    </div>
+    <div id="tfc-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">24-hour format</p>
+            <p id="tfc-out-24" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">--</p>
+            <p id="tfc-out-12" class="mt-2 text-xl font-semibold text-accent-strong tabular-nums"></p>
+          </div>
+          <CopyButton target="#tfc-copy-summary" label="Copy result" />
+        </div>
+        <p id="tfc-copy-summary" class="sr-only"></p>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId, setInvalid, setText } from "../lib/tool-ui";
+
+  const input = byId<HTMLInputElement>("tfc-input");
+  const nowBtn = byId<HTMLButtonElement>("tfc-now");
+  const errorEl = byId("tfc-error");
+  const empty = byId("tfc-empty");
+  const valid = byId("tfc-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  function parse(value: string): { hour: number; minute: number; second: number } | null {
+    const text = value.trim().toLowerCase().replace(/\s+/g, " ");
+    const twelve = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)$/.exec(text);
+    if (twelve) {
+      let hour = Number(twelve[1]);
+      const minute = Number(twelve[2]);
+      const second = twelve[3] ? Number(twelve[3]) : 0;
+      if (hour < 1 || hour > 12 || minute > 59 || second > 59) return null;
+      const isPm = twelve[4] === "pm";
+      if (hour === 12) hour = 0;
+      if (isPm) hour += 12;
+      return { hour, minute, second };
+    }
+    const twentyFour = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(text);
+    if (twentyFour) {
+      const hour = Number(twentyFour[1]);
+      const minute = Number(twentyFour[2]);
+      const second = twentyFour[3] ? Number(twentyFour[3]) : 0;
+      if (hour > 23 || minute > 59 || second > 59) return null;
+      return { hour, minute, second };
+    }
+    return null;
+  }
+
+  function to12(hour: number, minute: number, second: number): string {
+    const suffix = hour >= 12 ? "PM" : "AM";
+    const h = hour % 12 === 0 ? 12 : hour % 12;
+    return `${h}:${pad(minute)}${second ? `:${pad(second)}` : ""} ${suffix}`;
+  }
+
+  function calculate() {
+    if (!input) return;
+    setError(null);
+    setInvalid(input, false);
+    if (input.value.trim() === "") {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const parsed = parse(input.value);
+    if (!parsed) {
+      setInvalid(input, true);
+      setError("Enter a valid time, like 3:45 PM or 15:45 (seconds optional).");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const { hour, minute, second } = parsed;
+    const time24 = `${pad(hour)}:${pad(minute)}${second ? `:${pad(second)}` : ""}`;
+    const time12 = to12(hour, minute, second);
+    setText(byId("tfc-out-24"), time24);
+    setText(byId("tfc-out-12"), time12);
+    setText(byId("tfc-copy-summary"), `${time24} (24-hour) = ${time12} (12-hour)`);
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  input?.addEventListener("input", calculate);
+  nowBtn?.addEventListener("click", () => {
+    if (!input) return;
+    const now = new Date();
+    input.value = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    calculate();
+  });
+  if (input && !input.value) input.value = "15:45";
+  calculate();
+</script>

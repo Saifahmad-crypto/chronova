@@ -1,0 +1,223 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="calendar-week-converter"
+  seoTitle="Calendar Week Converter — Date ↔ ISO Week Number"
+  seoDescription="Convert a date to its ISO week number and week-year, or convert an ISO week number and year back to the Monday–Sunday date range."
+  intro="Convert between calendar dates and ISO week numbers in both directions. Enter a date to get its ISO week and week-year, or enter a week number and year to get the exact Monday-to-Sunday date range for that week."
+  howTo={[
+    "To convert a date: pick a date in the first panel to see its ISO week number and week-year.",
+    "To convert a week: enter a week number and year in the second panel to get its date range.",
+    "Weeks follow ISO 8601 — Monday to Sunday, with week 1 containing the first Thursday.",
+  ]}
+  faqs={[
+    {
+      question: "What is ISO week numbering?",
+      answer:
+        "ISO 8601 weeks start on Monday. Week 1 is the week containing the first Thursday of the year (equivalently, 4 January). Weeks are numbered 1 to 52 or 53.",
+    },
+    {
+      question: "How do I convert a week number back to dates?",
+      answer:
+        "The converter finds the Monday of week 1 for that week-year and adds the required number of weeks, then shows the Monday and Sunday bounding the week.",
+    },
+    {
+      question: "What range of week numbers is valid?",
+      answer:
+        "Week numbers run from 1 to 53. Whether week 53 exists depends on the year — the converter checks this and shows an error for invalid week 53 entries.",
+    },
+  ]}
+  related={["week-number", "day-of-week", "yearly-calendar"]}
+>
+  <div class="grid gap-5 lg:grid-cols-2">
+    <div>
+      <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Date → ISO week</h2>
+      <div class="panel mt-3">
+        <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+          <div>
+            <label for="cwc-date" class="field-label">Date</label>
+            <input id="cwc-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+          </div>
+          <button type="button" id="cwc-today" class="btn-secondary">Today</button>
+        </div>
+        <p id="cwc-date-error" class="field-error" role="alert" hidden></p>
+      </div>
+      <div id="cwc-date-empty" class="result-box mt-3">
+        <p class="result-label">ISO week</p>
+        <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Pick a date to see its ISO week.</p>
+      </div>
+      <div id="cwc-date-valid" class="result-box mt-3" hidden>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">ISO week</p>
+            <p id="cwc-out-week" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">--</p>
+            <p id="cwc-out-range" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#cwc-copy-date" label="Copy" />
+        </div>
+        <p id="cwc-copy-date" class="sr-only"></p>
+      </div>
+    </div>
+
+    <div>
+      <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">ISO week → date</h2>
+      <div class="panel mt-3">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label for="cwc-week" class="field-label">Week number</label>
+            <input id="cwc-week" type="number" class="input" min="1" max="53" step="1" inputmode="numeric" placeholder="e.g. 1" />
+          </div>
+          <div>
+            <label for="cwc-year" class="field-label">Week-year</label>
+            <input id="cwc-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder="e.g. 2026" />
+          </div>
+        </div>
+        <p id="cwc-week-error" class="field-error" role="alert" hidden></p>
+      </div>
+      <div id="cwc-week-empty" class="result-box mt-3">
+        <p class="result-label">Date range</p>
+        <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a week number and year to see its dates.</p>
+      </div>
+      <div id="cwc-week-valid" class="result-box mt-3" hidden>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Week range</p>
+            <p id="cwc-out-daterange" class="mt-1.5 text-xl font-semibold tracking-[-0.02em] text-ink sm:text-2xl">--</p>
+            <p id="cwc-out-weekyear" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#cwc-copy-week" label="Copy" />
+        </div>
+        <p id="cwc-copy-week" class="sr-only"></p>
+      </div>
+    </div>
+  </div>
+</ToolLayout>
+
+<script>
+  import {
+    addDays,
+    formatCivilDate,
+    isoWeek,
+    isoWeekRange,
+    parseISODate,
+    type DateParts,
+  } from "../lib/date-math";
+  import { byId, localISODate, readInteger, setInvalid, setText } from "../lib/tool-ui";
+
+  const dateInput = byId<HTMLInputElement>("cwc-date");
+  const todayBtn = byId<HTMLButtonElement>("cwc-today");
+  const dateError = byId("cwc-date-error");
+  const dateEmpty = byId("cwc-date-empty");
+  const dateValid = byId("cwc-date-valid");
+
+  const weekInput = byId<HTMLInputElement>("cwc-week");
+  const yearInput = byId<HTMLInputElement>("cwc-year");
+  const weekError = byId("cwc-week-error");
+  const weekEmpty = byId("cwc-week-empty");
+  const weekValid = byId("cwc-week-valid");
+
+  const longDate = (parts: DateParts) =>
+    formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  function setErr(target: HTMLElement | null, message: string | null) {
+    if (!target) return;
+    target.textContent = message ?? "";
+    target.hidden = !message;
+  }
+
+  function convertDate() {
+    if (!dateInput) return;
+    setErr(dateError, null);
+    setInvalid(dateInput, false);
+    if (!dateInput.value) {
+      if (dateEmpty) dateEmpty.hidden = false;
+      if (dateValid) dateValid.hidden = true;
+      return;
+    }
+    const date = parseISODate(dateInput.value);
+    if (!date) {
+      setInvalid(dateInput, true);
+      setErr(dateError, "That date isn't valid.");
+      if (dateEmpty) dateEmpty.hidden = false;
+      if (dateValid) dateValid.hidden = true;
+      return;
+    }
+    const { week, year } = isoWeek(date);
+    const range = isoWeekRange(date);
+    setText(byId("cwc-out-week"), `Week ${week}, ${year}`);
+    setText(byId("cwc-out-range"), `${longDate(range.start)} to ${longDate(range.end)}`);
+    setText(byId("cwc-copy-date"), `Week ${week} of ${year}: ${longDate(range.start)} to ${longDate(range.end)}`);
+    if (dateEmpty) dateEmpty.hidden = true;
+    if (dateValid) dateValid.hidden = false;
+  }
+
+  function weeksInYear(year: number): number {
+    return isoWeek({ year, month: 12, day: 28 }).week;
+  }
+
+  function convertWeek() {
+    if (!weekInput || !yearInput) return;
+    setErr(weekError, null);
+    setInvalid(weekInput, false);
+    setInvalid(yearInput, false);
+    if (weekInput.value.trim() === "" || yearInput.value.trim() === "") {
+      if (weekEmpty) weekEmpty.hidden = false;
+      if (weekValid) weekValid.hidden = true;
+      return;
+    }
+    const week = readInteger(weekInput);
+    const year = readInteger(yearInput);
+    if (week === null || week < 1 || week > 53) {
+      setInvalid(weekInput, true);
+      setErr(weekError, "Enter a week number from 1 to 53.");
+      if (weekEmpty) weekEmpty.hidden = false;
+      if (weekValid) weekValid.hidden = true;
+      return;
+    }
+    if (year === null || year < 1 || year > 9999) {
+      setInvalid(yearInput, true);
+      setErr(weekError, "Enter a whole year between 1 and 9999.");
+      if (weekEmpty) weekEmpty.hidden = false;
+      if (weekValid) weekValid.hidden = true;
+      return;
+    }
+    const maxWeeks = weeksInYear(year);
+    if (week > maxWeeks) {
+      setInvalid(weekInput, true);
+      setErr(weekError, `${year} has only ${maxWeeks} ISO weeks.`);
+      if (weekEmpty) weekEmpty.hidden = false;
+      if (weekValid) weekValid.hidden = true;
+      return;
+    }
+    const week1Monday = isoWeekRange({ year, month: 1, day: 4 }).start;
+    const monday = addDays(week1Monday, (week - 1) * 7);
+    const sunday = addDays(monday, 6);
+    setText(byId("cwc-out-daterange"), `${longDate(monday)} – ${longDate(sunday)}`);
+    setText(byId("cwc-out-weekyear"), `ISO week ${week} of ${year} · ${maxWeeks} weeks in ${year}`);
+    setText(
+      byId("cwc-copy-week"),
+      `ISO week ${week} of ${year}: ${formatCivilDate(monday, { day: "numeric", month: "long", year: "numeric" })} to ${formatCivilDate(sunday, { day: "numeric", month: "long", year: "numeric" })}`,
+    );
+    if (weekEmpty) weekEmpty.hidden = true;
+    if (weekValid) weekValid.hidden = false;
+  }
+
+  dateInput?.addEventListener("input", convertDate);
+  todayBtn?.addEventListener("click", () => {
+    if (dateInput) dateInput.value = localISODate();
+    convertDate();
+  });
+  weekInput?.addEventListener("input", convertWeek);
+  yearInput?.addEventListener("input", convertWeek);
+
+  if (dateInput && !dateInput.value) dateInput.value = localISODate();
+  const now = new Date();
+  const todayWeek = isoWeek({ year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() });
+  if (weekInput && !weekInput.value) weekInput.value = String(todayWeek.week);
+  if (yearInput && !yearInput.value) yearInput.value = String(todayWeek.year);
+  convertDate();
+  convertWeek();
+</script>

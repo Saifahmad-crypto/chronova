@@ -1,0 +1,186 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import ZoneSelect from "@/components/ZoneSelect.astro";
+---
+
+<ToolLayout
+  slug="meeting-time-converter"
+  seoTitle="Meeting Time Converter — One Time in Many Timezones"
+  seoDescription="Enter a meeting time in one timezone and see it converted into multiple timezones at once, with day shifts and DST handled automatically."
+  intro="Plan meetings across timezones in seconds. Enter the meeting date and time in the organiser's timezone, and see the equivalent local time in every timezone you add — including any day shift and daylight saving adjustments."
+  howTo={[
+    "Enter the meeting date and time and pick the source timezone.",
+    "Add one or more target timezones from the list.",
+    "Read the converted time and date for each target timezone.",
+  ]}
+  faqs={[
+    {
+      question: "How do I read a day shift?",
+      answer:
+        "If the meeting falls on the previous or next day in a target timezone, a +1 or -1 day note is shown next to that time.",
+    },
+    {
+      question: "What if the meeting time is ambiguous during a DST change?",
+      answer:
+        "If the source time occurs twice, the tool notes it and uses the earlier occurrence. Times that do not exist are flagged as invalid.",
+    },
+    {
+      question: "Can I add any timezone?",
+      answer:
+        "Yes — the target timezone list includes popular cities plus the full IANA timezone list.",
+    },
+  ]}
+  related={["meeting-planner", "timezone-converter", "world-time-comparison"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="mtc-dt" class="field-label">Meeting date &amp; time</label>
+        <input id="mtc-dt" type="datetime-local" class="input" />
+      </div>
+      <div>
+        <label for="mtc-zone" class="field-label">Source timezone (organiser)</label>
+        <ZoneSelect id="mtc-zone" selected="UTC" />
+      </div>
+    </div>
+    <p id="mtc-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <div class="panel mt-4">
+    <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Add target timezones</h2>
+    <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div class="flex-1">
+        <label for="mtc-target" class="field-label">Target timezone</label>
+        <ZoneSelect id="mtc-target" selected="Asia/Kolkata" />
+      </div>
+      <button type="button" id="mtc-add" class="btn-secondary">Add timezone</button>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Converted meeting times">
+    <div id="mtc-list" class="grid gap-3 sm:grid-cols-2"></div>
+    <p id="mtc-empty" class="mt-3 text-sm text-ink-secondary">No target timezones yet — add one above.</p>
+  </section>
+</ToolLayout>
+
+<script>
+  import { formatCivilDate, type DateParts } from "../lib/date-math";
+  import {
+    formatOffsetLabel,
+    formatZoneLabel,
+    getLocalTimeZone,
+    getZonedParts,
+    resolveWallTime,
+  } from "../lib/timezone";
+  import { byId, el, localDateTimeValue, setSelectValue } from "../lib/tool-ui";
+
+  const dtInput = byId<HTMLInputElement>("mtc-dt");
+  const sourceZoneSelect = byId<HTMLSelectElement>("mtc-zone");
+  const targetZoneSelect = byId<HTMLSelectElement>("mtc-target");
+  const addBtn = byId<HTMLButtonElement>("mtc-add");
+  const errorEl = byId("mtc-error");
+  const listEl = byId("mtc-list");
+  const emptyEl = byId("mtc-empty");
+
+  let targets: string[] = [];
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function getInstant(): Date | null {
+    if (!dtInput || !sourceZoneSelect) return null;
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(dtInput.value);
+    if (!match) return null;
+    const input = {
+      year: Number(match[1]),
+      month: Number(match[2]),
+      day: Number(match[3]),
+      hour: Number(match[4]),
+      minute: Number(match[5]),
+    };
+    try {
+      const resolution = resolveWallTime(input, sourceZoneSelect.value || "UTC");
+      if (resolution.status === "nonexistent") {
+        setError("That local time doesn't exist in the source timezone (daylight saving gap).");
+        return null;
+      }
+      setError(null);
+      if (resolution.status === "ambiguous") {
+        setError(null);
+        return resolution.candidates[0].date;
+      }
+      return resolution.date;
+    } catch {
+      setError("That date and time is out of range.");
+      return null;
+    }
+  }
+
+  const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  function render() {
+    if (!listEl) return;
+    listEl.replaceChildren();
+    if (emptyEl) emptyEl.hidden = targets.length > 0;
+    if (targets.length === 0) return;
+    const instant = getInstant();
+    if (!instant) return;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const sourceDate = dtInput?.value.slice(0, 10) ?? "";
+    const sourcePartsMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(sourceDate);
+    const sourceCivil: DateParts | null = sourcePartsMatch
+      ? { year: Number(sourcePartsMatch[1]), month: Number(sourcePartsMatch[2]), day: Number(sourcePartsMatch[3]) }
+      : null;
+
+    for (const zone of targets) {
+      const p = getZonedParts(instant, zone);
+      const card = el("div", "rounded-card border border-line bg-surface p-4");
+      const top = el("div", "flex items-start justify-between gap-2");
+      top.append(el("p", "text-sm font-semibold text-ink", formatZoneLabel(zone)));
+      const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Remove");
+      remove.addEventListener("click", () => {
+        targets = targets.filter((item) => item !== zone);
+        render();
+      });
+      top.append(remove);
+      const time = el("p", "mt-2 text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums", `${pad(p.hour)}:${pad(p.minute)}`);
+      const dayParts: DateParts = { year: p.year, month: p.month, day: p.day };
+      const dateLabel = formatCivilDate(dayParts, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+      let dayShift = 0;
+      if (sourceCivil) {
+        const a = Date.UTC(sourceCivil.year, sourceCivil.month - 1, sourceCivil.day);
+        const b = Date.UTC(p.year, p.month - 1, p.day);
+        dayShift = Math.round((b - a) / 86_400_000);
+      }
+      const shiftText = dayShift === 0 ? "" : dayShift > 0 ? ` (+${dayShift} day${dayShift > 1 ? "s" : ""})` : ` (${dayShift} day${dayShift < -1 ? "s" : ""})`;
+      const date = el("p", "mt-1 text-sm text-ink-secondary", `${WEEKDAYS[p.weekday]}, ${dateLabel}${shiftText}`);
+      const offset = el("p", "mt-2 text-[11px] text-ink-muted tabular-nums");
+      offset.textContent = `${zone} · UTC offset ${formatOffsetLabel(getOffsetFor(instant, zone))}`;
+      card.append(top, time, date, offset);
+      listEl.append(card);
+    }
+  }
+
+  function getOffsetFor(instant: Date, zone: string): number {
+    const p = getZonedParts(instant, zone);
+    const asUTC = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+    return Math.round((asUTC - Math.floor(instant.getTime() / 1000) * 1000) / 60000);
+  }
+
+  addBtn?.addEventListener("click", () => {
+    const zone = targetZoneSelect?.value;
+    if (!zone) return;
+    if (!targets.includes(zone)) targets.push(zone);
+    render();
+  });
+  dtInput?.addEventListener("input", render);
+  sourceZoneSelect?.addEventListener("change", render);
+
+  if (sourceZoneSelect) setSelectValue(sourceZoneSelect, getLocalTimeZone());
+  if (dtInput && !dtInput.value) dtInput.value = localDateTimeValue(new Date());
+  targets = ["Asia/Kolkata", "Europe/London", "America/New_York"];
+  render();
+</script>

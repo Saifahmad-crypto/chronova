@@ -1,0 +1,112 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="day-night-clock"
+  seoTitle="Day &amp; Night Clock — Live Local Times Around the World"
+  seoDescription="See local times and day or night status for major cities around the world, updating live every second with accurate IANA timezone data."
+  intro="See at a glance which cities are in daylight and which are in the middle of the night. Each selected city shows its live local time, date, and a day or night indicator, updating every second using accurate IANA timezone data."
+  howTo={[
+    "Tick the cities you want to watch from the list.",
+    "Each card shows the live local time and a Day or Night badge.",
+    "The clock updates every second automatically.",
+  ]}
+  faqs={[
+    {
+      question: "How is day versus night decided?",
+      answer:
+        "For simplicity, the tool treats 06:00–17:59 local time as day and 18:00–05:59 as night. It does not calculate exact sunrise and sunset times for each location.",
+    },
+    {
+      question: "Does it handle daylight saving?",
+      answer:
+        "Yes. Times are resolved from the IANA timezone database at each moment, so DST changes are reflected automatically.",
+    },
+    {
+      question: "Why do some times change while I watch?",
+      answer:
+        "The clock refreshes every second and the date rolls over at each city's local midnight.",
+    },
+  ]}
+  related={["world-clock", "world-time-comparison", "meeting-planner"]}
+>
+  <div class="panel">
+    <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Choose cities</h2>
+    <div id="dnc-picker" class="mt-3 flex flex-wrap gap-2"></div>
+  </div>
+
+  <section class="mt-5" aria-live="off" aria-label="City clocks">
+    <div id="dnc-grid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { cities } from "../lib/cities";
+  import { formatInZone, formatOffsetLabel, getOffsetMinutes, getZonedParts } from "../lib/timezone";
+  import { byId, el } from "../lib/tool-ui";
+
+  const PICKER_IDS = [
+    "new-york", "los-angeles", "london", "paris", "dubai", "delhi",
+    "singapore", "tokyo", "sydney", "sao-paulo", "cairo", "moscow",
+  ];
+  const selected = new Set<string>(["london", "new-york", "dubai", "delhi", "tokyo", "sydney"]);
+  const picker = byId("dnc-picker");
+  const grid = byId("dnc-grid");
+  const pickerCities = PICKER_IDS.map((id) => cities.find((city) => city.id === id)).filter(
+    (city): city is (typeof cities)[number] => Boolean(city),
+  );
+
+  function renderPicker() {
+    if (!picker) return;
+    picker.replaceChildren();
+    for (const city of pickerCities) {
+      const label = el("label", "inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-ink-secondary has-[:checked]:border-accent-line has-[:checked]:bg-accent-soft has-[:checked]:text-accent-strong");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.className = "size-3.5 accent-accent";
+      checkbox.checked = selected.has(city.id);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) selected.add(city.id);
+        else selected.delete(city.id);
+        renderClock();
+      });
+      label.append(checkbox, document.createTextNode(city.city));
+      picker.append(label);
+    }
+  }
+
+  function renderClock() {
+    if (!grid) return;
+    const now = new Date();
+    grid.replaceChildren();
+    const chosen = pickerCities.filter((city) => selected.has(city.id));
+    if (chosen.length === 0) {
+      grid.append(el("p", "text-sm text-ink-secondary", "Select at least one city to see its time."));
+      return;
+    }
+    for (const city of chosen) {
+      const parts = getZonedParts(now, city.timeZone);
+      const isDay = parts.hour >= 6 && parts.hour < 18;
+      const card = el("div", "rounded-card border border-line bg-surface p-4");
+      const top = el("div", "flex items-center justify-between gap-2");
+      top.append(el("p", "text-sm font-semibold text-ink", city.city));
+      top.append(el("span", isDay ? "badge-accent" : "badge", isDay ? "☀ Day" : "☾ Night"));
+      const time = el("p", "mt-2 text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums");
+      const pad = (n: number) => String(n).padStart(2, "0");
+      time.textContent = `${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`;
+      const date = el(
+        "p",
+        "mt-1 text-xs text-ink-muted",
+        formatInZone(now, city.timeZone, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
+      );
+      const offset = el("p", "mt-2 text-[11px] text-ink-muted tabular-nums", `${city.country} · ${formatOffsetLabel(getOffsetMinutes(now, city.timeZone))}`);
+      card.append(top, time, date, offset);
+      grid.append(card);
+    }
+  }
+
+  renderPicker();
+  renderClock();
+  window.setInterval(renderClock, 1000);
+</script>

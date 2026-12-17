@@ -1,0 +1,181 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="time-unit-converter"
+  seoTitle="Time Unit Converter — Seconds, Minutes, Hours, Days &amp; Weeks"
+  seoDescription="Convert between milliseconds, seconds, minutes, hours, days, and weeks instantly, with the result also shown in every other unit."
+  intro="Convert a time value between common units — milliseconds, seconds, minutes, hours, days, and weeks. Enter a value, choose the source and target units, and see the conversion instantly along with the same amount expressed in every other unit."
+  howTo={[
+    "Enter the time value you want to convert.",
+    "Choose the unit it is in and the unit to convert to.",
+    "Read the converted value, plus the equivalent in every other unit below.",
+  ]}
+  faqs={[
+    {
+      question: "What units are supported?",
+      answer:
+        "Milliseconds, seconds, minutes, hours, days, and weeks. All conversions are exact based on fixed unit definitions (for example, 1 day = 24 hours).",
+    },
+    {
+      question: "Are months and years included?",
+      answer:
+        "No — months and years vary in length, so they are intentionally excluded to keep conversions exact. Use days or weeks instead.",
+    },
+    {
+      question: "Does it support decimal values?",
+      answer: "Yes, you can enter decimals such as 1.5 hours or 0.25 days.",
+    },
+  ]}
+  related={["milliseconds-converter", "time-duration-calculator", "time-format-converter"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div>
+        <label for="tuc-value" class="field-label">Value</label>
+        <input id="tuc-value" type="number" class="input" step="any" inputmode="decimal" placeholder="e.g. 1.5" />
+      </div>
+      <div>
+        <label for="tuc-from" class="field-label">From</label>
+        <select id="tuc-from" class="input">
+          <option value="ms">Milliseconds</option>
+          <option value="s" selected>Seconds</option>
+          <option value="min">Minutes</option>
+          <option value="h">Hours</option>
+          <option value="d">Days</option>
+          <option value="w">Weeks</option>
+        </select>
+      </div>
+      <div>
+        <label for="tuc-to" class="field-label">To</label>
+        <select id="tuc-to" class="input">
+          <option value="ms">Milliseconds</option>
+          <option value="s">Seconds</option>
+          <option value="min">Minutes</option>
+          <option value="h" selected>Hours</option>
+          <option value="d">Days</option>
+          <option value="w">Weeks</option>
+        </select>
+      </div>
+    </div>
+    <p id="tuc-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Converted time">
+    <div id="tuc-empty" class="result-box">
+      <p class="result-label">Converted value</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a value to convert it between time units.</p>
+    </div>
+    <div id="tuc-valid" hidden>
+      <div class="result-box">
+        <p class="result-label">Result</p>
+        <p id="tuc-out-main" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">--</p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">Milliseconds</dt>
+          <dd id="tuc-out-ms" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Seconds</dt>
+          <dd id="tuc-out-s" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Minutes</dt>
+          <dd id="tuc-out-min" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Hours</dt>
+          <dd id="tuc-out-h" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Days</dt>
+          <dd id="tuc-out-d" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Weeks</dt>
+          <dd id="tuc-out-w" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId, setInvalid, setText } from "../lib/tool-ui";
+
+  const FACTORS: Record<string, number> = {
+    ms: 1,
+    s: 1000,
+    min: 60_000,
+    h: 3_600_000,
+    d: 86_400_000,
+    w: 604_800_000,
+  };
+  const LABELS: Record<string, string> = {
+    ms: "milliseconds",
+    s: "seconds",
+    min: "minutes",
+    h: "hours",
+    d: "days",
+    w: "weeks",
+  };
+
+  const valueInput = byId<HTMLInputElement>("tuc-value");
+  const fromSelect = byId<HTMLSelectElement>("tuc-from");
+  const toSelect = byId<HTMLSelectElement>("tuc-to");
+  const errorEl = byId("tuc-error");
+  const empty = byId("tuc-empty");
+  const valid = byId("tuc-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function fmt(value: number): string {
+    if (Math.abs(value) >= 1e15 || (value !== 0 && Math.abs(value) < 1e-6)) {
+      return value.toExponential(6);
+    }
+    return value.toLocaleString("en-US", { maximumFractionDigits: 8 });
+  }
+
+  function calculate() {
+    if (!valueInput || !fromSelect || !toSelect) return;
+    setError(null);
+    setInvalid(valueInput, false);
+    if (valueInput.value.trim() === "") {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const value = Number(valueInput.value);
+    if (!Number.isFinite(value)) {
+      setInvalid(valueInput, true);
+      setError("Enter a valid number.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const from = fromSelect.value;
+    const to = toSelect.value;
+    const ms = value * FACTORS[from];
+    setText(byId("tuc-out-main"), `${fmt(ms / FACTORS[to])} ${LABELS[to]}`);
+    setText(byId("tuc-out-ms"), fmt(ms));
+    setText(byId("tuc-out-s"), fmt(ms / FACTORS.s));
+    setText(byId("tuc-out-min"), fmt(ms / FACTORS.min));
+    setText(byId("tuc-out-h"), fmt(ms / FACTORS.h));
+    setText(byId("tuc-out-d"), fmt(ms / FACTORS.d));
+    setText(byId("tuc-out-w"), fmt(ms / FACTORS.w));
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  valueInput?.addEventListener("input", calculate);
+  fromSelect?.addEventListener("change", calculate);
+  toSelect?.addEventListener("change", calculate);
+  if (valueInput && !valueInput.value) valueInput.value = "1";
+  calculate();
+</script>

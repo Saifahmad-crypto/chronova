@@ -1,0 +1,186 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="birthday-countdown"
+  seoTitle="Birthday Countdown — Days Until the Next Birthday"
+  seoDescription="Count down the days, hours, minutes, and seconds until your next birthday, with 29 February handled correctly and birthdays saved in your browser."
+  intro="Count down to the next birthday — yours or someone else's. Enter a name and birth date and see the time remaining to the next birthday in days, hours, minutes, and seconds, plus the age they will turn. Birthdays are saved in your browser."
+  howTo={[
+    "Enter a name (optional) and pick the birth date.",
+    "Click Add birthday to see the live countdown to the next birthday.",
+    "Saved birthdays persist locally — remove them with Delete.",
+  ]}
+  faqs={[
+    {
+      question: "How is a 29 February birthday handled?",
+      answer:
+        "In non-leap years the birthday is celebrated on 28 February, the last day of the month, matching common convention.",
+    },
+    {
+      question: "Does it show the age they will turn?",
+      answer: "Yes — when the birth year is known, the countdown shows how old they will be on the next birthday.",
+    },
+    {
+      question: "Where is the data stored?",
+      answer: "Birthdays are saved in your browser's localStorage and never leave your device.",
+    },
+  ]}
+  related={["age-calculator", "event-countdown", "anniversary-countdown"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <div>
+        <label for="bc-name" class="field-label">Name (optional)</label>
+        <input id="bc-name" type="text" class="input" placeholder="e.g. Alex" maxlength="60" />
+      </div>
+      <div>
+        <label for="bc-date" class="field-label">Birth date</label>
+        <input id="bc-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <button type="button" id="bc-add" class="btn-primary">Add birthday</button>
+    </div>
+    <p id="bc-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Birthday countdowns">
+    <div id="bc-list" class="grid gap-3"></div>
+    <div id="bc-empty" class="result-box">
+      <p class="result-label">Birthday countdown</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved birthdays yet — add one above.</p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { compareDates, daysInMonth, formatCivilDate, parseISODate, type DateParts } from "../lib/date-math";
+  import { byId, el, splitDuration } from "../lib/tool-ui";
+
+  type SavedBirthday = { id: string; name: string; year: number; month: number; day: number };
+  const KEY = "chronova-birthdays";
+
+  const nameInput = byId<HTMLInputElement>("bc-name");
+  const dateInput = byId<HTMLInputElement>("bc-date");
+  const addBtn = byId<HTMLButtonElement>("bc-add");
+  const errorEl = byId("bc-error");
+  const listEl = byId("bc-list");
+  const emptyEl = byId("bc-empty");
+
+  let birthdays: SavedBirthday[] = load();
+
+  function load(): SavedBirthday[] {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (item): item is SavedBirthday =>
+          typeof item === "object" && item !== null && typeof (item as SavedBirthday).id === "string" && typeof (item as SavedBirthday).month === "number",
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(birthdays));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function nextBirthday(month: number, day: number): DateParts {
+    const now = new Date();
+    const today: DateParts = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+    let year = today.year;
+    let candidate: DateParts = { year, month, day: Math.min(day, daysInMonth(year, month)) };
+    if (compareDates(candidate, today) < 0) {
+      year += 1;
+      candidate = { year, month, day: Math.min(day, daysInMonth(year, month)) };
+    }
+    return candidate;
+  }
+
+  function msUntil(target: DateParts): number {
+    return new Date(target.year, target.month - 1, target.day, 0, 0, 0).getTime() - Date.now();
+  }
+
+  function formatRemaining(ms: number): string {
+    if (ms <= 0) return "Today! 🎉";
+    const { days, hours, minutes, seconds } = splitDuration(ms);
+    return `${days}d ${hours}h ${minutes}m ${seconds}s`;
+  }
+
+  function tick() {
+    for (const item of birthdays) {
+      const target = document.getElementById(`bc-${item.id}`);
+      if (!target) continue;
+      const next = nextBirthday(item.month, item.day);
+      target.textContent = formatRemaining(msUntil(next));
+    }
+  }
+
+  function render() {
+    if (!listEl || !emptyEl) return;
+    listEl.replaceChildren();
+    emptyEl.hidden = birthdays.length > 0;
+    for (const item of birthdays) {
+      const next = nextBirthday(item.month, item.day);
+      const weeks = Math.floor(Math.max(0, msUntil(next)) / 604_800_000);
+      const card = el("div", "rounded-card border border-line bg-surface p-4");
+      const top = el("div", "flex flex-wrap items-start justify-between gap-2");
+      const left = el("div", "min-w-0");
+      left.append(el("p", "text-sm font-semibold text-ink", item.name || "Birthday"));
+      const dateLabel = formatCivilDate(next, { weekday: "long", day: "numeric", month: "long" });
+      const age = item.year ? ` · turning ${next.year - item.year}` : "";
+      left.append(el("p", "text-xs text-ink-muted", `Next: ${dateLabel}, ${next.year}${age}${weeks > 0 ? ` · in about ${weeks} week${weeks === 1 ? "" : "s"}` : ""}`));
+      const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Delete");
+      remove.addEventListener("click", () => {
+        birthdays = birthdays.filter((entry) => entry.id !== item.id);
+        save();
+        render();
+      });
+      top.append(left, remove);
+      const countdown = el("p", "mt-2 font-mono text-lg font-semibold text-accent-strong tabular-nums");
+      countdown.id = `bc-${item.id}`;
+      countdown.textContent = formatRemaining(msUntil(next));
+      card.append(top, countdown);
+      listEl.append(card);
+    }
+    tick();
+  }
+
+  addBtn?.addEventListener("click", () => {
+    setError(null);
+    if (!dateInput) return;
+    const parts = parseISODate(dateInput.value);
+    if (!parts) {
+      setError("Pick a valid birth date.");
+      dateInput.focus();
+      return;
+    }
+    const name = nameInput?.value.trim() ?? "";
+    birthdays.push({
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      name,
+      year: parts.year,
+      month: parts.month,
+      day: parts.day,
+    });
+    save();
+    if (nameInput) nameInput.value = "";
+    render();
+  });
+
+  render();
+  window.setInterval(tick, 1000);
+</script>

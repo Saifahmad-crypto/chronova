@@ -1,0 +1,235 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="working-hours-calculator"
+  seoTitle="Working Hours Calculator — Hours Between Dates"
+  seoDescription="Calculate total working hours between two dates using configurable work-day start and end times, breaks, and selected working weekdays."
+  intro="Work out how many hours you will work between two dates. Set the date range, the daily start and end times, any unpaid break, and which weekdays count as working days — the calculator adds up the total working hours and minutes across the period."
+  howTo={[
+    "Pick the start date and end date (both inclusive).",
+    "Set the daily work start and end times and any break in minutes.",
+    "Tick the weekdays that are working days, then read the total hours.",
+  ]}
+  faqs={[
+    {
+      question: "Are weekends excluded?",
+      answer:
+        "By default Saturday and Sunday are unticked, so they are excluded. You can change the ticked days to match your schedule.",
+    },
+    {
+      question: "Are both the start and end dates included?",
+      answer: "Yes. Every calendar date from the start date to the end date is included if it falls on a selected weekday.",
+    },
+    {
+      question: "How is the break handled?",
+      answer:
+        "The break minutes are subtracted from each working day's hours. If a day's length is shorter than the break, that day contributes zero.",
+    },
+  ]}
+  related={["business-days-calculator", "time-duration-calculator", "days-between-dates"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div>
+        <label for="whc-start" class="field-label">Start date</label>
+        <input id="whc-start" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="whc-end" class="field-label">End date</label>
+        <input id="whc-end" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="whc-break" class="field-label">Daily break (minutes)</label>
+        <input id="whc-break" type="number" class="input" min="0" step="1" inputmode="numeric" value="0" />
+      </div>
+      <div>
+        <label for="whc-workstart" class="field-label">Work starts</label>
+        <input id="whc-workstart" type="time" class="input" value="09:00" />
+      </div>
+      <div>
+        <label for="whc-workend" class="field-label">Work ends</label>
+        <input id="whc-workend" type="time" class="input" value="17:00" />
+      </div>
+    </div>
+    <fieldset class="mt-4">
+      <legend class="field-label">Working days</legend>
+      <div id="whc-days" class="flex flex-wrap gap-2"></div>
+    </fieldset>
+    <p id="whc-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Working hours result">
+    <div id="whc-empty" class="result-box">
+      <p class="result-label">Total working time</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Set a date range to calculate working hours.</p>
+    </div>
+    <div id="whc-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Total working time</p>
+            <p id="whc-out-main" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">--</p>
+            <p id="whc-out-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#whc-copy-summary" label="Copy result" />
+        </div>
+        <p id="whc-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">Total hours (decimal)</dt>
+          <dd id="whc-out-hours" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Working days</dt>
+          <dd id="whc-out-days" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Hours per day</dt>
+          <dd id="whc-out-perday" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { addDays, compareDates, diffDays, parseISODate, weekdayIndex } from "../lib/date-math";
+  import { byId, el, localISODate, readInteger, setInvalid, setText } from "../lib/tool-ui";
+
+  const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const selectedDays = new Set<number>([1, 2, 3, 4, 5]);
+
+  const startInput = byId<HTMLInputElement>("whc-start");
+  const endInput = byId<HTMLInputElement>("whc-end");
+  const breakInput = byId<HTMLInputElement>("whc-break");
+  const workStartInput = byId<HTMLInputElement>("whc-workstart");
+  const workEndInput = byId<HTMLInputElement>("whc-workend");
+  const daysContainer = byId("whc-days");
+  const errorEl = byId("whc-error");
+  const empty = byId("whc-empty");
+  const valid = byId("whc-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function toMinutes(value: string): number | null {
+    const match = /^(\d{2}):(\d{2})/.exec(value);
+    if (!match) return null;
+    return Number(match[1]) * 60 + Number(match[2]);
+  }
+
+  function showEmpty() {
+    if (empty) empty.hidden = false;
+    if (valid) valid.hidden = true;
+  }
+
+  function renderDays() {
+    if (!daysContainer) return;
+    daysContainer.replaceChildren();
+    DAY_LABELS.forEach((label, index) => {
+      const wrap = el("label", "inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-ink-secondary has-[:checked]:border-accent-line has-[:checked]:bg-accent-soft has-[:checked]:text-accent-strong");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.className = "size-3.5 accent-accent";
+      checkbox.checked = selectedDays.has(index);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) selectedDays.add(index);
+        else selectedDays.delete(index);
+        calculate();
+      });
+      wrap.append(checkbox, document.createTextNode(label));
+      daysContainer.append(wrap);
+    });
+  }
+
+  function calculate() {
+    if (!startInput || !endInput) return;
+    setError(null);
+    setInvalid(startInput, false);
+    setInvalid(endInput, false);
+    if (!startInput.value || !endInput.value) {
+      showEmpty();
+      return;
+    }
+    const start = parseISODate(startInput.value);
+    const end = parseISODate(endInput.value);
+    if (!start || !end) {
+      setError("Pick valid start and end dates.");
+      showEmpty();
+      return;
+    }
+    if (compareDates(start, end) > 0) {
+      setInvalid(endInput, true);
+      setError("The end date must be on or after the start date.");
+      showEmpty();
+      return;
+    }
+    const totalDays = diffDays(start, end) + 1;
+    if (totalDays > 3660) {
+      setError("Please choose a range of about 10 years or less.");
+      showEmpty();
+      return;
+    }
+    const startMinutes = workStartInput ? toMinutes(workStartInput.value) : null;
+    const endMinutes = workEndInput ? toMinutes(workEndInput.value) : null;
+    if (startMinutes === null || endMinutes === null || endMinutes <= startMinutes) {
+      setError("The work end time must be later than the work start time.");
+      showEmpty();
+      return;
+    }
+    const breakMin = Math.max(0, readInteger(breakInput) ?? 0);
+    const dailyRaw = endMinutes - startMinutes - breakMin;
+    const dailyMinutes = Math.max(0, dailyRaw);
+    if (selectedDays.size === 0) {
+      setError("Select at least one working day.");
+      showEmpty();
+      return;
+    }
+
+    let workingDayCount = 0;
+    let totalMinutes = 0;
+    for (let i = 0; i < totalDays; i += 1) {
+      const date = addDays(start, i);
+      if (selectedDays.has(weekdayIndex(date))) {
+        workingDayCount += 1;
+        totalMinutes += dailyMinutes;
+      }
+    }
+    const totalHours = Math.floor(totalMinutes / 60);
+    const remMinutes = totalMinutes % 60;
+    const perDayH = Math.floor(dailyMinutes / 60);
+    const perDayM = dailyMinutes % 60;
+
+    setText(byId("whc-out-main"), `${totalHours.toLocaleString("en-US")} hour${totalHours === 1 ? "" : "s"} ${remMinutes} minute${remMinutes === 1 ? "" : "s"}`);
+    setText(
+      byId("whc-out-note"),
+      `${workingDayCount} working day${workingDayCount === 1 ? "" : "s"} across ${totalDays.toLocaleString("en-US")} calendar day${totalDays === 1 ? "" : "s"}, at ${perDayH}h ${perDayM}m per day.`,
+    );
+    setText(byId("whc-out-hours"), (totalMinutes / 60).toFixed(2));
+    setText(byId("whc-out-days"), String(workingDayCount));
+    setText(byId("whc-out-perday"), `${perDayH}h ${perDayM}m`);
+    setText(byId("whc-copy-summary"), `${totalHours}h ${remMinutes}m total working time over ${workingDayCount} working day${workingDayCount === 1 ? "" : "s"}.`);
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  [startInput, endInput, breakInput, workStartInput, workEndInput].forEach((input) => {
+    input?.addEventListener("input", calculate);
+  });
+
+  if (startInput && !startInput.value) startInput.value = localISODate();
+  if (endInput && !endInput.value) {
+    const end = new Date();
+    end.setDate(end.getDate() + 6);
+    endInput.value = localISODate(end);
+  }
+  renderDays();
+  calculate();
+</script>

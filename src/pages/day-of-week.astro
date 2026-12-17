@@ -1,0 +1,132 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="day-of-week"
+  seoTitle="Day of Week Finder — What Day Was / Will Be a Date"
+  seoDescription="Find the weekday for any date — past, present, or future — plus the day of the year, ISO week number, and leap-year status."
+  intro="Find out which day of the week any date falls on. Works for historical, current, and future dates using the proleptic Gregorian calendar, and also shows the day of the year, ISO week number, and leap-year status."
+  howTo={[
+    "Pick a date — it defaults to today.",
+    "Read the weekday at the top of the result.",
+    "Check the extra details: day of year, ISO week, and leap-year status.",
+  ]}
+  faqs={[
+    {
+      question: "Does this work for historical dates?",
+      answer:
+        "Yes. Dates are evaluated with the proleptic Gregorian calendar, the standard rule used for ISO 8601 and most historical/astronomical calculations, for years 1 through 9999.",
+    },
+    {
+      question: "Is the weekday affected by my timezone?",
+      answer: "No — the date is treated as a plain calendar date, so your local timezone does not change the result.",
+    },
+    {
+      question: "How is the day of the year counted?",
+      answer: "1 January is day 1. In a leap year, 31 December is day 366; otherwise it is day 365.",
+    },
+  ]}
+  related={["week-number", "calendar-week-converter", "leap-year"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="dw-date" class="field-label">Date</label>
+        <input id="dw-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <button type="button" id="dw-today" class="btn-secondary">Today</button>
+    </div>
+    <p id="dw-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Result">
+    <div id="dw-empty" class="result-box">
+      <p class="result-label">Day of the week</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Pick a date to find its weekday.</p>
+    </div>
+    <div id="dw-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Day of the week</p>
+            <p id="dw-out-day" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl">--</p>
+            <p id="dw-out-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#dw-copy-summary" label="Copy result" />
+        </div>
+        <p id="dw-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">Day of the year</dt>
+          <dd id="dw-out-doy" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">ISO week</dt>
+          <dd id="dw-out-week" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Leap year?</dt>
+          <dd id="dw-out-leap" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { dayOfYear, daysInYear, formatCivilDate, isLeapYear, isoWeek, parseISODate, weekdayName } from "../lib/date-math";
+  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+
+  const dateInput = byId<HTMLInputElement>("dw-date");
+  const todayBtn = byId<HTMLButtonElement>("dw-today");
+  const errorEl = byId("dw-error");
+  const empty = byId("dw-empty");
+  const valid = byId("dw-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function calculate() {
+    if (!dateInput) return;
+    setError(null);
+    setInvalid(dateInput, false);
+    if (!dateInput.value) {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const date = parseISODate(dateInput.value);
+    if (!date) {
+      setInvalid(dateInput, true);
+      setError("That date isn't valid. Check the day and month.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const dayName = weekdayName(date);
+    const longDate = formatCivilDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const week = isoWeek(date);
+    setText(byId("dw-out-day"), dayName);
+    setText(byId("dw-out-lead"), `${formatCivilDate(date, { day: "numeric", month: "long", year: "numeric" })} is a ${dayName}.`);
+    setText(byId("dw-out-doy"), `${dayOfYear(date)} of ${daysInYear(date.year)}`);
+    setText(byId("dw-out-week"), `Week ${week.week} (${week.year})`);
+    setText(byId("dw-out-leap"), isLeapYear(date.year) ? "Yes — 366 days" : "No — 365 days");
+    setText(byId("dw-copy-summary"), `${longDate} — ${dayName}, day ${dayOfYear(date)} of ${daysInYear(date.year)}, ISO week ${week.week} of ${week.year}.`);
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  dateInput?.addEventListener("input", calculate);
+  todayBtn?.addEventListener("click", () => {
+    if (dateInput) dateInput.value = localISODate();
+    calculate();
+  });
+  if (dateInput && !dateInput.value) dateInput.value = localISODate();
+  calculate();
+</script>

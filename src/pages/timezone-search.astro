@@ -1,0 +1,93 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="timezone-search"
+  seoTitle="Timezone Search — Browse All IANA Timezones"
+  seoDescription="Search and browse the full list of IANA timezones with their current UTC offset and local time. Filter by city or region name."
+  intro="Search the complete list of IANA timezones. Type a city, country, or region name to filter instantly, and see each timezone's current UTC offset and local time — daylight saving included."
+  howTo={[
+    "Type a city or region (for example New York, Europe, or IST) in the search box.",
+    "Browse the matching timezones with their current offset and local time.",
+    "Clear the search to see the full list again.",
+  ]}
+  faqs={[
+    {
+      question: "Where does the timezone list come from?",
+      answer:
+        "It comes from the browser's built-in IANA timezone database via Intl.supportedValuesOf('timeZone'), so it matches the zones your system knows about.",
+    },
+    {
+      question: "Why are offsets different from what I expected?",
+      answer:
+        "Offsets are resolved for the current moment and include daylight saving time. A zone's offset can change by an hour depending on the time of year.",
+    },
+    {
+      question: "Can I convert times between two of these timezones?",
+      answer:
+        "Yes — use the Timezone Converter or Meeting Time Converter tools for converting a specific date and time between zones.",
+    },
+  ]}
+  related={["timezone-converter", "utc-offset-finder", "world-clock"]}
+>
+  <div class="panel">
+    <label for="tzs-search" class="field-label">Search timezones</label>
+    <input id="tzs-search" type="search" class="input" placeholder="e.g. New York, Europe, Tokyo, Asia/Kolkata" autocomplete="off" />
+    <p id="tzs-count" class="field-hint"></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Timezone list">
+    <div id="tzs-list" class="grid gap-2 sm:grid-cols-2"></div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { formatInZone, formatOffsetLabel, formatZoneLabel, getOffsetMinutes, getTimeZones } from "../lib/timezone";
+  import { byId, el } from "../lib/tool-ui";
+
+  const searchInput = byId<HTMLInputElement>("tzs-search");
+  const countEl = byId("tzs-count");
+  const listEl = byId("tzs-list");
+  const zones = getTimeZones();
+  const MAX_RESULTS = 120;
+
+  function render() {
+    if (!listEl) return;
+    const query = (searchInput?.value ?? "").trim().toLowerCase();
+    const now = new Date();
+    const matches = zones.filter((zone) => {
+      if (!query) return true;
+      const readable = formatZoneLabel(zone).toLowerCase();
+      return zone.toLowerCase().includes(query) || readable.includes(query);
+    });
+    const shown = matches.slice(0, MAX_RESULTS);
+    const fragment = document.createDocumentFragment();
+    for (const zone of shown) {
+      const row = el("div", "flex items-center justify-between gap-3 rounded-control border border-line bg-surface px-3.5 py-2.5");
+      const left = el("div", "min-w-0");
+      const title = el("p", "truncate text-sm font-medium text-ink", formatZoneLabel(zone));
+      const sub = el("p", "truncate font-mono text-[11px] text-ink-muted", zone);
+      left.append(title, sub);
+      const right = el("div", "shrink-0 text-right");
+      const offset = getOffsetMinutes(now, zone);
+      right.append(el("p", "text-sm font-medium text-ink tabular-nums", formatInZone(now, zone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })));
+      right.append(el("p", "text-[11px] text-ink-muted tabular-nums", formatOffsetLabel(offset)));
+      row.append(left, right);
+      fragment.append(row);
+    }
+    listEl.replaceChildren(fragment);
+    if (matches.length === 0) {
+      listEl.append(el("p", "text-sm text-ink-secondary sm:col-span-2", "No timezones match your search."));
+    }
+    if (countEl) {
+      countEl.textContent =
+        matches.length > MAX_RESULTS
+          ? `Showing the first ${MAX_RESULTS} of ${matches.length.toLocaleString("en-US")} matching timezones.`
+          : `${matches.length.toLocaleString("en-US")} timezone${matches.length === 1 ? "" : "s"} found.`;
+    }
+  }
+
+  searchInput?.addEventListener("input", render);
+  render();
+</script>

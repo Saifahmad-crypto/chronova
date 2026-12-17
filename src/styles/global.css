@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Class-based dark mode: toggled via <html class="dark"> … */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ------------------------------------------------------------------
    Chronova design tokens
    Tailwind CSS 4 theme variables. Anything defined here becomes a
@@ -39,6 +42,43 @@
   /* Shadows */
   --shadow-soft: 0 1px 2px rgb(12 14 19 / 0.04), 0 8px 24px -12px rgb(12 14 19 / 0.08);
   --shadow-lifted: 0 1px 2px rgb(12 14 19 / 0.05), 0 16px 40px -20px rgb(12 14 19 / 0.16);
+}
+
+/* ------------------------------------------------------------------
+   Dark theme — overrides the same tokens so every utility
+   (bg-canvas, text-ink, border-line, …) adapts automatically.
+------------------------------------------------------------------- */
+.dark {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --color-canvas: #0b0d12;
+  --color-surface: #14171f;
+  --color-surface-subtle: #1a1e27;
+  --color-surface-hover: #21262f;
+
+  /* Ink */
+  --color-ink: #f1f3f8;
+  --color-ink-secondary: #b3b9c6;
+  --color-ink-muted: #858b9a;
+
+  /* Lines */
+  --color-line: #262b36;
+  --color-line-strong: #343b48;
+
+  /* Accent */
+  --color-accent: #5b8cff;
+  --color-accent-strong: #7ea6ff;
+  --color-accent-soft: #16213a;
+  --color-accent-line: #2a3f66;
+
+  /* Shadows */
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --shadow-lifted: 0 1px 2px rgb(0 0 0 / 0.45), 0 16px 40px -20px rgb(0 0 0 / 0.7);
+}
+
+:root {
+  color-scheme: light;
 }
 
 /* ------------------------------------------------------------------

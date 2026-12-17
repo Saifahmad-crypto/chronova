@@ -1,0 +1,198 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="iso-8601-converter"
+  seoTitle="ISO 8601 Converter — Parse and Format ISO Dates"
+  seoDescription="Convert dates and times to and from ISO 8601 format, with UTC and local representations, Unix timestamps, and a date picker helper."
+  intro="Convert dates to and from the ISO 8601 standard. Paste almost any ISO date or date-time string to parse it into readable parts, UTC, local time, and a Unix timestamp — or use the picker to build a clean ISO string from a date and time."
+  howTo={[
+    "Type or paste an ISO 8601 date or date-time string (for example 2024-01-15 or 2024-01-15T10:30:00Z).",
+    "Or use the date picker to generate an ISO string for a specific day.",
+    "Read the normalized UTC, local, and timestamp representations.",
+  ]}
+  faqs={[
+    {
+      question: "Which ISO 8601 formats are accepted?",
+      answer:
+        "Date-only values like 2024-01-15, date-times like 2024-01-15T10:30:00, and values with a Z or ±HH:MM offset are all parsed using the browser's standard date parser.",
+    },
+    {
+      question: "Why does the output end in Z?",
+      answer:
+        "Z denotes UTC. The normalized output is shown in UTC so it is unambiguous across systems and timezones.",
+    },
+    {
+      question: "Does a date-only string use my local timezone?",
+      answer:
+        "A date-only ISO string is parsed as UTC midnight per the ECMAScript specification; the date picker fills the time as local midnight. The tool shows both UTC and your local representation so you can see the difference.",
+    },
+  ]}
+  related={["date-to-timestamp", "timestamp-to-date", "unix-timestamp-converter"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="iso-input" class="field-label">ISO 8601 date or date-time</label>
+        <input id="iso-input" type="text" class="input font-mono" placeholder="e.g. 2024-01-15T10:30:00Z" autocomplete="off" />
+      </div>
+      <button type="button" id="iso-now" class="btn-secondary">Now</button>
+    </div>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="iso-date" class="field-label">Or pick a date (sets time to 00:00 UTC)</label>
+        <input id="iso-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="iso-time" class="field-label">UTC time (optional)</label>
+        <input id="iso-time" type="time" class="input" />
+      </div>
+    </div>
+    <p id="iso-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="ISO 8601 result">
+    <div id="iso-empty" class="result-box">
+      <p class="result-label">ISO 8601 result</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter an ISO 8601 value or pick a date to convert it.</p>
+    </div>
+    <div id="iso-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Normalized (UTC)</p>
+            <p id="iso-out-iso" class="mt-1.5 break-all font-mono text-lg font-semibold text-ink sm:text-xl">--</p>
+            <p id="iso-out-utc" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#iso-copy-summary" label="Copy ISO" />
+        </div>
+        <p id="iso-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="result-stat">
+          <dt class="result-label">Local time</dt>
+          <dd id="iso-out-local" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Date parts (UTC)</dt>
+          <dd id="iso-out-parts" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Unix seconds</dt>
+          <dd id="iso-out-seconds" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Day of week (UTC)</dt>
+          <dd id="iso-out-weekday" class="mt-1 text-sm font-medium text-ink"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+
+  const isoInput = byId<HTMLInputElement>("iso-input");
+  const dateInput = byId<HTMLInputElement>("iso-date");
+  const timeInput = byId<HTMLInputElement>("iso-time");
+  const nowBtn = byId<HTMLButtonElement>("iso-now");
+  const errorEl = byId("iso-error");
+  const empty = byId("iso-empty");
+  const valid = byId("iso-valid");
+
+  const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function showEmpty() {
+    if (empty) empty.hidden = false;
+    if (valid) valid.hidden = true;
+  }
+
+  function renderInstant(instant: Date) {
+    if (!Number.isFinite(instant.getTime())) {
+      setError("Couldn't parse that as an ISO 8601 date or date-time.");
+      showEmpty();
+      return;
+    }
+    setError(null);
+    const iso = instant.toISOString();
+    setText(byId("iso-out-iso"), iso);
+    setText(byId("iso-out-utc"), `${WEEKDAYS[instant.getUTCDay()]}, ${instant.getUTCFullYear()}-${pad(instant.getUTCMonth() + 1)}-${pad(instant.getUTCDate())} ${pad(instant.getUTCHours())}:${pad(instant.getUTCMinutes())}:${pad(instant.getUTCSeconds())} UTC`);
+    setText(byId("iso-copy-summary"), iso);
+    const local = `${instant.getFullYear()}-${pad(instant.getMonth() + 1)}-${pad(instant.getDate())} ${pad(instant.getHours())}:${pad(instant.getMinutes())}:${pad(instant.getSeconds())}`;
+    setText(byId("iso-out-local"), local);
+    setText(byId("iso-out-parts"), `${instant.getUTCFullYear()}-${pad(instant.getUTCMonth() + 1)}-${pad(instant.getUTCDate())} (${pad(instant.getUTCHours())}:${pad(instant.getUTCMinutes())}:${pad(instant.getUTCSeconds())})`);
+    setText(byId("iso-out-seconds"), String(Math.floor(instant.getTime() / 1000)));
+    setText(byId("iso-out-weekday"), WEEKDAYS[instant.getUTCDay()]);
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  function fromText() {
+    if (!isoInput) return;
+    setInvalid(isoInput, false);
+    const raw = isoInput.value.trim();
+    if (raw === "") {
+      showEmpty();
+      return;
+    }
+    // Require an ISO-like shape to avoid the browser's overly lenient parsing.
+    if (!/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+      setInvalid(isoInput, true);
+      setError("Enter an ISO 8601 value that starts with YYYY-MM-DD.");
+      showEmpty();
+      return;
+    }
+    const instant = new Date(raw);
+    if (!Number.isFinite(instant.getTime())) {
+      setInvalid(isoInput, true);
+      setError("That ISO 8601 value isn't valid.");
+      showEmpty();
+      return;
+    }
+    renderInstant(instant);
+  }
+
+  function fromPicker() {
+    if (!dateInput) return;
+    if (!dateInput.value) {
+      showEmpty();
+      return;
+    }
+    let hour = 0;
+    let minute = 0;
+    if (timeInput && timeInput.value) {
+      const match = /^(\d{2}):(\d{2})/.exec(timeInput.value);
+      if (match) {
+        hour = Number(match[1]);
+        minute = Number(match[2]);
+      }
+    }
+    const iso = `${dateInput.value}T${pad(hour)}:${pad(minute)}:00Z`;
+    if (isoInput) isoInput.value = iso;
+    renderInstant(new Date(iso));
+  }
+
+  isoInput?.addEventListener("input", fromText);
+  dateInput?.addEventListener("input", fromPicker);
+  timeInput?.addEventListener("input", fromPicker);
+  nowBtn?.addEventListener("click", () => {
+    const now = new Date();
+    if (isoInput) isoInput.value = now.toISOString();
+    if (dateInput) dateInput.value = localISODate(now);
+    renderInstant(now);
+  });
+
+  if (isoInput && !isoInput.value) isoInput.value = new Date().toISOString();
+  if (dateInput && !dateInput.value) dateInput.value = localISODate();
+  fromText();
+</script>

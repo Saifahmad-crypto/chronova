@@ -1,0 +1,151 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import ZoneSelect from "@/components/ZoneSelect.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="timestamp-to-date"
+  seoTitle="Timestamp to Date — Convert Unix Epoch to Readable Date"
+  seoDescription="Convert a Unix timestamp in seconds or milliseconds into a readable date and time in any timezone, with automatic unit detection and ISO output."
+  intro="Turn a Unix timestamp into a human-readable date and time. Seconds and milliseconds are detected automatically, you can pick any timezone, and the result includes an ISO 8601 version plus the UTC time for reference."
+  howTo={[
+    "Paste a Unix timestamp — seconds or milliseconds are detected automatically.",
+    "Choose the timezone you want the date shown in.",
+    "Read the readable date and time, plus the UTC and ISO versions.",
+  ]}
+  faqs={[
+    {
+      question: "How does it tell seconds from milliseconds?",
+      answer:
+        "Timestamps with 10 or more digits (roughly 100 billion and above) are treated as milliseconds; smaller values are treated as seconds.",
+    },
+    {
+      question: "What range is supported?",
+      answer:
+        "Any timestamp that falls within JavaScript's Date range (years 1 to 9999) is supported.",
+    },
+    {
+      question: "Is the result affected by my computer's clock?",
+      answer: "No — the timestamp is an absolute instant; only the displayed timezone changes how it is shown.",
+    },
+  ]}
+  related={["date-to-timestamp", "unix-timestamp-converter", "iso-8601-converter"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="ttd-value" class="field-label">Unix timestamp</label>
+        <input id="ttd-value" type="text" inputmode="numeric" class="input font-mono" placeholder="e.g. 1704067200" />
+      </div>
+      <div>
+        <label for="ttd-zone" class="field-label">Timezone</label>
+        <ZoneSelect id="ttd-zone" selected="UTC" />
+      </div>
+    </div>
+    <p id="ttd-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Converted date">
+    <div id="ttd-empty" class="result-box">
+      <p class="result-label">Readable date</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a Unix timestamp to convert it to a date.</p>
+    </div>
+    <div id="ttd-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Date and time</p>
+            <p id="ttd-out-main" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">--</p>
+            <p id="ttd-out-iso" class="mt-2 font-mono text-sm text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#ttd-copy-summary" label="Copy ISO" />
+        </div>
+        <p id="ttd-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">UTC</dt>
+          <dd id="ttd-out-utc" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Detected unit</dt>
+          <dd id="ttd-out-unit" class="mt-1 text-sm font-medium text-ink"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Unix seconds</dt>
+          <dd id="ttd-out-seconds" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { formatZoneLabel, formatInZone, getLocalTimeZone } from "../lib/timezone";
+  import { byId, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+
+  const valueInput = byId<HTMLInputElement>("ttd-value");
+  const zoneSelect = byId<HTMLSelectElement>("ttd-zone");
+  const errorEl = byId("ttd-error");
+  const empty = byId("ttd-empty");
+  const valid = byId("ttd-valid");
+
+  const MAX_DATE_MS = 8_640_000_000_000_000;
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function calculate() {
+    if (!valueInput || !zoneSelect) return;
+    setError(null);
+    setInvalid(valueInput, false);
+    const raw = valueInput.value.trim();
+    if (raw === "") {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    if (!/^-?\d+$/.test(raw)) {
+      setInvalid(valueInput, true);
+      setError("Enter a whole-number Unix timestamp (seconds or milliseconds).");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const num = Number(raw);
+    const isMs = raw.replace("-", "").length >= 12 || Math.abs(num) >= 1e11;
+    const ms = isMs ? num : num * 1000;
+    if (!Number.isFinite(ms) || Math.abs(ms) > MAX_DATE_MS) {
+      setInvalid(valueInput, true);
+      setError("That timestamp is outside the supported date range (years 1–9999).");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const instant = new Date(ms);
+    const zone = zoneSelect.value || "UTC";
+
+    setText(
+      byId("ttd-out-main"),
+      formatInZone(instant, zone, { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }),
+    );
+    setText(byId("ttd-out-iso"), `${instant.toISOString()} · ${formatZoneLabel(zone)}`);
+    setText(byId("ttd-copy-summary"), instant.toISOString());
+    setText(byId("ttd-out-utc"), instant.toISOString().replace("T", " ").replace(".000Z", " UTC"));
+    setText(byId("ttd-out-unit"), isMs ? "Milliseconds" : "Seconds");
+    setText(byId("ttd-out-seconds"), String(Math.floor(ms / 1000)));
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  valueInput?.addEventListener("input", calculate);
+  zoneSelect?.addEventListener("change", calculate);
+  if (zoneSelect) setSelectValue(zoneSelect, getLocalTimeZone());
+  if (valueInput && !valueInput.value) valueInput.value = String(Math.floor(Date.now() / 1000));
+  calculate();
+</script>

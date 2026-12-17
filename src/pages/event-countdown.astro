@@ -1,0 +1,171 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="event-countdown"
+  seoTitle="Event Countdown — Live Countdowns Saved in Your Browser"
+  seoDescription="Create live countdown timers for important events. Each countdown shows days, hours, minutes, and seconds remaining and is saved locally in your browser."
+  intro="Create live countdowns for the events that matter. Add an event name and date, and watch the days, hours, minutes, and seconds tick down in real time. Every countdown is saved in your browser's local storage, so it is still there when you come back."
+  howTo={[
+    "Enter an event name and pick its date and time.",
+    "Click Add event to start the countdown.",
+    "Your events are saved locally — remove them any time with Delete.",
+  ]}
+  faqs={[
+    {
+      question: "Where are my countdowns stored?",
+      answer:
+        "Everything is kept in your browser's localStorage. Nothing is uploaded or sent to a server, so your events stay on your device.",
+    },
+    {
+      question: "What happens when a countdown reaches zero?",
+      answer: "It switches to a message that the event has passed, along with how long ago it was.",
+    },
+    {
+      question: "Will my countdowns survive a page refresh?",
+      answer: "Yes — they are saved in localStorage and reload automatically when you revisit the page.",
+    },
+  ]}
+  related={["birthday-countdown", "time-until", "time-since"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <div>
+        <label for="ec-name" class="field-label">Event name</label>
+        <input id="ec-name" type="text" class="input" placeholder="e.g. Product launch" maxlength="80" />
+      </div>
+      <div>
+        <label for="ec-at" class="field-label">Date &amp; time</label>
+        <input id="ec-at" type="datetime-local" class="input" />
+      </div>
+      <button type="button" id="ec-add" class="btn-primary">Add event</button>
+    </div>
+    <p id="ec-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Your countdowns">
+    <div id="ec-list" class="grid gap-3"></div>
+    <div id="ec-empty" class="result-box">
+      <p class="result-label">Your countdowns</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved events yet — add one above to get started.</p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId, el, localDateTimeValue, splitDuration } from "../lib/tool-ui";
+
+  type SavedEvent = { id: string; name: string; at: string };
+  const KEY = "chronova-events";
+
+  const nameInput = byId<HTMLInputElement>("ec-name");
+  const atInput = byId<HTMLInputElement>("ec-at");
+  const addBtn = byId<HTMLButtonElement>("ec-add");
+  const errorEl = byId("ec-error");
+  const listEl = byId("ec-list");
+  const emptyEl = byId("ec-empty");
+
+  let events: SavedEvent[] = load();
+
+  function load(): SavedEvent[] {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (item): item is SavedEvent =>
+          typeof item === "object" && item !== null && typeof (item as SavedEvent).id === "string" && typeof (item as SavedEvent).at === "string",
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(events));
+    } catch {
+      /* ignore quota errors */
+    }
+  }
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function formatRemaining(ms: number): string {
+    if (ms <= 0) return "Event has passed";
+    const { days, hours, minutes, seconds } = splitDuration(ms);
+    const parts: string[] = [];
+    if (days > 0) parts.push(`${days} day${days === 1 ? "" : "s"}`);
+    if (hours > 0) parts.push(`${hours} hr${hours === 1 ? "" : "s"}`);
+    if (minutes > 0) parts.push(`${minutes} min`);
+    parts.push(`${seconds} sec`);
+    return parts.join(" ");
+  }
+
+  function tick() {
+    for (const item of events) {
+      const target = document.getElementById(`ec-${item.id}`);
+      if (!target) continue;
+      const diff = new Date(item.at).getTime() - Date.now();
+      target.textContent = formatRemaining(diff);
+    }
+  }
+
+  function render() {
+    if (!listEl || !emptyEl) return;
+    listEl.replaceChildren();
+    emptyEl.hidden = events.length > 0;
+    const sorted = [...events].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+    for (const item of sorted) {
+      const card = el("div", "rounded-card border border-line bg-surface p-4");
+      const top = el("div", "flex flex-wrap items-start justify-between gap-2");
+      const left = el("div", "min-w-0");
+      left.append(el("p", "text-sm font-semibold text-ink", item.name));
+      left.append(el("p", "text-xs text-ink-muted", new Date(item.at).toLocaleString()));
+      const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Delete");
+      remove.addEventListener("click", () => {
+        events = events.filter((entry) => entry.id !== item.id);
+        save();
+        render();
+      });
+      top.append(left, remove);
+      const countdown = el("p", "mt-2 font-mono text-lg font-semibold text-accent-strong tabular-nums");
+      countdown.id = `ec-${item.id}`;
+      countdown.textContent = formatRemaining(new Date(item.at).getTime() - Date.now());
+      card.append(top, countdown);
+      listEl.append(card);
+    }
+    tick();
+  }
+
+  addBtn?.addEventListener("click", () => {
+    setError(null);
+    if (!nameInput || !atInput) return;
+    const name = nameInput.value.trim();
+    const at = atInput.value;
+    if (!name) {
+      setError("Give the event a name.");
+      nameInput.focus();
+      return;
+    }
+    if (!at || !Number.isFinite(new Date(at).getTime())) {
+      setError("Pick a valid date and time for the event.");
+      atInput.focus();
+      return;
+    }
+    events.push({ id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, name, at });
+    save();
+    nameInput.value = "";
+    render();
+  });
+
+  if (atInput && !atInput.value) atInput.value = localDateTimeValue(new Date(Date.now() + 86_400_000));
+  render();
+  window.setInterval(tick, 1000);
+</script>

@@ -1,0 +1,151 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="year-progress"
+  seoTitle="Year Progress Calculator — Elapsed & Remaining Days"
+  seoDescription="See how much of any year has elapsed and how many days remain, with an exact percentage and leap-year handling."
+  intro="See how far through a year you are. Enter any year to get the number of elapsed and remaining days, the exact percentage complete, and whether the year is a leap year — updated live for the current year."
+  howTo={[
+    "Enter a year — it defaults to the current year.",
+    "Read the elapsed and remaining days plus the percentage complete.",
+    "For past years the progress is 100%; for future years it is 0%.",
+  ]}
+  faqs={[
+    {
+      question: "How is the percentage calculated?",
+      answer:
+        "Elapsed days are divided by the year's total days (365, or 366 in a leap year) and shown with two decimal places.",
+    },
+    {
+      question: "Which date is used for the current year?",
+      answer: "Today's local date is used, so the progress reflects your current day.",
+    },
+    {
+      question: "Why do past and future years show 100% and 0%?",
+      answer:
+        "A past year is fully complete, so it shows 100%. A future year hasn't started, so it shows 0%. The total and remaining days are still shown for reference.",
+    },
+  ]}
+  related={["yearly-progress", "day-of-week", "date-calculator"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="yp-year" class="field-label">Year</label>
+        <input id="yp-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder="e.g. 2026" />
+      </div>
+      <button type="button" id="yp-this" class="btn-secondary">This year</button>
+    </div>
+    <p id="yp-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Result">
+    <div id="yp-empty" class="result-box">
+      <p class="result-label">Year progress</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a year to see its progress.</p>
+    </div>
+    <div id="yp-valid" hidden>
+      <div class="result-box">
+        <p class="result-label">Progress through the year</p>
+        <p id="yp-out-pct" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl">--</p>
+        <div class="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-line" role="presentation">
+          <div id="yp-bar" class="h-full rounded-full bg-accent transition-[width] duration-300" style="width: 0%"></div>
+        </div>
+        <p id="yp-out-lead" class="mt-3 text-sm leading-relaxed text-ink-secondary"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="result-stat">
+          <dt class="result-label">Total days</dt>
+          <dd id="yp-out-total" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Elapsed days</dt>
+          <dd id="yp-out-elapsed" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Remaining days</dt>
+          <dd id="yp-out-remaining" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Leap year?</dt>
+          <dd id="yp-out-leap" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { dayOfYear, daysInYear, isLeapYear } from "../lib/date-math";
+  import { byId, readInteger, setInvalid, setText } from "../lib/tool-ui";
+
+  const yearInput = byId<HTMLInputElement>("yp-year");
+  const thisBtn = byId<HTMLButtonElement>("yp-this");
+  const errorEl = byId("yp-error");
+  const empty = byId("yp-empty");
+  const valid = byId("yp-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function calculate() {
+    if (!yearInput) return;
+    setError(null);
+    setInvalid(yearInput, false);
+    if (yearInput.value.trim() === "") {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const year = readInteger(yearInput);
+    if (year === null || year < 1 || year > 9999) {
+      setInvalid(yearInput, true);
+      setError("Enter a whole year between 1 and 9999.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const total = daysInYear(year);
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    let elapsed = 0;
+    if (year < currentYear) elapsed = total;
+    else if (year === currentYear) {
+      elapsed = dayOfYear({ year, month: now.getMonth() + 1, day: now.getDate() });
+    }
+    const remaining = total - elapsed;
+    const pct = (elapsed / total) * 100;
+
+    setText(byId("yp-out-pct"), `${pct.toFixed(2)}%`);
+    const bar = byId("yp-bar");
+    if (bar) bar.style.width = `${pct}%`;
+    setText(
+      byId("yp-out-lead"),
+      year === currentYear
+        ? `Day ${elapsed} of ${total} in ${year} — ${remaining} day${remaining === 1 ? "" : "s"} left.`
+        : year < currentYear
+          ? `${year} is complete — all ${total} days have elapsed.`
+          : `${year} hasn't started yet — all ${total} days remain.`,
+    );
+    setText(byId("yp-out-total"), `${total} days`);
+    setText(byId("yp-out-elapsed"), `${elapsed} days`);
+    setText(byId("yp-out-remaining"), `${remaining} days`);
+    setText(byId("yp-out-leap"), isLeapYear(year) ? "Yes" : "No");
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  yearInput?.addEventListener("input", calculate);
+  thisBtn?.addEventListener("click", () => {
+    if (yearInput) yearInput.value = String(new Date().getFullYear());
+    calculate();
+  });
+  if (yearInput && !yearInput.value) yearInput.value = String(new Date().getFullYear());
+  calculate();
+</script>

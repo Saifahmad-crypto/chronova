@@ -1,0 +1,152 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="time-since"
+  seoTitle="Time Since Calculator — Elapsed Time Since a Date"
+  seoDescription="Calculate how much time has passed since a chosen date and time, shown as a live elapsed duration in days, hours, minutes, and seconds."
+  intro="See how long it has been since any date or moment. Enter a past date and time to get a live elapsed duration in days, hours, minutes, and seconds — if the date is in the future, the tool tells you how long until it arrives."
+  howTo={[
+    "Pick the past date and time you want to measure from.",
+    "Read the live elapsed time in days, hours, minutes, and seconds.",
+    "The elapsed time updates automatically every second.",
+  ]}
+  faqs={[
+    {
+      question: "What if I enter a future date?",
+      answer:
+        "The tool detects that the date is in the future and switches to showing the time remaining until it, so the output is never misleading.",
+    },
+    {
+      question: "Is the result saved?",
+      answer: "No — this is a live calculator. To track events across visits, use the Event Countdown or Date Reminder tools.",
+    },
+    {
+      question: "Which timezone is used?",
+      answer: "The date and time are interpreted in your browser's local timezone.",
+    },
+  ]}
+  related={["time-until", "time-duration-calculator", "event-countdown"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="ts-reference" class="field-label">Date &amp; time to measure from</label>
+        <input id="ts-reference" type="datetime-local" class="input" />
+      </div>
+      <div class="flex gap-2">
+        <button type="button" id="ts-hour" class="btn-secondary">1 hour ago</button>
+        <button type="button" id="ts-day" class="btn-secondary">Yesterday</button>
+      </div>
+    </div>
+    <p id="ts-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Time since result">
+    <div id="ts-empty" class="result-box">
+      <p class="result-label">Elapsed time</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Pick a date and time to see how long ago it was.</p>
+    </div>
+    <div id="ts-valid" hidden>
+      <div class="result-box">
+        <p class="result-label" id="ts-out-label">Elapsed time</p>
+        <p id="ts-out-main" class="mt-1.5 font-mono text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-4xl">--</p>
+        <p id="ts-out-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-4">
+        <div class="result-stat">
+          <dt class="result-label">Days</dt>
+          <dd id="ts-out-d" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Hours</dt>
+          <dd id="ts-out-h" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Minutes</dt>
+          <dd id="ts-out-m" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Seconds</dt>
+          <dd id="ts-out-s" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId, localDateTimeValue, setInvalid, setText, splitDuration } from "../lib/tool-ui";
+
+  const refInput = byId<HTMLInputElement>("ts-reference");
+  const hourBtn = byId<HTMLButtonElement>("ts-hour");
+  const dayBtn = byId<HTMLButtonElement>("ts-day");
+  const errorEl = byId("ts-error");
+  const empty = byId("ts-empty");
+  const valid = byId("ts-valid");
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function tick() {
+    if (!refInput) return;
+    const raw = refInput.value;
+    if (!raw) {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const ref = new Date(raw);
+    if (!Number.isFinite(ref.getTime())) {
+      setInvalid(refInput, true);
+      setError("Enter a valid date and time.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    setError(null);
+    setInvalid(refInput, false);
+    let diff = Date.now() - ref.getTime();
+    const future = diff < 0;
+    if (future) diff = -diff;
+    const { days, hours, minutes, seconds } = splitDuration(diff);
+
+    setText(byId("ts-out-label"), future ? "Time until" : "Elapsed time");
+    setText(byId("ts-out-main"), `${days}d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}`);
+    setText(
+      byId("ts-out-note"),
+      future
+        ? `That date is in the future — it is ${ref.toLocaleString()}.`
+        : `Since ${ref.toLocaleString()}.`,
+    );
+    setText(byId("ts-out-d"), String(days));
+    setText(byId("ts-out-h"), String(hours));
+    setText(byId("ts-out-m"), String(minutes));
+    setText(byId("ts-out-s"), String(seconds));
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  refInput?.addEventListener("input", tick);
+  hourBtn?.addEventListener("click", () => {
+    if (!refInput) return;
+    refInput.value = localDateTimeValue(new Date(Date.now() - 3600_000));
+    tick();
+  });
+  dayBtn?.addEventListener("click", () => {
+    if (!refInput) return;
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    refInput.value = localDateTimeValue(d);
+    tick();
+  });
+  if (refInput && !refInput.value) refInput.value = localDateTimeValue(new Date(Date.now() - 3600_000));
+  tick();
+  window.setInterval(tick, 1000);
+</script>

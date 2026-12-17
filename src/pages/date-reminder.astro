@@ -1,0 +1,190 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="date-reminder"
+  seoTitle="Date Reminder — Save Local Date Reminders in Your Browser"
+  seoDescription="Create and manage date-based reminders saved in your browser's local storage, with a countdown of days remaining and overdue highlighting."
+  intro="Keep simple date reminders in one place. Add a title and a date (with an optional time), and see how many days are left until each one. Reminders are stored in your browser's local storage so they persist across visits, and overdue items are clearly marked."
+  howTo={[
+    "Type a reminder title and choose its date (optionally add a time).",
+    "Click Add reminder to save it.",
+    "Reminders are sorted by date, with days remaining and overdue status shown.",
+  ]}
+  faqs={[
+    {
+      question: "Where are reminders stored?",
+      answer:
+        "Reminders are saved in your browser's localStorage. They stay on your device and are never uploaded to a server.",
+    },
+    {
+      question: "Will I get a notification?",
+      answer:
+        "This tool is a local reminder list rather than a push-notification service. It shows how many days remain and marks overdue items when you open the page.",
+    },
+    {
+      question: "Can I have multiple reminders?",
+      answer: "Yes — add as many as you like. Each gets a unique ID and can be deleted individually.",
+    },
+  ]}
+  related={["event-countdown", "time-until", "days-between-dates"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+      <div>
+        <label for="dr-title" class="field-label">Reminder</label>
+        <input id="dr-title" type="text" class="input" placeholder="e.g. Renew passport" maxlength="100" />
+      </div>
+      <div>
+        <label for="dr-date" class="field-label">Date</label>
+        <input id="dr-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="dr-time" class="field-label">Time (optional)</label>
+        <input id="dr-time" type="time" class="input" />
+      </div>
+      <button type="button" id="dr-add" class="btn-primary">Add reminder</button>
+    </div>
+    <p id="dr-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Saved reminders">
+    <div id="dr-list" class="grid gap-3"></div>
+    <div id="dr-empty" class="result-box">
+      <p class="result-label">Saved reminders</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No reminders yet — add one above.</p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { diffDays, formatCivilDate, parseISODate } from "../lib/date-math";
+  import { byId, el, localISODate } from "../lib/tool-ui";
+
+  type Reminder = { id: string; title: string; date: string; time: string };
+  const KEY = "chronova-reminders";
+
+  const titleInput = byId<HTMLInputElement>("dr-title");
+  const dateInput = byId<HTMLInputElement>("dr-date");
+  const timeInput = byId<HTMLInputElement>("dr-time");
+  const addBtn = byId<HTMLButtonElement>("dr-add");
+  const errorEl = byId("dr-error");
+  const listEl = byId("dr-list");
+  const emptyEl = byId("dr-empty");
+
+  let reminders: Reminder[] = load();
+
+  function load(): Reminder[] {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (item): item is Reminder =>
+          typeof item === "object" && item !== null && typeof (item as Reminder).id === "string" && typeof (item as Reminder).date === "string",
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(reminders));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function render() {
+    if (!listEl || !emptyEl) return;
+    listEl.replaceChildren();
+    emptyEl.hidden = reminders.length > 0;
+    const now = new Date();
+    const today = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+    const sorted = [...reminders].sort((a, b) => `${a.date}T${a.time || "00:00"}`.localeCompare(`${b.date}T${b.time || "00:00"}`));
+    for (const reminder of sorted) {
+      const parts = parseISODate(reminder.date);
+      const card = el("div", "flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-4");
+      const left = el("div", "min-w-0");
+      left.append(el("p", "text-sm font-semibold text-ink", reminder.title));
+      const dateLabel = parts ? formatCivilDate(parts, { weekday: "short", day: "numeric", month: "long", year: "numeric" }) : reminder.date;
+      left.append(el("p", "text-xs text-ink-muted", `${dateLabel}${reminder.time ? ` · ${reminder.time}` : ""}`));
+
+      let badgeText = "";
+      let badgeClass = "badge";
+      if (parts) {
+        let days = diffDays(today, parts);
+        if (days === 0 && reminder.time) {
+          const [h, m] = reminder.time.split(":").map(Number);
+          const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0).getTime();
+          if (target < now.getTime()) {
+            badgeText = "Overdue";
+            badgeClass = "badge border-red-400 bg-red-50 text-red-700 dark:border-red-500/50 dark:bg-red-950/40 dark:text-red-300";
+          }
+        }
+        if (!badgeText) {
+          if (days < 0) {
+            badgeText = `${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"} overdue`;
+            badgeClass = "badge border-red-400 bg-red-50 text-red-700 dark:border-red-500/50 dark:bg-red-950/40 dark:text-red-300";
+          } else if (days === 0) {
+            badgeText = "Today";
+            badgeClass = "badge-accent";
+          } else {
+            badgeText = `in ${days} day${days === 1 ? "" : "s"}`;
+            badgeClass = "badge-accent";
+          }
+        }
+      }
+
+      const right = el("div", "flex shrink-0 items-center gap-2");
+      right.append(el("span", badgeClass, badgeText));
+      const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Delete");
+      remove.addEventListener("click", () => {
+        reminders = reminders.filter((entry) => entry.id !== reminder.id);
+        save();
+        render();
+      });
+      right.append(remove);
+      card.append(left, right);
+      listEl.append(card);
+    }
+  }
+
+  addBtn?.addEventListener("click", () => {
+    setError(null);
+    if (!titleInput || !dateInput) return;
+    const title = titleInput.value.trim();
+    if (!title) {
+      setError("Enter a reminder title.");
+      titleInput.focus();
+      return;
+    }
+    if (!parseISODate(dateInput.value)) {
+      setError("Pick a valid date for the reminder.");
+      dateInput.focus();
+      return;
+    }
+    reminders.push({
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      title,
+      date: dateInput.value,
+      time: timeInput?.value ?? "",
+    });
+    save();
+    titleInput.value = "";
+    if (timeInput) timeInput.value = "";
+    render();
+  });
+
+  if (dateInput && !dateInput.value) dateInput.value = localISODate();
+  render();
+</script>

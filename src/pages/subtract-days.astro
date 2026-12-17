@@ -1,0 +1,136 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="subtract-days"
+  seoTitle="Subtract Days from Date — Date Calculator"
+  seoDescription="Subtract any number of calendar days from a date and see the resulting date, weekday, ISO week number, and day of the year. Handles month ends and leap years correctly."
+  intro="Subtract a number of days from any date and get the exact earlier date — including the weekday, ISO week number, and day of the year. Month lengths and leap years are handled correctly for any year from 1 to 9999."
+  howTo={[
+    "Pick the starting date — it defaults to today.",
+    "Enter how many days to subtract.",
+    "Read the resulting date, weekday, week number, and day of the year.",
+  ]}
+  faqs={[
+    {
+      question: "Does subtracting days handle month ends correctly?",
+      answer:
+        "Yes. Calendar days are subtracted on UTC-based civil dates, so crossing months, leap days, and year boundaries all produce the right result.",
+    },
+    {
+      question: "What if I subtract more days than have passed this year?",
+      answer:
+        "It simply moves into the previous year (or earlier) and shows the resulting date and weekday.",
+    },
+    {
+      question: "Is time of day considered?",
+      answer: "No — this is a plain calendar-date calculation that ignores time of day and timezones.",
+    },
+  ]}
+  related={["add-days", "date-calculator", "days-between-dates"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="sd-date" class="field-label">Start date</label>
+        <input id="sd-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="sd-days" class="field-label">Days to subtract</label>
+        <input id="sd-days" type="number" class="input" min="0" step="1" inputmode="numeric" placeholder="e.g. 30" />
+      </div>
+    </div>
+    <p id="sd-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Result">
+    <div id="sd-empty" class="result-box">
+      <p class="result-label">Result</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Pick a start date and enter the number of days to subtract.
+      </p>
+    </div>
+    <div id="sd-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Resulting date</p>
+            <p id="sd-out-date" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">--</p>
+            <p id="sd-out-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#sd-copy-summary" label="Copy result" />
+        </div>
+        <p id="sd-copy-summary" class="sr-only"></p>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { addDays, dayOfYear, formatCivilDate, isoWeek, parseISODate, weekdayName } from "../lib/date-math";
+  import { byId, localISODate, readInteger, setInvalid, setText } from "../lib/tool-ui";
+
+  const dateInput = byId<HTMLInputElement>("sd-date");
+  const daysInput = byId<HTMLInputElement>("sd-days");
+  const errorEl = byId("sd-error");
+  const empty = byId("sd-empty");
+  const valid = byId("sd-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function calculate() {
+    if (!dateInput || !daysInput) return;
+    setError(null);
+    setInvalid(dateInput, false);
+    setInvalid(daysInput, false);
+
+    if (!dateInput.value || daysInput.value.trim() === "") {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+
+    const start = parseISODate(dateInput.value);
+    if (!start) {
+      setInvalid(dateInput, true);
+      setError("That start date isn't valid.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+    const days = readInteger(daysInput);
+    if (days === null || days < 0) {
+      setInvalid(daysInput, true);
+      setError("Enter a whole number of days (0 or more).");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+
+    const result = addDays(start, -days);
+    const longDate = formatCivilDate(result, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const shortDate = formatCivilDate(result, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    const week = isoWeek(result);
+
+    setText(byId("sd-out-date"), longDate);
+    setText(
+      byId("sd-out-lead"),
+      `${shortDate} — ISO week ${week.week} of ${week.year}, day ${dayOfYear(result)} (${weekdayName(result)}).`,
+    );
+    setText(byId("sd-copy-summary"), `Result: ${longDate}. ISO week ${week.week} of ${week.year}.`);
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  dateInput?.addEventListener("input", calculate);
+  daysInput?.addEventListener("input", calculate);
+  if (dateInput && !dateInput.value) dateInput.value = localISODate();
+  calculate();
+</script>
