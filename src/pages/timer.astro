@@ -117,6 +117,7 @@ const presets = [
     <div class="flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
       <button type="button" id="tm-toggle" class="btn-primary min-w-28">Start</button>
       <button type="button" id="tm-reset" class="btn-secondary min-w-28">Reset</button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
     </div>
     <p class="mt-3 text-center text-xs text-ink-muted">
       Remaining time is computed from the finish timestamp, so it stays accurate in inactive tabs.
@@ -125,7 +126,7 @@ const presets = [
 </ToolLayout>
 
 <script>
-  import { basePageTitle, byId, pad2, pageSignal } from "../lib/tool-ui";
+  import { basePageTitle, byId, pad2, pageSignal, playAlarm, showToast } from "../lib/tool-ui";
 
   const baseTitle = basePageTitle();
   const pageAbort = pageSignal();
@@ -308,34 +309,19 @@ const presets = [
     intervalId = window.setInterval(tick, 100);
   }
 
-  function beep(): void {
+  /** Keeps the address bar shareable with the chosen duration (in seconds). */
+  function syncUrl(): void {
     try {
-      const AudioCtor =
-        window.AudioContext ??
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtor) return;
-      const ctx = new AudioCtor();
-      void ctx.resume();
-      const start = ctx.currentTime + 0.03;
-      // Three short pulses, clearly audible but not harsh.
-      [0, 0.38, 0.76].forEach((offset) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.value = 880;
-        gain.gain.setValueAtTime(0.0001, start + offset);
-        gain.gain.exponentialRampToValueAtTime(0.28, start + offset + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.3);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(start + offset);
-        osc.stop(start + offset + 0.32);
-      });
-      window.setTimeout(() => {
-        void ctx.close().catch(() => undefined);
-      }, 2000);
+      const url = new URL(window.location.href);
+      const totalSeconds = Math.round(totalMs / 1000);
+      if (totalSeconds > 0 && totalSeconds !== 300) {
+        url.searchParams.set("duration", String(totalSeconds));
+      } else {
+        url.searchParams.delete("duration");
+      }
+      window.history.replaceState(window.history.state, "", url);
     } catch {
-      /* Sound is a nice-to-have; the visual + screen-reader alert still fire. */
+      /* ignore */
     }
   }
 
@@ -344,7 +330,7 @@ const presets = [
     remainingMs = 0;
     state = "finished";
     render();
-    beep();
+    playAlarm();
     announce(`Timer finished. Time's up!`);
   }
 
@@ -420,7 +406,9 @@ const presets = [
       remainingMs = totalMs;
     }
     render();
+    syncUrl();
     announce("Timer reset");
+    showToast("Timer reset");
   }
 
   resetBtn?.addEventListener("click", resetTimer);
@@ -442,6 +430,7 @@ const presets = [
       stopInterval();
       setError(null);
       render();
+      syncUrl();
       announce(`${formatRemaining(totalMs)} timer set`);
     });
   });
@@ -460,6 +449,7 @@ const presets = [
     remainingMs = totalMs;
     state = "idle";
     render();
+    syncUrl();
   }
   durationInputs.forEach((input) => input.addEventListener("input", onFieldInput));
 
@@ -475,6 +465,20 @@ const presets = [
     lastTitle = "";
     document.title = baseTitle;
   });
+
+  // Restore a shared duration link (?duration=seconds) when present.
+  const initialDurationRaw = Number(new URLSearchParams(window.location.search).get("duration"));
+  if (
+    Number.isInteger(initialDurationRaw) &&
+    initialDurationRaw > 0 &&
+    initialDurationRaw <= MAX_TOTAL_SECONDS
+  ) {
+    totalMs = initialDurationRaw * 1000;
+    remainingMs = totalMs;
+    if (hoursInput) hoursInput.value = String(Math.floor(initialDurationRaw / 3600));
+    if (minutesInput) minutesInput.value = String(Math.floor((initialDurationRaw % 3600) / 60));
+    if (secondsInput) secondsInput.value = String(initialDurationRaw % 60);
+  }
 
   render();
 </script>

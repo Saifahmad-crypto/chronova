@@ -2,6 +2,7 @@
 import "@fontsource-variable/inter";
 import "@/styles/global.css";
 import { ClientRouter } from "astro:transitions";
+import { ArrowUp } from "@lucide/astro";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
 import CommandPalette from "@/components/CommandPalette.astro";
@@ -89,6 +90,19 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         });
       })();
     </script>
+    <script is:inline>
+      // Register the offline service worker (production/preview builds only).
+      (() => {
+        if (!("serviceWorker" in navigator)) return;
+        const register = () => {
+          navigator.serviceWorker.register("/sw.js").catch(() => {
+            /* Offline support is progressive enhancement. */
+          });
+        };
+        if (document.readyState === "complete") register();
+        else window.addEventListener("load", register, { once: true });
+      })();
+    </script>
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical.href} />
@@ -139,6 +153,16 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       <slot />
     </main>
     <Footer />
+    <button
+      type="button"
+      data-back-to-top
+      hidden
+      class="back-to-top btn-secondary fixed bottom-5 right-5 z-40 size-11 rounded-full p-0 shadow-lifted no-print"
+      aria-label="Back to top"
+      title="Back to top"
+    >
+      <ArrowUp class="size-4" aria-hidden="true" />
+    </button>
     <CommandPalette />
     <script>
       const initReveal = () => {
@@ -222,11 +246,30 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         });
       };
 
+      const initBackToTop = () => {
+        const button = document.querySelector<HTMLButtonElement>("[data-back-to-top]");
+        if (!button || button.dataset.bound === "1") return;
+        button.dataset.bound = "1";
+        const sync = () => {
+          button.hidden = window.scrollY < 480;
+        };
+        sync();
+        const controller = new AbortController();
+        window.addEventListener("scroll", sync, { passive: true, signal: controller.signal });
+        document.addEventListener("astro:before-swap", () => controller.abort(), { once: true });
+        button.addEventListener("click", () => {
+          const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+        });
+      };
+
       initReveal();
       initSegmented();
+      initBackToTop();
       document.addEventListener("astro:page-load", () => {
         initReveal();
         initSegmented();
+        initBackToTop();
       });
     </script>
   </body>

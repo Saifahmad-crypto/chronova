@@ -74,6 +74,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
       <button type="button" id="cd-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset to New Year</button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
       <span class="text-xs text-ink-muted">Updates four times a second.</span>
     </div>
   </div>
@@ -129,7 +130,16 @@ import ToolLayout from "@/components/ToolLayout.astro";
     resolveWallTime,
     type WallTimeInput,
   } from "../lib/timezone";
-  import { basePageTitle, byId, pageSignal, parseHHMM, setInvalid, setText } from "../lib/tool-ui";
+  import {
+    basePageTitle,
+    byId,
+    pageSignal,
+    parseHHMM,
+    playAlarm,
+    setInvalid,
+    setText,
+    showToast,
+  } from "../lib/tool-ui";
 
   const baseTitle = basePageTitle();
   const pageAbort = pageSignal();
@@ -278,6 +288,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
         renderDone();
         if (!finishedAnnounced) {
           finishedAnnounced = true;
+          playAlarm();
           announce(`${eventName || "The countdown"} has arrived. The countdown has finished.`);
         }
       }
@@ -409,13 +420,62 @@ import ToolLayout from "@/components/ToolLayout.astro";
   function resetToNewYear(): void {
     fillNewYear();
     applyTarget();
+    syncUrl();
   }
 
-  nameInput?.addEventListener("input", applyTarget);
-  dateInput?.addEventListener("input", applyTarget);
-  timeInput?.addEventListener("input", applyTarget);
+  /** Keeps the address bar shareable (date, time, and event name). */
+  function syncUrl(): void {
+    try {
+      const url = new URL(window.location.href);
+      const date = dateInput?.value ?? "";
+      const time = timeInput?.value ?? "";
+      const name = nameInput?.value.trim() ?? "";
+      if (date && time && targetMs !== null) {
+        url.searchParams.set("date", date);
+        url.searchParams.set("time", time);
+        if (name && name !== "New Year") url.searchParams.set("name", name);
+        else url.searchParams.delete("name");
+      } else {
+        url.searchParams.delete("date");
+        url.searchParams.delete("time");
+        url.searchParams.delete("name");
+      }
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Restores a shared countdown from URL parameters when present. */
+  function applyUrlParams(): boolean {
+    const params = new URLSearchParams(window.location.search);
+    const date = params.get("date");
+    const time = params.get("time");
+    if (!date || !time) return false;
+    if (dateInput) dateInput.value = date;
+    if (timeInput) timeInput.value = time;
+    const name = params.get("name");
+    if (nameInput && name) nameInput.value = name.slice(0, 60);
+    return true;
+  }
+
+  nameInput?.addEventListener("input", () => {
+    applyTarget();
+    syncUrl();
+  });
+  dateInput?.addEventListener("input", () => {
+    applyTarget();
+    syncUrl();
+  });
+  timeInput?.addEventListener("input", () => {
+    applyTarget();
+    syncUrl();
+  });
   newYearBtn?.addEventListener("click", resetToNewYear);
-  resetBtn?.addEventListener("click", resetToNewYear);
+  resetBtn?.addEventListener("click", () => {
+    resetToNewYear();
+    showToast("Countdown reset to New Year");
+  });
 
   document.addEventListener(
     "visibilitychange",
@@ -430,5 +490,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     document.title = baseTitle;
   });
 
-  resetToNewYear();
+  // Prefer a shared link's target; otherwise start from Next New Year.
+  if (!applyUrlParams()) fillNewYear();
+  applyTarget();
 </script>

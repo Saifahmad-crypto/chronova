@@ -795,6 +795,91 @@ details[open] > :not(summary) {
   box-shadow: 0 10px 28px -20px rgb(0 0 0 / 0.6);
 }
 
+/* Unified toast ----------------------------------------------------------- */
+.toast {
+  max-width: min(92vw, 26rem);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: center;
+  box-shadow: var(--shadow-lifted);
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  transition:
+    opacity 180ms ease,
+    transform 220ms var(--ease-out-soft);
+  will-change: transform, opacity;
+}
+
+.toast.is-showing {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.toast.is-leaving {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
+}
+
+/* Back to top ------------------------------------------------------------- */
+[data-back-to-top]:not([hidden]) {
+  animation: cv-fade-up 200ms var(--ease-out-soft) both;
+}
+
+/* Print polish ------------------------------------------------------------ */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  [data-header],
+  body > footer,
+  [data-back-to-top],
+  [data-palette-root],
+  [data-toast-root],
+  .no-print,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+  }
+
+  .container-page {
+    max-width: none !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .card,
+  .panel,
+  .result-box {
+    box-shadow: none !important;
+    border-color: #c7c7c7 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+}
+
 /* Unlayered reduced-motion guard so motion helpers added outside layers stay calm. */
 @media (prefers-reduced-motion: reduce) {
   *,

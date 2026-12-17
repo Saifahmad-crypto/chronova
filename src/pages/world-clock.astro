@@ -78,6 +78,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
           <button type="button" data-wc-format="12" aria-pressed="false">12-hour</button>
         </div>
         <button type="button" id="wc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset to defaults</button>
+        <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
       </div>
     </div>
   </div>
@@ -97,7 +98,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     getZonedParts,
     isValidTimeZone,
   } from "../lib/timezone";
-  import { announce, byId, localISODate, pad2, pageSignal, setError } from "../lib/tool-ui";
+  import { announce, byId, localISODate, pad2, pageSignal, setError, showToast } from "../lib/tool-ui";
   import {
     applyDatePrefOptions,
     dateLocalePref,
@@ -125,7 +126,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
   const resetBtn = byId<HTMLButtonElement>("wc-reset");
   const errorEl = byId("wc-error");
 
-  let zones: string[] = loadZones();
+  let zones: string[] = loadUrlZones() ?? loadZones();
   let sitePrefs = getPrefs();
   let use12Hour = sitePrefs.timeFormat === "12";
   try {
@@ -133,6 +134,37 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     if (savedFormat === "12" || savedFormat === "24") use12Hour = savedFormat === "12";
   } catch {
     /* storage unavailable */
+  }
+
+  /** Reads shared clock zones from the URL (?zones=A,B,C). */
+  function loadUrlZones(): string[] | null {
+    try {
+      const raw = new URLSearchParams(window.location.search).get("zones");
+      if (!raw) return null;
+      const valid = raw
+        .split(",")
+        .map((zone) => zone.trim())
+        .filter((zone) => isValidTimeZone(zone));
+      const unique = [...new Set(valid)].slice(0, MAX_ZONES);
+      return unique.length > 0 ? unique : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Keeps the address bar shareable when zones differ from the defaults. */
+  function syncUrl(): void {
+    try {
+      const url = new URL(window.location.href);
+      const isDefault =
+        zones.length === DEFAULT_ZONES.length &&
+        zones.every((zone, index) => zone === DEFAULT_ZONES[index]);
+      if (isDefault) url.searchParams.delete("zones");
+      else url.searchParams.set("zones", zones.join(","));
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      /* ignore */
+    }
   }
 
   function loadZones(): string[] {
@@ -191,20 +223,46 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     subtitle.textContent = `${label.subtitle} · ${timeZone}`;
     titleWrap.append(title, subtitle);
 
+    const actions = document.createElement("div");
+    actions.className = "flex shrink-0 items-center gap-1";
+    const actionClass =
+      "flex size-10 items-center justify-center rounded-md border border-line text-xs text-ink-muted transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 sm:size-8";
+
+    const index = zones.indexOf(timeZone);
+    const upBtn = document.createElement("button");
+    upBtn.type = "button";
+    upBtn.className = actionClass;
+    upBtn.setAttribute("aria-label", `Move ${label.title} up`);
+    upBtn.title = "Move up";
+    upBtn.textContent = "↑";
+    upBtn.disabled = index <= 0;
+    upBtn.addEventListener("click", () => moveZone(timeZone, -1));
+
+    const downBtn = document.createElement("button");
+    downBtn.type = "button";
+    downBtn.className = actionClass;
+    downBtn.setAttribute("aria-label", `Move ${label.title} down`);
+    downBtn.title = "Move down";
+    downBtn.textContent = "↓";
+    downBtn.disabled = index < 0 || index >= zones.length - 1;
+    downBtn.addEventListener("click", () => moveZone(timeZone, 1));
+
     const removeBtn = document.createElement("button");
     removeBtn.type = "button";
-    removeBtn.className =
-      "flex size-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-muted transition-colors hover:border-line-strong hover:text-ink";
+    removeBtn.className = actionClass;
     removeBtn.setAttribute("aria-label", `Remove ${label.title}`);
+    removeBtn.title = "Remove";
     removeBtn.textContent = "×";
     removeBtn.addEventListener("click", () => {
       zones = zones.filter((zone) => zone !== timeZone);
       saveZones();
+      syncUrl();
       render();
       announce(`${label.title} removed from world clock`);
     });
 
-    head.append(titleWrap, removeBtn);
+    actions.append(upBtn, downBtn, removeBtn);
+    head.append(titleWrap, actions);
 
     const time = document.createElement("p");
     time.className =
@@ -236,6 +294,19 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     grid?.append(card);
 
     refs.set(timeZone, { time, date, offset, phase, weekday });
+  }
+
+  function moveZone(timeZone: string, delta: number) {
+    const index = zones.indexOf(timeZone);
+    const next = index + delta;
+    if (index < 0 || next < 0 || next >= zones.length) return;
+    const updated = [...zones];
+    [updated[index], updated[next]] = [updated[next], updated[index]];
+    zones = updated;
+    saveZones();
+    syncUrl();
+    render();
+    announce(`${labelForZone(timeZone).title} moved ${delta < 0 ? "up" : "down"}`);
   }
 
   let animateZone: string | null = null;
@@ -318,6 +389,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     zones = [...zones, zone];
     animateZone = zone;
     saveZones();
+    syncUrl();
     render();
     announce(`${labelForZone(zone).title} added`);
   }
@@ -328,8 +400,10 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     zones = [...DEFAULT_ZONES];
     setError(errorEl, null);
     saveZones();
+    syncUrl();
     render();
     announce("World clock reset to default cities");
+    showToast("World clock reset to defaults");
   });
 
   document.querySelectorAll<HTMLButtonElement>("[data-wc-format]").forEach((button) => {
@@ -367,6 +441,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
   }, pageAbort);
 
   render();
+  syncUrl();
 
   let timer = window.setInterval(tick, 1000);
   document.addEventListener(

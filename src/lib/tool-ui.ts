@@ -60,6 +60,78 @@ export function setInvalid(input: Element | null, invalid: boolean): void {
   else input.removeAttribute("aria-invalid");
 }
 
+let toastTimer = 0;
+
+/** Shows a subtle, self-dismissing toast (purely visual — screen readers get `announce`). */
+export function showToast(message: string, tone: "default" | "success" = "default"): void {
+  if (typeof document === "undefined") return;
+  let root = document.querySelector<HTMLElement>("[data-toast-root]");
+  if (!root) {
+    root = document.createElement("div");
+    root.setAttribute("data-toast-root", "");
+    root.setAttribute("aria-hidden", "true");
+    root.className = "pointer-events-none fixed inset-x-0 bottom-5 z-[80] flex justify-center px-4";
+    document.body.appendChild(root);
+  }
+  let toast = root.querySelector<HTMLElement>("[data-toast]");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.setAttribute("data-toast", "");
+    toast.className = "toast";
+    toast.hidden = true;
+    root.appendChild(toast);
+  }
+  toast.textContent = message;
+  toast.classList.toggle("toast-success", tone === "success");
+  toast.hidden = false;
+  toast.classList.remove("is-leaving");
+  void toast.offsetWidth;
+  toast.classList.add("is-showing");
+
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    toast.classList.remove("is-showing");
+    toast.classList.add("is-leaving");
+    window.setTimeout(() => {
+      toast.hidden = true;
+      toast.classList.remove("is-leaving");
+    }, 220);
+  }, 2200);
+}
+
+/** Plays a short, gentle three-pulse alarm using the Web Audio API. */
+export function playAlarm(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtor) return;
+    const ctx = new AudioCtor();
+    void ctx.resume();
+    const start = ctx.currentTime + 0.03;
+    // Three short pulses, clearly audible but not harsh.
+    [0, 0.38, 0.76].forEach((offset) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, start + offset);
+      gain.gain.exponentialRampToValueAtTime(0.28, start + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.3);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start + offset);
+      osc.stop(start + offset + 0.32);
+    });
+    window.setTimeout(() => {
+      void ctx.close().catch(() => undefined);
+    }, 2000);
+  } catch {
+    /* Sound is a nice-to-have; the visual + screen-reader alert still fire. */
+  }
+}
+
 /** Announces a message through the shared tool live region. */
 export function announce(message: string): void {
   const region = document.getElementById("tool-announcer");
@@ -182,11 +254,14 @@ export function initCopyButtons(): void {
   win.__cvCopyBound = true;
 
   document.addEventListener("click", async (event) => {
-    const button = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-copy-target], [data-copy-value]");
+    const button = (event.target as Element | null)?.closest<HTMLButtonElement>(
+      "[data-copy-target], [data-copy-value], [data-share-link]",
+    );
     if (!button) return;
 
-    let text = button.dataset.copyValue ?? "";
-    if (button.dataset.copyTarget) {
+    const isShare = button.hasAttribute("data-share-link");
+    let text = isShare ? window.location.href : (button.dataset.copyValue ?? "");
+    if (!isShare && button.dataset.copyTarget) {
       const source = document.querySelector(button.dataset.copyTarget);
       text = source?.textContent?.trim() ?? "";
     }
@@ -200,7 +275,14 @@ export function initCopyButtons(): void {
     if (label) label.textContent = ok ? "Copied" : "Press Ctrl+C";
     if (ok) button.classList.add("is-copied");
     else button.classList.add("is-copy-failed");
-    announce(ok ? "Copied to clipboard" : "Copy failed — select the text manually");
+
+    const message = ok
+      ? isShare
+        ? "Link copied to clipboard"
+        : "Copied to clipboard"
+      : "Copy failed — select the text manually";
+    announce(message);
+    showToast(ok ? message : "Copy failed — try again", ok ? "success" : "default");
 
     window.setTimeout(() => {
       if (label) label.textContent = original;
