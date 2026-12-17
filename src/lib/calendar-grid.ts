@@ -78,7 +78,7 @@ export function buildMonthCalendar(year: number, month: number, options: Calenda
           highlight.day === day;
         const span = document.createElement("span");
         span.className = isHighlighted
-          ? "inline-flex size-6 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-white tabular-nums"
+          ? "inline-flex size-6 items-center justify-center rounded-full bg-accent text-[11px] font-semibold text-canvas tabular-nums"
           : "inline-flex size-6 items-center justify-center rounded-full text-ink-secondary tabular-nums";
         span.textContent = String(day);
         td.append(span);
