@@ -206,7 +206,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
   function buildCard(timeZone: string, animate = false) {
     const label = labelForZone(timeZone);
     const card = document.createElement("article");
-    card.className = "card flex flex-col p-5";
+    card.className = "card flex min-w-0 flex-col p-5";
     if (animate) card.classList.add("anim-fade-up");
     card.dataset.zone = timeZone;
 

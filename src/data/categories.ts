@@ -86,9 +86,9 @@ export const categories: Category[] = [
     name: "Personal Time Utilities",
     shortName: "Personal Time",
     description:
-      "Small everyday helpers for routines and time-of-day planning. New utilities are planned here.",
+      "Small everyday helpers for routines and planning — sleep cycles, due dates, caffeine, reminders and more.",
     icon: "sparkles",
-    example: "Coming in a future phase",
+    example: "Sleep calculator, reminders & caffeine half-life",
   },
 ];
 

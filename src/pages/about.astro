@@ -3,6 +3,7 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import SocialLinks from "@/components/SocialLinks.astro";
 import { creator } from "@/data/creator";
+import { tools } from "@/data/tools";
 import { Compass, Feather, ShieldCheck, Mail, ArrowUpRight } from "@lucide/astro";
 
 const principles = [
@@ -123,14 +124,14 @@ const principles = [
         Where things stand
       </p>
       <h2 id="status-heading" class="mt-2.5 text-lg font-semibold tracking-[-0.015em] text-ink">
-        50 tools — live and fully offline
+        {tools.length} tools — live and fully offline
       </h2>
       <p class="mt-2 max-w-xl text-sm leading-relaxed text-ink-secondary">
         World clocks, timezone conversion, date calculators, calendar builders, holiday
-        finders, countdowns, timers, and developer timestamp utilities are all built and
-        running in your browser. Every calculation uses IANA timezones and calendar-date
-        maths, with built-in holiday data and no API calls — and it all works in light or
-        dark mode.
+        finders, countdowns, timers, productivity helpers, and developer timestamp utilities
+        are all built and running in your browser. Every calculation uses IANA timezones and
+        calendar-date maths, with built-in holiday data and no API calls — and it all works in
+        light or dark mode.
       </p>
       <div class="mt-5 flex flex-wrap gap-2">
         <a href="/tools" class="btn-secondary">Explore all tools</a>

@@ -61,9 +61,22 @@ export function setInvalid(input: Element | null, invalid: boolean): void {
 }
 
 let toastTimer = 0;
+let toastLeaveTimer = 0;
+
+export type ToastOptions = {
+  /** How long the toast stays visible (ms). Defaults to 2200. */
+  duration?: number;
+  /** Optional inline action button (e.g. "Reload"). */
+  actionLabel?: string;
+  onAction?: () => void;
+};
 
 /** Shows a subtle, self-dismissing toast (purely visual — screen readers get `announce`). */
-export function showToast(message: string, tone: "default" | "success" = "default"): void {
+export function showToast(
+  message: string,
+  tone: "default" | "success" = "default",
+  options: ToastOptions = {},
+): void {
   if (typeof document === "undefined") return;
   let root = document.querySelector<HTMLElement>("[data-toast-root]");
   if (!root) {
@@ -81,7 +94,38 @@ export function showToast(message: string, tone: "default" | "success" = "defaul
     toast.hidden = true;
     root.appendChild(toast);
   }
-  toast.textContent = message;
+  const hide = () => {
+    if (!toast) return;
+    toast.classList.remove("is-showing");
+    toast.classList.add("is-leaving");
+    window.clearTimeout(toastLeaveTimer);
+    toastLeaveTimer = window.setTimeout(() => {
+      if (!toast) return;
+      toast.hidden = true;
+      toast.classList.remove("is-leaving");
+    }, 220);
+  };
+
+  toast.replaceChildren();
+  const label = document.createElement("span");
+  label.textContent = message;
+  toast.appendChild(label);
+  if (options.actionLabel && options.onAction) {
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "toast-action";
+    action.textContent = options.actionLabel;
+    action.addEventListener("click", () => {
+      window.clearTimeout(toastTimer);
+      hide();
+      options.onAction?.();
+    });
+    toast.appendChild(action);
+    toast.classList.add("has-action");
+  } else {
+    toast.classList.remove("has-action");
+  }
+
   toast.classList.toggle("toast-success", tone === "success");
   toast.hidden = false;
   toast.classList.remove("is-leaving");
@@ -89,14 +133,42 @@ export function showToast(message: string, tone: "default" | "success" = "defaul
   toast.classList.add("is-showing");
 
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => {
-    toast.classList.remove("is-showing");
-    toast.classList.add("is-leaving");
-    window.setTimeout(() => {
-      toast.hidden = true;
-      toast.classList.remove("is-leaving");
-    }, 220);
-  }, 2200);
+  window.clearTimeout(toastLeaveTimer);
+  toastTimer = window.setTimeout(hide, options.duration ?? 2200);
+}
+
+/** True when the browser supports the Notification API. */
+export function notificationsSupported(): boolean {
+  return typeof window !== "undefined" && "Notification" in window;
+}
+
+export function notificationPermission(): NotificationPermission | "unsupported" {
+  if (!notificationsSupported()) return "unsupported";
+  return Notification.permission;
+}
+
+/** Requests permission for local browser notifications (never sends data anywhere). */
+export async function requestNotifications(): Promise<boolean> {
+  if (!notificationsSupported()) return false;
+  try {
+    if (Notification.permission === "granted") return true;
+    if (Notification.permission === "denied") return false;
+    const result = await Notification.requestPermission();
+    return result === "granted";
+  } catch {
+    return false;
+  }
+}
+
+/** Shows a local browser notification when permission has already been granted. */
+export function notifyUser(title: string, body: string): boolean {
+  if (!notificationsSupported() || Notification.permission !== "granted") return false;
+  try {
+    new Notification(title, { body, icon: "/icon1.png" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Plays a short, gentle three-pulse alarm using the Web Audio API. */

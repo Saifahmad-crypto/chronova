@@ -21,7 +21,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     {
       question: "Will I get a notification?",
       answer:
-        "This tool is a local reminder list rather than a push-notification service. It shows how many days remain and marks overdue items when you open the page.",
+        "Optionally, yes. Press “Enable browser notifications” and allow permission, and the page will show a local browser notification when a reminder becomes due while it is open. Nothing is sent through a server or push service, and if you prefer no notifications the list still shows days remaining and overdue badges.",
     },
     {
       question: "Can I have multiple reminders?",
@@ -47,6 +47,14 @@ import ToolLayout from "@/components/ToolLayout.astro";
       <button type="button" id="dr-add" class="btn-primary">Add reminder</button>
     </div>
     <p id="dr-error" class="field-error" role="alert" hidden></p>
+    <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
+      <button type="button" id="dr-notify" class="btn-secondary px-3 py-1.5 text-xs">
+        Enable browser notifications
+      </button>
+      <span id="dr-notify-status" class="text-xs text-ink-muted">
+        Optional — get a local notification when a reminder is due while this page is open.
+      </span>
+    </div>
   </div>
 
   <section class="mt-5" aria-live="polite" aria-label="Saved reminders">
@@ -60,10 +68,21 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
 <script>
   import { diffDays, formatCivilDate, parseISODate } from "../lib/date-math";
-  import { byId, el, localISODate } from "../lib/tool-ui";
+  import {
+    announce,
+    byId,
+    el,
+    localISODate,
+    notificationPermission,
+    notificationsSupported,
+    notifyUser,
+    requestNotifications,
+    showToast,
+  } from "../lib/tool-ui";
 
   type Reminder = { id: string; title: string; date: string; time: string };
   const KEY = "chronova-reminders";
+  const NOTIFIED_KEY = "chronova-reminders-notified";
 
   const titleInput = byId<HTMLInputElement>("dr-title");
   const dateInput = byId<HTMLInputElement>("dr-date");
@@ -72,8 +91,82 @@ import ToolLayout from "@/components/ToolLayout.astro";
   const errorEl = byId("dr-error");
   const listEl = byId("dr-list");
   const emptyEl = byId("dr-empty");
+  const notifyBtn = byId<HTMLButtonElement>("dr-notify");
+  const notifyStatus = byId("dr-notify-status");
 
   let reminders: Reminder[] = load();
+
+  function loadNotified(): string[] {
+    try {
+      const raw = localStorage.getItem(NOTIFIED_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as unknown;
+      return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveNotified(keys: string[]): void {
+    try {
+      localStorage.setItem(NOTIFIED_KEY, JSON.stringify(keys.slice(-200)));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function dueTimestamp(reminder: Reminder): number | null {
+    const parts = parseISODate(reminder.date);
+    if (!parts) return null;
+    const [hour, minute] = (reminder.time || "09:00").split(":").map(Number);
+    return new Date(parts.year, parts.month - 1, parts.day, hour || 0, minute || 0, 0).getTime();
+  }
+
+  function syncNotifyUi(): void {
+    if (!notifyBtn || !notifyStatus) return;
+    const permission = notificationPermission();
+    if (permission === "unsupported") {
+      notifyBtn.hidden = true;
+      notifyStatus.textContent = "This browser doesn't support notifications — in-page alerts still appear.";
+      return;
+    }
+    if (permission === "granted") {
+      notifyBtn.hidden = true;
+      notifyStatus.textContent = "Notifications are on for this browser. Reminders due while this page is open will alert you.";
+    } else if (permission === "denied") {
+      notifyBtn.hidden = true;
+      notifyStatus.textContent = "Notifications are blocked in your browser settings — in-page alerts still appear.";
+    } else {
+      notifyBtn.hidden = false;
+      notifyStatus.textContent = "Optional — get a local notification when a reminder is due while this page is open.";
+    }
+  }
+
+  function checkDue(): void {
+    const now = Date.now();
+    const notified = loadNotified();
+    let changed = false;
+    for (const reminder of reminders) {
+      const target = dueTimestamp(reminder);
+      if (target === null || now < target) continue;
+      const key = `${reminder.id}@${target}`;
+      if (notified.includes(key)) continue;
+      const body = `${reminder.time ? `${reminder.date} ${reminder.time}` : reminder.date} — ${reminder.title}`;
+      notifyUser(`Reminder: ${reminder.title}`, "Your Chronova reminder is due now.");
+      showToast(`Reminder due: ${reminder.title}`, "success");
+      announce(`${reminder.title} is due. ${body}`);
+      notified.push(key);
+      changed = true;
+    }
+    if (changed) saveNotified(notified);
+  }
+
+  notifyBtn?.addEventListener("click", async () => {
+    const granted = await requestNotifications();
+    syncNotifyUi();
+    showToast(granted ? "Browser notifications enabled" : "Notifications not allowed — in-page alerts still work");
+    if (granted) checkDue();
+  });
 
   function load(): Reminder[] {
     try {
@@ -183,8 +276,15 @@ import ToolLayout from "@/components/ToolLayout.astro";
     titleInput.value = "";
     if (timeInput) timeInput.value = "";
     render();
+    checkDue();
+    announce(`Reminder added: ${title}`);
   });
 
   if (dateInput && !dateInput.value) dateInput.value = localISODate();
   render();
+  syncNotifyUi();
+  if (notificationsSupported()) checkDue();
+  window.setInterval(() => {
+    if (notificationsSupported()) checkDue();
+  }, 30000);
 </script>

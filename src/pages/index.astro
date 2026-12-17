@@ -114,6 +114,24 @@ const whyChronova = [
     </div>
   </section>
 
+  <!-- Pinned tools (filled in from localStorage when present) -->
+  <section class="container-page pt-12 sm:pt-16" data-pinned-section hidden aria-labelledby="pinned-tools-heading">
+    <div class="flex items-center justify-between gap-4">
+      <h2 id="pinned-tools-heading" class="eyebrow">
+        <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+        Pinned tools
+      </h2>
+      <button
+        type="button"
+        data-pinned-clear
+        class="rounded-md text-xs font-medium text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
+      >
+        Clear
+      </button>
+    </div>
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-pinned-list></div>
+  </section>
+
   <!-- Recently used tools (filled in from localStorage when present) -->
   <section class="container-page pt-12 sm:pt-16" data-recent-section hidden aria-labelledby="recent-tools-heading">
     <div class="flex items-center justify-between gap-4">
@@ -189,6 +207,11 @@ const whyChronova = [
 </BaseLayout>
 
 <script>
+  import {
+    clearFavoriteHrefs,
+    getFavoriteHrefs,
+    FAVORITES_EVENT,
+  } from "../lib/favorites";
   import { clearRecentHrefs, getRecentHrefs, normalizePath, RECENTS_EVENT } from "../lib/recents";
   import { pageSignal } from "../lib/tool-ui";
 
@@ -253,7 +276,44 @@ const whyChronova = [
       clearRecentHrefs();
     });
 
-    window.addEventListener(RECENTS_EVENT, render, { signal: pageSignal() });
+    const pinnedSection = document.querySelector<HTMLElement>("[data-pinned-section]");
+    const pinnedList = pinnedSection?.querySelector<HTMLElement>("[data-pinned-list]");
+    const pinnedClear = pinnedSection?.querySelector<HTMLButtonElement>("[data-pinned-clear]");
+    const renderPinned = () => {
+      if (!pinnedSection || !pinnedList) return;
+      const pinned = getFavoriteHrefs()
+        .map((href) => byHref.get(normalizePath(href)))
+        .filter((entry): entry is RecentEntry => Boolean(entry));
+      pinnedSection.hidden = pinned.length === 0;
+      pinnedList.replaceChildren();
+      pinned.forEach((entry, position) => {
+        const link = document.createElement("a");
+        link.href = entry.href;
+        link.className =
+          "card-interactive anim-fade-up group flex items-center gap-3 p-3.5 focus-visible:outline-none";
+        link.style.animationDelay = `${position * 45}ms`;
+        link.innerHTML = `
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-accent-line bg-accent-soft text-accent-strong" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="size-4" fill="currentColor" stroke="currentColor" stroke-width="1.5"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1L3.2 9.4l6.1-.9L12 3z"/></svg>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-medium text-ink"></span>
+            <span class="mt-0.5 block truncate text-xs text-ink-muted"></span>
+          </span>
+          <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-line-strong transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:text-accent" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        `;
+        const labels = link.querySelectorAll<HTMLElement>("span.block");
+        if (labels[0]) labels[0].textContent = entry.name;
+        if (labels[1]) labels[1].textContent = entry.category;
+        pinnedList.appendChild(link);
+      });
+    };
+    const signal = pageSignal();
+    pinnedClear?.addEventListener("click", () => clearFavoriteHrefs());
+    window.addEventListener(FAVORITES_EVENT, renderPinned, { signal });
+    renderPinned();
+
+    window.addEventListener(RECENTS_EVENT, render, { signal });
     render();
   };
 

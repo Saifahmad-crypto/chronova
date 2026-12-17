@@ -32,7 +32,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     {
       question: "Is my timing data saved or sent anywhere?",
       answer:
-        "No. The stopwatch runs entirely in your browser and nothing is uploaded. Closing or reloading the page clears the elapsed time and lap list, so keep the tab open while you time.",
+        "It never leaves your device. The current stopwatch state and laps are saved in your browser's localStorage, so reloading or returning later picks up where you left off (even while it was running). Press Reset to clear it completely.",
     },
   ]}
   related={["timer", "countdown", "world-clock"]}
@@ -85,6 +85,15 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
 <script>
   import { basePageTitle, formatStopwatch, pageSignal } from "../lib/tool-ui";
+  import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
+
+  const STATE_KEY = "chronova.stopwatch.state";
+  type SavedStopwatch = {
+    running: boolean;
+    accumulated: number;
+    startedEpoch: number;
+    laps: Array<{ index: number; lapMs: number; totalMs: number }>;
+  };
 
   const baseTitle = basePageTitle();
   const pageAbort = pageSignal();
@@ -102,6 +111,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
   let running = false;
   let startedAt = 0;
+  let startedEpoch = 0;
   let accumulated = 0;
   let rafId = 0;
   let laps: Array<{ index: number; lapMs: number; totalMs: number }> = [];
@@ -195,10 +205,16 @@ import ToolLayout from "@/components/ToolLayout.astro";
     previousLapCount = laps.length;
   }
 
+  function persistState(): void {
+    const payload: SavedStopwatch = { running, accumulated, startedEpoch, laps };
+    saveToolState(STATE_KEY, payload);
+  }
+
   function startOrResume(): void {
     if (running) return;
     running = true;
     startedAt = now();
+    startedEpoch = Date.now();
     if (display) {
       display.classList.remove("anim-pop");
       void display.offsetWidth;
@@ -207,6 +223,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     window.cancelAnimationFrame(rafId);
     rafId = window.requestAnimationFrame(frame);
     renderControls();
+    persistState();
     announce(accumulated > 0 ? "Stopwatch resumed" : "Stopwatch started");
   }
 
@@ -217,6 +234,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     window.cancelAnimationFrame(rafId);
     renderDisplay();
     renderControls();
+    persistState();
     announce(`Stopwatch paused at ${formatStopwatch(accumulated)}`);
   }
 
@@ -229,6 +247,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     renderDisplay();
     renderLaps();
     renderControls();
+    clearToolState(STATE_KEY);
     announce("Stopwatch reset");
   }
 
@@ -240,6 +259,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     laps.push({ index: laps.length + 1, lapMs, totalMs: total });
     renderLaps();
     renderControls();
+    persistState();
     announce(`Lap ${laps.length}: ${formatStopwatch(lapMs)} — total ${formatStopwatch(total)}`);
   }
 
@@ -266,6 +286,34 @@ import ToolLayout from "@/components/ToolLayout.astro";
     lastTitle = "";
     document.title = baseTitle;
   });
+
+  // Restore a saved stopwatch session (including running elapsed time).
+  const savedStopwatch = loadToolState<SavedStopwatch>(STATE_KEY);
+  if (
+    savedStopwatch &&
+    typeof savedStopwatch.accumulated === "number" &&
+    savedStopwatch.accumulated >= 0 &&
+    Array.isArray(savedStopwatch.laps)
+  ) {
+    laps = savedStopwatch.laps.filter(
+      (lap) =>
+        lap &&
+        typeof lap.index === "number" &&
+        typeof lap.lapMs === "number" &&
+        typeof lap.totalMs === "number",
+    );
+    if (savedStopwatch.running && typeof savedStopwatch.startedEpoch === "number") {
+      accumulated = savedStopwatch.accumulated + Math.max(0, Date.now() - savedStopwatch.startedEpoch);
+      running = true;
+      startedAt = now();
+      startedEpoch = savedStopwatch.startedEpoch;
+      rafId = window.requestAnimationFrame(frame);
+    } else {
+      accumulated = savedStopwatch.accumulated;
+      running = false;
+    }
+    renderLaps();
+  }
 
   renderDisplay();
   renderControls();

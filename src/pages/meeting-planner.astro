@@ -90,6 +90,7 @@ const hourLabel = (hour: number) =>
       <button type="button" id="mp-reset" class="btn-ghost px-2.5 py-1.5 text-xs">
         Reset planner
       </button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
       <span class="text-xs text-ink-muted">Availability is checked in every participant's own timezone.</span>
     </div>
   </div>
@@ -132,10 +133,14 @@ const hourLabel = (hour: number) =>
     el,
     localISODate,
     setText,
+    showToast,
   } from "../lib/tool-ui";
+  import { loadToolState, saveToolState } from "../lib/prefs";
 
   const MAX_PARTICIPANTS = 6;
   const DEFAULT_ZONES = ["America/New_York", "Europe/London", "Europe/Berlin"];
+  const STATE_KEY = "chronova.meeting-planner.state";
+  type SavedPlanner = { participants: string[]; date: string; start: number; end: number };
 
   const addSelect = byId<HTMLSelectElement>("mp-add");
   const addBtn = byId<HTMLButtonElement>("mp-add-btn");
@@ -155,6 +160,72 @@ const hourLabel = (hour: number) =>
   let participants = [...DEFAULT_ZONES];
 
   if (dateInput) dateInput.value = localISODate();
+
+  function validZoneList(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    const zones = value.filter((zone): zone is string => typeof zone === "string" && isValidTimeZone(zone));
+    return zones.length > 0 && zones.length <= MAX_PARTICIPANTS ? zones : [];
+  }
+
+  function syncUrl(): void {
+    if (!dateInput || !startSelect || !endSelect) return;
+    try {
+      const url = new URL(window.location.href);
+      const defaultDate = localISODate();
+      if (participants.join(",") !== DEFAULT_ZONES.join(",")) {
+        url.searchParams.set("zones", participants.join(","));
+      } else {
+        url.searchParams.delete("zones");
+      }
+      if (dateInput.value && dateInput.value !== defaultDate) {
+        url.searchParams.set("date", dateInput.value);
+      } else {
+        url.searchParams.delete("date");
+      }
+      if (startSelect.value !== "9") url.searchParams.set("start", startSelect.value);
+      else url.searchParams.delete("start");
+      if (endSelect.value !== "17") url.searchParams.set("end", endSelect.value);
+      else url.searchParams.delete("end");
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function persist(): void {
+    if (!dateInput || !startSelect || !endSelect) return;
+    const payload: SavedPlanner = {
+      participants: [...participants],
+      date: dateInput.value,
+      start: Number(startSelect.value),
+      end: Number(endSelect.value),
+    };
+    saveToolState(STATE_KEY, payload);
+  }
+
+  // Shared link wins, then the last saved planner, else defaults.
+  const params = new URLSearchParams(window.location.search);
+  const urlZones = validZoneList((params.get("zones") ?? "").split(",").filter(Boolean));
+  const saved = loadToolState<SavedPlanner>(STATE_KEY);
+  const savedZones = validZoneList(saved?.participants);
+  if (urlZones.length > 0) {
+    participants = urlZones;
+  } else if (savedZones.length > 0) {
+    participants = savedZones;
+  }
+  const initialDate = params.get("date");
+  if (initialDate && parseISODate(initialDate) && dateInput) dateInput.value = initialDate;
+  else if (!params.has("date") && !params.has("zones") && saved?.date && parseISODate(saved.date) && dateInput) {
+    dateInput.value = saved.date;
+  }
+  const initialStart = Number(params.get("start") ?? (params.has("zones") ? NaN : saved?.start));
+  const initialEnd = Number(params.get("end") ?? (params.has("zones") ? NaN : saved?.end));
+  if (startSelect && Number.isInteger(initialStart) && initialStart >= 0 && initialStart <= 23) {
+    startSelect.value = String(initialStart);
+  }
+  if (endSelect && Number.isInteger(initialEnd) && initialEnd >= 1 && initialEnd <= 24) {
+    endSelect.value = String(initialEnd);
+  }
 
   function zoneName(zone: string): string {
     return labelForZone(zone).title;
@@ -246,6 +317,8 @@ const hourLabel = (hour: number) =>
   function update() {
     renderParticipants();
     setError(null);
+    syncUrl();
+    persist();
 
     if (!dateInput || !startSelect || !endSelect || !thead || !tbody || !output) return;
 
@@ -454,6 +527,7 @@ const hourLabel = (hour: number) =>
     setError(null);
     update();
     announce("Meeting planner reset to defaults");
+    showToast("Meeting planner reset");
   });
 
   dateInput?.addEventListener("input", update);

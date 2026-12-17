@@ -1,0 +1,210 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="meeting-cost-calculator"
+  seoTitle="Meeting Cost Calculator — What Your Meeting Costs in Time & Money"
+  seoDescription="Calculate the real cost of a meeting from the number of attendees, its length, and their average hourly cost — in person-hours, money, and annualised if it repeats weekly."
+  intro="Every meeting has a price tag: the combined salaries of everyone sitting in it. Enter how many people attend, how long the meeting runs, and their average hourly cost to see the total cost, total person-hours, cost per minute, and what it adds up to if the meeting repeats every week for a year. Use it to decide whether an hour-long status meeting could be an email instead."
+  howTo={[
+    "Enter the number of attendees and the meeting length in hours and minutes.",
+    "Enter the average fully-loaded hourly cost per attendee (salary plus overhead), or leave a rough estimate.",
+    "Read the total cost and person-hours — and check the annualised figure if this meeting happens weekly.",
+  ]}
+  faqs={[
+    {
+      question: "What hourly rate should I use?",
+      answer:
+        "Use a fully-loaded cost — annual salary divided by roughly 2,000 working hours, plus employer costs such as benefits and taxes. If you don't know exact figures, a rough average for the group is fine for comparison.",
+    },
+    {
+      question: "How is the cost calculated?",
+      answer:
+        "Total cost = meeting length in hours × number of attendees × average hourly cost. Person-hours = meeting length × attendees. The annualised figure multiplies the meeting cost by 52 to show the impact of a recurring weekly meeting.",
+    },
+    {
+      question: "Does this include preparation or follow-up time?",
+      answer:
+        "No — it counts only the time spent in the meeting itself. Preparation, context switching, and follow-up work add more, so treat the result as a lower bound.",
+    },
+    {
+      question: "Is my data stored?",
+      answer:
+        "No. The calculation runs entirely in your browser and nothing you type is saved or sent anywhere.",
+    },
+  ]}
+  related={["meeting-planner", "timesheet-calculator", "time-duration-calculator"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <label for="mc-people" class="field-label">Attendees</label>
+        <input id="mc-people" type="number" class="input tabular-nums" min="1" max="500" step="1" inputmode="numeric" value="5" />
+      </div>
+      <div>
+        <label for="mc-hours" class="field-label">Duration (hours)</label>
+        <input id="mc-hours" type="number" class="input tabular-nums" min="0" max="24" step="0.25" inputmode="decimal" value="1" />
+      </div>
+      <div>
+        <label for="mc-minutes" class="field-label">Duration (minutes)</label>
+        <input id="mc-minutes" type="number" class="input tabular-nums" min="0" max="59" step="1" inputmode="numeric" value="0" />
+      </div>
+      <div>
+        <label for="mc-rate" class="field-label">Avg hourly cost / person (USD)</label>
+        <input id="mc-rate" type="number" class="input tabular-nums" min="0" max="10000" step="1" inputmode="decimal" value="50" />
+      </div>
+    </div>
+    <p id="mc-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Meeting cost result">
+    <div id="mc-empty" class="result-box" hidden>
+      <p class="result-label">Meeting cost</p>
+      <p id="mc-empty-text" class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Enter the number of attendees and the meeting length to see its cost.
+      </p>
+    </div>
+    <div id="mc-valid">
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">This meeting costs</p>
+            <p id="mc-total" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">$250.00</p>
+            <p id="mc-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#mc-copy-summary" label="Copy summary" />
+        </div>
+        <p id="mc-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="result-stat">
+          <dt class="result-label">Person-hours</dt>
+          <dd id="mc-person-hours" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Cost per minute</dt>
+          <dd id="mc-per-minute" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Meeting length</dt>
+          <dd id="mc-length" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">If repeated weekly for a year</dt>
+          <dd id="mc-yearly" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId } from "../lib/tool-ui";
+
+  const peopleInput = byId<HTMLInputElement>("mc-people");
+  const hoursInput = byId<HTMLInputElement>("mc-hours");
+  const minutesInput = byId<HTMLInputElement>("mc-minutes");
+  const rateInput = byId<HTMLInputElement>("mc-rate");
+  const errorEl = byId("mc-error");
+  const emptyEl = byId("mc-empty");
+  const emptyText = byId("mc-empty-text");
+  const validEl = byId("mc-valid");
+  const totalEl = byId("mc-total");
+  const noteEl = byId("mc-note");
+  const personHoursEl = byId("mc-person-hours");
+  const perMinuteEl = byId("mc-per-minute");
+  const lengthEl = byId("mc-length");
+  const yearlyEl = byId("mc-yearly");
+  const copySummary = byId("mc-copy-summary");
+
+  function setError(message: string | null): void {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function showEmpty(message: string): void {
+    if (emptyText) emptyText.textContent = message;
+    if (emptyEl) emptyEl.hidden = false;
+    if (validEl) validEl.hidden = true;
+  }
+
+  function money(value: number): string {
+    return value.toLocaleString("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+
+  function formatMinutes(total: number): string {
+    const safe = Math.max(0, Math.round(total));
+    const h = Math.floor(safe / 60);
+    const m = safe % 60;
+    if (h === 0) return `${m} min`;
+    return `${h}h${m ? ` ${m}m` : ""}`;
+  }
+
+  function compute(): void {
+    setError(null);
+    const peopleRaw = peopleInput?.value.trim() ?? "";
+    const hoursRaw = hoursInput?.value.trim() ?? "";
+    const minutesRaw = minutesInput?.value.trim() ?? "";
+    const rateRaw = rateInput?.value.trim() ?? "";
+    const people = Number(peopleRaw);
+    const hours = hoursRaw === "" ? 0 : Number(hoursRaw);
+    const minutes = minutesRaw === "" ? 0 : Number(minutesRaw);
+    const rate = Number(rateRaw);
+
+    if (!peopleRaw || !Number.isInteger(people) || people < 1 || people > 500) {
+      showEmpty("Enter a whole number of attendees between 1 and 500.");
+      setError("Attendees must be a whole number from 1 to 500.");
+      return;
+    }
+    if (!Number.isFinite(hours) || hours < 0 || !Number.isFinite(minutes) || minutes < 0 || minutes > 59) {
+      showEmpty("Enter a valid meeting length (minutes 0–59).");
+      setError("Duration must use whole minutes from 0 to 59.");
+      return;
+    }
+    if (!Number.isFinite(rate) || rate < 0 || rateRaw === "") {
+      showEmpty("Enter an average hourly cost per attendee (it can be 0).");
+      setError("Hourly cost must be zero or a positive number.");
+      return;
+    }
+    const totalMinutes = Math.round(hours * 60 + minutes);
+    if (totalMinutes <= 0) {
+      showEmpty("Enter a meeting length greater than zero.");
+      setError("Meeting length must be greater than zero.");
+      return;
+    }
+    const totalHours = totalMinutes / 60;
+    const totalCost = totalHours * people * rate;
+    const personHours = totalHours * people;
+    const perMinute = (rate * people) / 60;
+    const yearly = totalCost * 52;
+
+    if (emptyEl) emptyEl.hidden = true;
+    if (validEl) validEl.hidden = false;
+    if (totalEl) totalEl.textContent = money(totalCost);
+    if (noteEl) {
+      noteEl.textContent = `${people} ${people === 1 ? "attendee" : "attendees"} × ${formatMinutes(totalMinutes)} at ${money(rate)}/hour each.`;
+    }
+    if (personHoursEl) personHoursEl.textContent = `${personHours.toFixed(2)} hours`;
+    if (perMinuteEl) perMinuteEl.textContent = money(perMinute);
+    if (lengthEl) lengthEl.textContent = formatMinutes(totalMinutes);
+    if (yearlyEl) yearlyEl.textContent = money(yearly);
+    if (copySummary) {
+      copySummary.textContent = `Meeting: ${people} attendees for ${formatMinutes(totalMinutes)} at ${money(rate)}/hour each = ${money(totalCost)} (${personHours.toFixed(2)} person-hours, ${money(perMinute)} per minute; ${money(yearly)} if weekly for a year).`;
+    }
+  }
+
+  [peopleInput, hoursInput, minutesInput, rateInput].forEach((input) => {
+    input?.addEventListener("input", compute);
+    input?.addEventListener("change", compute);
+  });
+
+  compute();
+</script>

@@ -74,6 +74,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
       <button type="button" id="cd-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset to New Year</button>
+      <button type="button" id="cd-notify" class="btn-ghost px-2.5 py-1.5 text-xs">Enable alert notification</button>
       <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
       <span class="text-xs text-ink-muted">Updates four times a second.</span>
     </div>
@@ -133,13 +134,21 @@ import ToolLayout from "@/components/ToolLayout.astro";
   import {
     basePageTitle,
     byId,
+    notificationPermission,
+    notificationsSupported,
+    notifyUser,
     pageSignal,
     parseHHMM,
     playAlarm,
+    requestNotifications,
     setInvalid,
     setText,
     showToast,
   } from "../lib/tool-ui";
+  import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
+
+  const STATE_KEY = "chronova.countdown.state";
+  type SavedCountdown = { name: string; date: string; time: string };
 
   const baseTitle = basePageTitle();
   const pageAbort = pageSignal();
@@ -289,7 +298,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
         if (!finishedAnnounced) {
           finishedAnnounced = true;
           playAlarm();
-          announce(`${eventName || "The countdown"} has arrived. The countdown has finished.`);
+          const label = eventName || "The countdown";
+          notifyUser("Countdown finished", `${label} has arrived.`);
+          announce(`${label} has arrived. The countdown has finished.`);
         }
       }
       return;
@@ -312,6 +323,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (!dateRaw || !timeRaw) {
       targetMs = null;
       targetDate = null;
+      clearToolState(STATE_KEY);
       showState("empty");
       setEmptyMessage(
         "Enter both a target date and time — or press “Next New Year” — to start the countdown.",
@@ -390,6 +402,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (remaining <= 0) {
       targetMs = null;
       targetDate = null;
+      clearToolState(STATE_KEY);
       showState("empty");
       setEmptyMessage(
         "That date and time is in the past. Choose a future date and time to start a countdown.",
@@ -399,6 +412,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
     targetMs = instant.getTime();
     targetDate = instant;
+    const savedCountdown: SavedCountdown = { name: typedName, date: dateRaw, time: timeRaw };
+    saveToolState(STATE_KEY, savedCountdown);
     setText(
       byId("cd-out-target"),
       `Target: ${formatTargetText(instant, date, localZone)}`,
@@ -471,6 +486,26 @@ import ToolLayout from "@/components/ToolLayout.astro";
     applyTarget();
     syncUrl();
   });
+  const notifyBtn = byId<HTMLButtonElement>("cd-notify");
+  const syncNotifyBtn = () => {
+    if (!notifyBtn) return;
+    if (!notificationsSupported() || notificationPermission() !== "default") {
+      notifyBtn.hidden = true;
+    } else {
+      notifyBtn.hidden = false;
+    }
+  };
+  notifyBtn?.addEventListener("click", async () => {
+    const granted = await requestNotifications();
+    syncNotifyBtn();
+    showToast(
+      granted
+        ? "Browser alert notification enabled"
+        : "Notifications not allowed — the finish sound and message still work",
+    );
+  });
+  syncNotifyBtn();
+
   newYearBtn?.addEventListener("click", resetToNewYear);
   resetBtn?.addEventListener("click", () => {
     resetToNewYear();
@@ -490,7 +525,22 @@ import ToolLayout from "@/components/ToolLayout.astro";
     document.title = baseTitle;
   });
 
-  // Prefer a shared link's target; otherwise start from Next New Year.
-  if (!applyUrlParams()) fillNewYear();
+  // Prefer a shared link's target, then a saved countdown, else Next New Year.
+  if (!applyUrlParams()) {
+    const saved = loadToolState<SavedCountdown>(STATE_KEY);
+    if (
+      saved &&
+      typeof saved.date === "string" &&
+      typeof saved.time === "string" &&
+      saved.date &&
+      saved.time
+    ) {
+      if (dateInput) dateInput.value = saved.date;
+      if (timeInput) timeInput.value = saved.time;
+      if (nameInput) nameInput.value = typeof saved.name === "string" ? saved.name.slice(0, 60) : "";
+    } else {
+      fillNewYear();
+    }
+  }
   applyTarget();
 </script>

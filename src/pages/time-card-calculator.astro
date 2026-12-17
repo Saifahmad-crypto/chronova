@@ -1,0 +1,297 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="time-card-calculator"
+  seoTitle="Time Card Calculator — Shift Hours, Breaks & Overtime Pay"
+  seoDescription="Calculate hours worked and estimated pay for a single shift from clock-in, clock-out, unpaid break, and optional daily overtime rules."
+  intro="Enter when your shift started and ended, how many minutes of unpaid break you took, and — if you want an estimate — your hourly rate and overtime rules. The calculator handles overnight shifts, splits regular and overtime hours after your daily threshold, and shows both hours-and-minutes and decimal hours."
+  howTo={[
+    "Enter your clock-in and clock-out times. If the shift crosses midnight, just enter the times — the calculator adds a day automatically.",
+    "Enter unpaid break minutes. Set the overtime threshold (default 8 hours per day) and multiplier if overtime applies.",
+    "Optionally enter your hourly rate to estimate gross pay for the shift.",
+    "Read the result to see total time worked, regular vs overtime hours, and estimated pay.",
+  ]}
+  faqs={[
+    {
+      question: "How does the time card handle overnight shifts?",
+      answer:
+        "When the clock-out time is earlier than the clock-in time, the calculator treats the shift as crossing midnight and adds 24 hours to the end time. So 22:00 to 06:30 with a 30-minute break gives 8 hours worked.",
+    },
+    {
+      question: "How is overtime calculated?",
+      answer:
+        "Any time worked beyond the daily overtime threshold (8 hours by default) is classed as overtime and paid at the overtime multiplier you set. For example, 10 hours worked with an 8-hour threshold gives 8 regular hours and 2 overtime hours.",
+    },
+    {
+      question: "Does this include taxes or deductions?",
+      answer:
+        "No. Estimated gross pay is regular hours × rate plus overtime hours × rate × multiplier. Tax, social security, and other deductions depend on where you live and are not included.",
+    },
+    {
+      question: "Is my data saved?",
+      answer:
+        "The values you enter are stored in your browser's localStorage so your last shift is still there when you return. They never leave your device.",
+    },
+  ]}
+  related={["timesheet-calculator", "working-hours-calculator", "time-duration-calculator"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div>
+        <label for="tc-in" class="field-label">Clock in</label>
+        <input id="tc-in" type="time" class="input tabular-nums" value="09:00" />
+      </div>
+      <div>
+        <label for="tc-out" class="field-label">Clock out</label>
+        <input id="tc-out" type="time" class="input tabular-nums" value="17:00" />
+      </div>
+      <div>
+        <label for="tc-break" class="field-label">Unpaid break (minutes)</label>
+        <input id="tc-break" type="number" class="input tabular-nums" min="0" max="1440" step="1" inputmode="numeric" value="30" />
+      </div>
+      <div>
+        <label for="tc-rate" class="field-label">Hourly rate (USD, optional)</label>
+        <input id="tc-rate" type="number" class="input tabular-nums" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 25" />
+      </div>
+      <div>
+        <label for="tc-ot-after" class="field-label">Overtime after (hours)</label>
+        <input id="tc-ot-after" type="number" class="input tabular-nums" min="0" max="24" step="0.5" inputmode="decimal" value="8" />
+      </div>
+      <div>
+        <label for="tc-ot-mult" class="field-label">Overtime multiplier</label>
+        <input id="tc-ot-mult" type="number" class="input tabular-nums" min="1" max="5" step="0.1" inputmode="decimal" value="1.5" />
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+      <p class="text-xs text-ink-muted">Overtime applies to hours beyond the daily threshold, at the multiplier you choose.</p>
+      <button type="button" id="tc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset</button>
+    </div>
+    <p id="tc-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Time card result">
+    <div id="tc-empty" class="result-box" hidden>
+      <p class="result-label">Shift total</p>
+      <p id="tc-empty-text" class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Enter a valid clock-in and clock-out time to calculate your shift.
+      </p>
+    </div>
+    <div id="tc-valid">
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Time worked this shift</p>
+            <p id="tc-total" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">7h 30m</p>
+            <p id="tc-total-decimal" class="mt-2 text-sm text-ink-secondary tabular-nums">7.50 hours</p>
+          </div>
+          <CopyButton target="#tc-copy-summary" label="Copy summary" />
+        </div>
+        <p id="tc-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">Regular hours</dt>
+          <dd id="tc-regular" class="mt-1 text-sm font-medium text-ink tabular-nums">7h 30m</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Overtime hours</dt>
+          <dd id="tc-overtime" class="mt-1 text-sm font-medium text-ink tabular-nums">0h 0m</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Estimated gross pay</dt>
+          <dd id="tc-pay" class="mt-1 text-sm font-medium text-ink tabular-nums">Enter a rate to estimate</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId, parseHHMM, showToast } from "../lib/tool-ui";
+  import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
+
+  const STATE_KEY = "chronova.timecard.state";
+  type SavedTimeCard = {
+    clockIn: string;
+    clockOut: string;
+    pause: string;
+    rate: string;
+    otAfter: string;
+    otMult: string;
+  };
+
+  const inInput = byId<HTMLInputElement>("tc-in");
+  const outInput = byId<HTMLInputElement>("tc-out");
+  const breakInput = byId<HTMLInputElement>("tc-break");
+  const rateInput = byId<HTMLInputElement>("tc-rate");
+  const otAfterInput = byId<HTMLInputElement>("tc-ot-after");
+  const otMultInput = byId<HTMLInputElement>("tc-ot-mult");
+  const resetBtn = byId<HTMLButtonElement>("tc-reset");
+  const errorEl = byId("tc-error");
+  const emptyEl = byId("tc-empty");
+  const emptyText = byId("tc-empty-text");
+  const validEl = byId("tc-valid");
+  const totalEl = byId("tc-total");
+  const totalDecimalEl = byId("tc-total-decimal");
+  const regularEl = byId("tc-regular");
+  const overtimeEl = byId("tc-overtime");
+  const payEl = byId("tc-pay");
+  const copySummary = byId("tc-copy-summary");
+
+  function setError(message: string | null): void {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function formatHM(minutes: number): string {
+    const safe = Math.max(0, Math.round(minutes));
+    const h = Math.floor(safe / 60);
+    const m = safe % 60;
+    return `${h}h ${m}m`;
+  }
+
+  function formatDecimal(minutes: number): string {
+    return (Math.max(0, minutes) / 60).toFixed(2);
+  }
+
+  function persist(): void {
+    const payload: SavedTimeCard = {
+      clockIn: inInput?.value ?? "",
+      clockOut: outInput?.value ?? "",
+      pause: breakInput?.value ?? "",
+      rate: rateInput?.value ?? "",
+      otAfter: otAfterInput?.value ?? "",
+      otMult: otMultInput?.value ?? "",
+    };
+    saveToolState(STATE_KEY, payload);
+  }
+
+  function showEmpty(message: string): void {
+    if (emptyText) emptyText.textContent = message;
+    if (emptyEl) emptyEl.hidden = false;
+    if (validEl) validEl.hidden = true;
+  }
+
+  function compute(): void {
+    setError(null);
+    const start = parseHHMM(inInput?.value ?? "");
+    const end = parseHHMM(outInput?.value ?? "");
+    if (!inInput?.value || !outInput?.value) {
+      showEmpty("Enter both a clock-in and clock-out time to calculate your shift.");
+      return;
+    }
+    if (!start || !end) {
+      showEmpty("Enter valid clock-in and clock-out times.");
+      return;
+    }
+    const startMin = start.hour * 60 + start.minute;
+    let endMin = end.hour * 60 + end.minute;
+    if (endMin === startMin) {
+      showEmpty("Clock-out must be different from clock-in. Overnight shifts are supported automatically.");
+      return;
+    }
+    if (endMin < startMin) endMin += 1440;
+    const gross = endMin - startMin;
+
+    const rawBreak = Number(breakInput?.value ?? 0);
+    if (!Number.isFinite(rawBreak) || rawBreak < 0) {
+      setError("Break minutes must be zero or a positive number.");
+      showEmpty("Fix the unpaid break value to see your shift total.");
+      return;
+    }
+    const breakMin = Math.round(rawBreak);
+    if (breakMin >= gross) {
+      setError("The unpaid break can't be longer than the shift itself.");
+      showEmpty("Reduce the break minutes or check your clock-in and clock-out times.");
+      return;
+    }
+    const worked = gross - breakMin;
+
+    const otAfterHoursRaw = otAfterInput?.value.trim() ?? "";
+    const otAfterHours = otAfterHoursRaw === "" ? 8 : Number(otAfterHoursRaw);
+    if (!Number.isFinite(otAfterHours) || otAfterHours < 0 || otAfterHours > 24) {
+      setError("Overtime threshold must be between 0 and 24 hours.");
+      showEmpty("Fix the overtime threshold to see your shift total.");
+      return;
+    }
+    const otMultRaw = otMultInput?.value.trim() ?? "";
+    const otMult = otMultRaw === "" ? 1.5 : Number(otMultRaw);
+    if (!Number.isFinite(otMult) || otMult < 1 || otMult > 5) {
+      setError("Overtime multiplier must be between 1 and 5.");
+      showEmpty("Fix the overtime multiplier to see your shift total.");
+      return;
+    }
+    const rateRaw = rateInput?.value.trim() ?? "";
+    const rate = rateRaw === "" ? 0 : Number(rateRaw);
+    if (rateRaw !== "" && (!Number.isFinite(rate) || rate < 0)) {
+      setError("Hourly rate must be zero or a positive number.");
+    }
+
+    const thresholdMin = otAfterHours * 60;
+    const regularMin = Math.min(worked, thresholdMin);
+    const overtimeMin = Math.max(0, worked - thresholdMin);
+
+    if (emptyEl) emptyEl.hidden = true;
+    if (validEl) validEl.hidden = false;
+    if (totalEl) totalEl.textContent = formatHM(worked);
+    if (totalDecimalEl) totalDecimalEl.textContent = `${formatDecimal(worked)} hours`;
+    if (regularEl) regularEl.textContent = formatHM(regularMin);
+    if (overtimeEl) overtimeEl.textContent = formatHM(overtimeMin);
+
+    let payText = "Enter a rate to estimate";
+    if (rate > 0 && Number.isFinite(rate)) {
+      const pay = (regularMin / 60) * rate + (overtimeMin / 60) * rate * otMult;
+      payText = pay.toLocaleString("en-US", {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    }
+    if (payEl) payEl.textContent = payText;
+    if (copySummary) {
+      copySummary.textContent = `Shift ${inInput?.value} to ${outInput?.value} with ${breakMin} min unpaid break: ${formatHM(worked)} worked (${formatDecimal(worked)} h) — ${formatHM(regularMin)} regular, ${formatHM(overtimeMin)} overtime at ${otMult}x${
+        rate > 0 && Number.isFinite(rate) ? `, estimated gross pay ${payText} at $${rate}/hour` : ""
+      }.`;
+    }
+  }
+
+  const saved = loadToolState<SavedTimeCard>(STATE_KEY);
+  if (saved) {
+    if (typeof saved.clockIn === "string" && inInput) inInput.value = saved.clockIn;
+    if (typeof saved.clockOut === "string" && outInput) outInput.value = saved.clockOut;
+    if (typeof saved.pause === "string" && breakInput) breakInput.value = saved.pause;
+    if (typeof saved.rate === "string" && rateInput) rateInput.value = saved.rate;
+    if (typeof saved.otAfter === "string" && otAfterInput) otAfterInput.value = saved.otAfter;
+    if (typeof saved.otMult === "string" && otMultInput) otMultInput.value = saved.otMult;
+  }
+
+  [inInput, outInput, breakInput, rateInput, otAfterInput, otMultInput].forEach((input) => {
+    input?.addEventListener("input", () => {
+      compute();
+      persist();
+    });
+    input?.addEventListener("change", () => {
+      compute();
+      persist();
+    });
+  });
+
+  resetBtn?.addEventListener("click", () => {
+    if (inInput) inInput.value = "09:00";
+    if (outInput) outInput.value = "17:00";
+    if (breakInput) breakInput.value = "30";
+    if (rateInput) rateInput.value = "";
+    if (otAfterInput) otAfterInput.value = "8";
+    if (otMultInput) otMultInput.value = "1.5";
+    clearToolState(STATE_KEY);
+    compute();
+    showToast("Time card reset");
+  });
+
+  compute();
+</script>

@@ -102,7 +102,7 @@ const jsonLd = [
           >
             <Icon class="size-5" />
           </span>
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             {
               category && (
                 <p class="eyebrow">
@@ -116,6 +116,19 @@ const jsonLd = [
               {tool.name}
             </h1>
           </div>
+          <button
+            type="button"
+            data-favorite-toggle
+            data-href={tool.route}
+            aria-pressed="false"
+            class="btn-secondary mt-1 shrink-0 gap-1.5 px-3 py-2 text-xs"
+            title="Pin this tool to your home page"
+          >
+            <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1L3.2 9.4l6.1-.9L12 3z" />
+            </svg>
+            <span data-favorite-label>Pin tool</span>
+          </button>
         </div>
 
         <p class="mt-4 text-pretty text-[16px] leading-relaxed text-ink-secondary sm:text-[17px]">
@@ -210,6 +223,30 @@ const jsonLd = [
 </BaseLayout>
 
 <script>
-  import { initCopyButtons } from "@/lib/tool-ui";
+  import { FAVORITES_EVENT, isFavoriteHref, toggleFavoriteHref } from "@/lib/favorites";
+  import { initCopyButtons, showToast } from "@/lib/tool-ui";
   initCopyButtons();
+
+  const initFavoriteToggle = () => {
+    document.querySelectorAll<HTMLButtonElement>("[data-favorite-toggle]").forEach((button) => {
+      if (button.dataset.bound === "1") return;
+      button.dataset.bound = "1";
+      const href = button.dataset.href ?? "";
+      const sync = () => {
+        const active = isFavoriteHref(href);
+        button.setAttribute("aria-pressed", String(active));
+        button.classList.toggle("is-favorited", active);
+        const label = button.querySelector<HTMLElement>("[data-favorite-label]");
+        if (label) label.textContent = active ? "Pinned" : "Pin tool";
+      };
+      button.addEventListener("click", () => {
+        const active = toggleFavoriteHref(href);
+        showToast(active ? "Tool pinned to home" : "Tool unpinned", active ? "success" : "default");
+      });
+      window.addEventListener(FAVORITES_EVENT, sync);
+      sync();
+    });
+  };
+  initFavoriteToggle();
+  document.addEventListener("astro:page-load", initFavoriteToggle);
 </script>

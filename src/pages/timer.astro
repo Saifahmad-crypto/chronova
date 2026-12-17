@@ -68,8 +68,17 @@ const presets = [
     </fieldset>
 
     <div class="mt-4">
-      <p class="field-label">Quick presets</p>
-      <div class="flex flex-wrap gap-2" role="group" aria-label="Timer presets">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="field-label mb-0">Quick presets</p>
+        <button
+          type="button"
+          data-tm-save-preset
+          class="rounded-md text-xs font-medium text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
+        >
+          + Save current duration
+        </button>
+      </div>
+      <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Timer presets">
         {
           presets.map((preset) => (
             <button
@@ -81,6 +90,10 @@ const presets = [
             </button>
           ))
         }
+      </div>
+      <div class="mt-2 hidden flex-wrap items-center gap-2" data-tm-custom-wrap>
+        <span class="text-xs text-ink-muted">Saved:</span>
+        <div class="flex flex-wrap gap-2" data-tm-custom-list></div>
       </div>
     </div>
 
@@ -127,6 +140,17 @@ const presets = [
 
 <script>
   import { basePageTitle, byId, pad2, pageSignal, playAlarm, showToast } from "../lib/tool-ui";
+  import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
+
+  const STATE_KEY = "chronova.timer.state";
+  const PRESETS_KEY = "chronova.timer.presets";
+  type SavedTimer = {
+    state: TimerState;
+    remainingMs: number;
+    totalMs: number;
+    endAtEpoch?: number;
+  };
+  type SavedPreset = { label: string; seconds: number };
 
   const baseTitle = basePageTitle();
   const pageAbort = pageSignal();
@@ -142,6 +166,9 @@ const presets = [
     (input): input is HTMLInputElement => input !== null,
   );
   const presetButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-tm-preset]"));
+  const savePresetBtn = document.querySelector<HTMLButtonElement>("[data-tm-save-preset]");
+  const customWrap = document.querySelector<HTMLElement>("[data-tm-custom-wrap]");
+  const customList = document.querySelector<HTMLElement>("[data-tm-custom-list]");
   const display = byId("tm-display");
   const statusEl = byId("tm-status");
   const progress = byId("tm-progress");
@@ -295,6 +322,19 @@ const presets = [
     presetButtons.forEach((button) => {
       button.disabled = lockInputs;
     });
+    document.querySelectorAll<HTMLButtonElement>("[data-tm-custom-preset]").forEach((button) => {
+      button.disabled = lockInputs;
+    });
+  }
+
+  function persistTimer(): void {
+    const payload: SavedTimer = {
+      state,
+      remainingMs,
+      totalMs,
+      endAtEpoch: state === "running" ? Date.now() + Math.max(0, endAt - now()) : undefined,
+    };
+    saveToolState(STATE_KEY, payload);
   }
 
   function stopInterval(): void {
@@ -330,6 +370,7 @@ const presets = [
     remainingMs = 0;
     state = "finished";
     render();
+    persistTimer();
     playAlarm();
     announce(`Timer finished. Time's up!`);
   }
@@ -350,6 +391,7 @@ const presets = [
     setError(null);
     render();
     startInterval();
+    persistTimer();
   }
 
   toggleBtn?.addEventListener("click", () => {
@@ -362,6 +404,7 @@ const presets = [
       }
       state = "paused";
       render();
+      persistTimer();
       announce(`Timer paused with ${formatRemaining(remainingMs)} remaining`);
       return;
     }
@@ -407,32 +450,105 @@ const presets = [
     }
     render();
     syncUrl();
+    persistTimer();
     announce("Timer reset");
     showToast("Timer reset");
   }
 
   resetBtn?.addEventListener("click", resetTimer);
 
+  function applyDuration(seconds: number, announceSet = true): void {
+    if (state === "running" || state === "paused" || !Number.isFinite(seconds) || seconds <= 0) return;
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    if (hoursInput) hoursInput.value = String(hours);
+    if (minutesInput) minutesInput.value = String(minutes);
+    if (secondsInput) secondsInput.value = String(secs);
+    totalMs = seconds * 1000;
+    remainingMs = totalMs;
+    state = "idle";
+    stopInterval();
+    setError(null);
+    render();
+    syncUrl();
+    persistTimer();
+    if (announceSet) announce(`${formatRemaining(totalMs)} timer set`);
+  }
+
   presetButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      if (state === "running" || state === "paused") return;
-      const seconds = Number(button.dataset.tmPreset);
-      if (!Number.isFinite(seconds)) return;
-      const hours = Math.floor(seconds / 3600);
-      const minutes = Math.floor((seconds % 3600) / 60);
-      const secs = seconds % 60;
-      if (hoursInput) hoursInput.value = String(hours);
-      if (minutesInput) minutesInput.value = String(minutes);
-      if (secondsInput) secondsInput.value = String(secs);
-      totalMs = seconds * 1000;
-      remainingMs = totalMs;
-      state = "idle";
-      stopInterval();
-      setError(null);
-      render();
-      syncUrl();
-      announce(`${formatRemaining(totalMs)} timer set`);
+    button.addEventListener("click", () => applyDuration(Number(button.dataset.tmPreset)));
+  });
+
+  // Custom saved timer presets ---------------------------------------------
+  function loadSavedPresets(): SavedPreset[] {
+    const raw = loadToolState<SavedPreset[]>(PRESETS_KEY);
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(
+      (item) =>
+        item &&
+        typeof item.seconds === "number" &&
+        item.seconds > 0 &&
+        item.seconds <= MAX_TOTAL_SECONDS &&
+        typeof item.label === "string",
+    );
+  }
+
+  function renderSavedPresets(): void {
+    if (!customWrap || !customList) return;
+    const list = loadSavedPresets();
+    customWrap.classList.toggle("hidden", list.length === 0);
+    customList.replaceChildren();
+    list.forEach((preset, index) => {
+      const chip = document.createElement("span");
+      chip.className =
+        "inline-flex items-center rounded-full border border-line bg-surface text-xs font-medium text-ink-secondary transition-colors hover:border-line-strong hover:text-ink";
+      const applyBtn = document.createElement("button");
+      applyBtn.type = "button";
+      applyBtn.dataset.tmCustomPreset = String(preset.seconds);
+      applyBtn.className = "rounded-l-full py-1.5 pl-3 pr-1 disabled:cursor-not-allowed disabled:opacity-50";
+      applyBtn.textContent = preset.label;
+      applyBtn.addEventListener("click", () => applyDuration(preset.seconds));
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className =
+        "rounded-r-full px-2 py-1.5 text-ink-muted transition-colors hover:text-ink disabled:opacity-50";
+      removeBtn.setAttribute("aria-label", `Remove saved preset ${preset.label}`);
+      removeBtn.textContent = "×";
+      removeBtn.addEventListener("click", () => {
+        const next = loadSavedPresets().filter((_, i) => i !== index);
+        saveToolState(PRESETS_KEY, next);
+        renderSavedPresets();
+      });
+      chip.append(applyBtn, removeBtn);
+      customList.appendChild(chip);
     });
+  }
+
+  savePresetBtn?.addEventListener("click", () => {
+    const duration = readDuration();
+    if ("error" in duration) {
+      setError(duration.error, duration.fields);
+      return;
+    }
+    const seconds = duration.seconds;
+    const list = loadSavedPresets();
+    if (list.some((item) => item.seconds === seconds)) {
+      showToast("That duration is already saved");
+      return;
+    }
+    if (list.length >= 6) {
+      showToast("Up to 6 custom presets — remove one first");
+      return;
+    }
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    const label = [h ? `${h}h` : "", m ? `${m}m` : "", s ? `${s}s` : ""].filter(Boolean).join(" ");
+    list.push({ label, seconds });
+    saveToolState(PRESETS_KEY, list);
+    renderSavedPresets();
+    showToast(`Saved preset ${label}`, "success");
   });
 
   // Editing the fields while idle or finished updates the previewed duration.
@@ -450,6 +566,7 @@ const presets = [
     state = "idle";
     render();
     syncUrl();
+    persistTimer();
   }
   durationInputs.forEach((input) => input.addEventListener("input", onFieldInput));
 
@@ -466,18 +583,58 @@ const presets = [
     document.title = baseTitle;
   });
 
-  // Restore a shared duration link (?duration=seconds) when present.
+  renderSavedPresets();
+
+  // Restore a shared duration link (?duration=seconds), unless it is just the
+  // duration this page synced for a saved session (then resume the session).
   const initialDurationRaw = Number(new URLSearchParams(window.location.search).get("duration"));
-  if (
-    Number.isInteger(initialDurationRaw) &&
-    initialDurationRaw > 0 &&
-    initialDurationRaw <= MAX_TOTAL_SECONDS
-  ) {
-    totalMs = initialDurationRaw * 1000;
+  const savedTimer = loadToolState<SavedTimer>(STATE_KEY);
+  const savedValid =
+    !!savedTimer &&
+    Number.isFinite(savedTimer.totalMs) &&
+    savedTimer.totalMs > 0 &&
+    savedTimer.totalMs <= MAX_TOTAL_SECONDS * 1000 &&
+    (savedTimer.state === "running" ||
+      savedTimer.state === "paused" ||
+      savedTimer.state === "idle" ||
+      savedTimer.state === "finished");
+  const urlSeconds =
+    Number.isInteger(initialDurationRaw) && initialDurationRaw > 0 && initialDurationRaw <= MAX_TOTAL_SECONDS
+      ? initialDurationRaw
+      : null;
+  const savedSeconds = savedValid && savedTimer ? Math.round(savedTimer.totalMs / 1000) : null;
+  const preferShared = urlSeconds !== null && (!savedValid || urlSeconds !== savedSeconds);
+  if (preferShared && urlSeconds !== null) {
+    totalMs = urlSeconds * 1000;
     remainingMs = totalMs;
-    if (hoursInput) hoursInput.value = String(Math.floor(initialDurationRaw / 3600));
-    if (minutesInput) minutesInput.value = String(Math.floor((initialDurationRaw % 3600) / 60));
-    if (secondsInput) secondsInput.value = String(initialDurationRaw % 60);
+    if (hoursInput) hoursInput.value = String(Math.floor(urlSeconds / 3600));
+    if (minutesInput) minutesInput.value = String(Math.floor((urlSeconds % 3600) / 60));
+    if (secondsInput) secondsInput.value = String(urlSeconds % 60);
+    clearToolState(STATE_KEY);
+  } else if (savedValid && savedTimer) {
+    const totalSeconds = Math.round(savedTimer.totalMs / 1000);
+    totalMs = savedTimer.totalMs;
+    if (hoursInput) hoursInput.value = String(Math.floor(totalSeconds / 3600));
+    if (minutesInput) minutesInput.value = String(Math.floor((totalSeconds % 3600) / 60));
+    if (secondsInput) secondsInput.value = String(totalSeconds % 60);
+    if (savedTimer.state === "running" && typeof savedTimer.endAtEpoch === "number") {
+      const remaining = savedTimer.endAtEpoch - Date.now();
+      if (remaining > 0) {
+        remainingMs = remaining;
+        state = "running";
+        endAt = now() + remaining;
+        startInterval();
+      } else {
+        state = "finished";
+        remainingMs = 0;
+      }
+    } else {
+      state = savedTimer.state;
+      remainingMs =
+        savedTimer.state === "finished"
+          ? 0
+          : Math.max(0, Math.min(savedTimer.totalMs, savedTimer.remainingMs ?? savedTimer.totalMs));
+    }
   }
 
   render();

@@ -1,0 +1,246 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="pregnancy-due-date-calculator"
+  seoTitle="Pregnancy Due Date Calculator — Estimate Due Date & Gestational Age"
+  seoDescription="Estimate your pregnancy due date from the first day of your last menstrual period and cycle length, with current gestational age, trimester, and days remaining."
+  intro="Enter the first day of your last menstrual period (LMP) and your usual cycle length to estimate a due date using the standard Naegele method (280 days from LMP, adjusted for cycle length). You will also see the current gestational age in weeks and days, the trimester, and how many days remain. Everything runs locally in your browser."
+  howTo={[
+    "Pick the first day of your last menstrual period (the first day of bleeding).",
+    "Leave cycle length at 28 days unless your cycles are usually shorter or longer.",
+    "Read the estimated due date, current gestational age, trimester, and days remaining.",
+  ]}
+  faqs={[
+    {
+      question: "How is the due date estimated?",
+      answer:
+        "The standard method adds 280 days (40 weeks) to the first day of your last menstrual period, then adjusts for your cycle length: due date = LMP + 280 days + (your cycle length − 28 days). If your cycle is 30 days, for example, two days are added.",
+    },
+    {
+      question: "How accurate is an estimated due date?",
+      answer:
+        "It is an estimate — only about 1 in 25 babies arrive on the exact due date, and most births happen within a couple of weeks either side. An early ultrasound is more accurate. Always follow advice from your midwife or doctor.",
+    },
+    {
+      question: "How is gestational age counted?",
+      answer:
+        "Pregnancy is counted from the first day of your last period, not from conception, so at two weeks after your LMP you are already considered two weeks pregnant. This calculator shows completed weeks plus extra days.",
+    },
+    {
+      question: "Is this private?",
+      answer:
+        "Yes. The dates you enter are used only in your browser to calculate the result and are never uploaded or stored on a server.",
+    },
+  ]}
+  related={["age-calculator", "date-calculator", "days-between-dates"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="pd-lmp" class="field-label">First day of last period (LMP)</label>
+        <input id="pd-lmp" type="date" class="input" min="1900-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="pd-cycle" class="field-label">Average cycle length (days)</label>
+        <input id="pd-cycle" type="number" class="input tabular-nums" min="20" max="45" step="1" inputmode="numeric" value="28" />
+      </div>
+    </div>
+    <p id="pd-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Estimated due date result">
+    <div id="pd-empty" class="result-box">
+      <p class="result-label">Estimated due date</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Choose the first day of your last period to estimate your due date.
+      </p>
+    </div>
+    <div id="pd-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Estimated due date</p>
+            <p id="pd-due" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">—</p>
+            <p id="pd-remaining" class="mt-2 text-sm text-ink-secondary">—</p>
+          </div>
+          <CopyButton target="#pd-copy-summary" label="Copy summary" />
+        </div>
+        <p id="pd-copy-summary" class="sr-only"></p>
+        <div class="mt-4">
+          <div class="flex items-center justify-between text-xs text-ink-muted">
+            <span>Pregnancy progress</span>
+            <span id="pd-progress-label" class="tabular-nums">—</span>
+          </div>
+          <div
+            id="pd-progress"
+            class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
+            role="progressbar"
+            aria-label="Pregnancy progress"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+          >
+            <div id="pd-progress-bar" class="h-full w-0 rounded-full bg-accent transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"></div>
+          </div>
+        </div>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="result-stat">
+          <dt class="result-label">Gestational age</dt>
+          <dd id="pd-age" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Trimester</dt>
+          <dd id="pd-trimester" class="mt-1 text-sm font-medium text-ink">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Estimated conception</dt>
+          <dd id="pd-conception" class="mt-1 text-sm font-medium text-ink">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Total pregnancy length</dt>
+          <dd id="pd-length" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <p class="mt-4 text-xs leading-relaxed text-ink-muted">
+    This calculator gives a general estimate for planning only and is not medical advice. Your midwife, doctor, or an ultrasound scan can confirm your due date.
+  </p>
+</ToolLayout>
+
+<script>
+  import {
+    addDays,
+    diffDays,
+    formatCivilDate,
+    parseISODate,
+    type DateParts,
+  } from "../lib/date-math";
+  import { byId, localISODate } from "../lib/tool-ui";
+
+  const lmpInput = byId<HTMLInputElement>("pd-lmp");
+  const cycleInput = byId<HTMLInputElement>("pd-cycle");
+  const errorEl = byId("pd-error");
+  const emptyEl = byId("pd-empty");
+  const validEl = byId("pd-valid");
+  const dueEl = byId("pd-due");
+  const remainingEl = byId("pd-remaining");
+  const ageEl = byId("pd-age");
+  const trimesterEl = byId("pd-trimester");
+  const conceptionEl = byId("pd-conception");
+  const lengthEl = byId("pd-length");
+  const progressEl = byId("pd-progress");
+  const progressBar = byId("pd-progress-bar");
+  const progressLabel = byId("pd-progress-label");
+  const copySummary = byId("pd-copy-summary");
+
+  function setError(message: string | null): void {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function todayParts(): DateParts {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+  }
+
+  function longDate(parts: DateParts): string {
+    return formatCivilDate(parts, {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  }
+
+  function shortDate(parts: DateParts): string {
+    return formatCivilDate(parts, { month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function showEmpty(): void {
+    if (emptyEl) emptyEl.hidden = false;
+    if (validEl) validEl.hidden = true;
+  }
+
+  function compute(): void {
+    setError(null);
+    const lmp = parseISODate(lmpInput?.value ?? "");
+    const cycleRaw = Number(cycleInput?.value);
+    if (!lmp) {
+      showEmpty();
+      setError("Choose the first day of your last period.");
+      return;
+    }
+    const today = todayParts();
+    if (diffDays(lmp, today) < 0) {
+      showEmpty();
+      setError("The last period date can't be in the future.");
+      return;
+    }
+    if (!Number.isFinite(cycleRaw) || cycleRaw < 20 || cycleRaw > 45) {
+      showEmpty();
+      setError("Average cycle length must be between 20 and 45 days.");
+      return;
+    }
+    const cycle = Math.round(cycleRaw);
+    const lmpToToday = diffDays(lmp, today);
+    if (lmpToToday > 400) {
+      showEmpty();
+      setError("That date is more than a year ago — check the year of your last period.");
+      return;
+    }
+
+    const pregnancyDays = 280 + (cycle - 28);
+    const due = addDays(lmp, pregnancyDays);
+    const conception = addDays(lmp, cycle - 14);
+    const weeks = Math.floor(lmpToToday / 7);
+    const days = lmpToToday % 7;
+    const trimester = weeks < 14 ? "First trimester" : weeks < 28 ? "Second trimester" : "Third trimester";
+    const daysRemaining = diffDays(today, due);
+    const progress = Math.min(100, Math.max(0, (lmpToToday / pregnancyDays) * 100));
+
+    if (emptyEl) emptyEl.hidden = true;
+    if (validEl) validEl.hidden = false;
+    if (dueEl) dueEl.textContent = longDate(due);
+    if (remainingEl) {
+      if (daysRemaining > 0) {
+        remainingEl.textContent = `${daysRemaining} day${daysRemaining === 1 ? "" : "s"} to go · ${Math.floor(daysRemaining / 7)} weeks and ${daysRemaining % 7} day${daysRemaining % 7 === 1 ? "" : "s"}`;
+      } else if (daysRemaining === 0) {
+        remainingEl.textContent = "Today is your estimated due date";
+      } else {
+        remainingEl.textContent = `${Math.abs(daysRemaining)} day${Math.abs(daysRemaining) === 1 ? "" : "s"} past the estimated due date`;
+      }
+    }
+    if (ageEl) ageEl.textContent = `${weeks} week${weeks === 1 ? "" : "s"} ${days} day${days === 1 ? "" : "s"}`;
+    if (trimesterEl) trimesterEl.textContent = trimester;
+    if (conceptionEl) conceptionEl.textContent = `Around ${shortDate(conception)}`;
+    if (lengthEl) lengthEl.textContent = `${pregnancyDays} days (${Math.floor(pregnancyDays / 7)}w ${pregnancyDays % 7}d)`;
+    if (progressBar) progressBar.style.width = `${progress}%`;
+    if (progressEl) progressEl.setAttribute("aria-valuenow", String(Math.round(progress)));
+    if (progressLabel) progressLabel.textContent = `${Math.round(progress)}%`;
+    if (copySummary) {
+      copySummary.textContent = `LMP ${shortDate(lmp)} (cycle ${cycle} days): estimated due date ${longDate(due)}, gestational age ${weeks} weeks ${days} days (${trimester}), ${daysRemaining >= 0 ? `${daysRemaining} days remaining` : `${Math.abs(daysRemaining)} days past due`}.`;
+    }
+  }
+
+  if (lmpInput) {
+    lmpInput.max = localISODate();
+    if (!lmpInput.value) {
+      const base = new Date();
+      base.setDate(base.getDate() - 28);
+      lmpInput.value = localISODate(base);
+    }
+  }
+  lmpInput?.addEventListener("input", compute);
+  lmpInput?.addEventListener("change", compute);
+  cycleInput?.addEventListener("input", compute);
+  cycleInput?.addEventListener("change", compute);
+
+  compute();
+</script>

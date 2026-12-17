@@ -1,0 +1,254 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="caffeine-half-life-calculator"
+  seoTitle="Caffeine Half-Life Calculator — How Much Caffeine Is Still in You?"
+  seoDescription="Estimate how much caffeine remains in your body after a coffee or energy drink, with a configurable half-life, time until a morning cutoff, and a 12-hour outlook."
+  intro="Caffeine doesn't disappear when the buzz wears off — it clears gradually, roughly halving every 4 to 6 hours for most adults. Enter how much caffeine you had, when you had it, and a half-life to estimate how much is still in your system now, when it will drop below 50 mg or 25 mg, and what remains over the next 12 hours."
+  howTo={[
+    "Enter the amount of caffeine in milligrams (a typical cup of brewed coffee has about 95 mg; an espresso about 65 mg; check the label for energy drinks).",
+    "Set when you had it — the current time is filled in for you — and adjust the half-life if you want (5 hours is a common average).",
+    "Read the remaining caffeine now, the estimated times when it falls below 50 mg and 25 mg, and the 12-hour table.",
+  ]}
+  faqs={[
+    {
+      question: "How accurate is this caffeine calculator?",
+      answer:
+        "It uses the standard exponential decay model with a half-life you choose. Real caffeine clearance varies a lot between people — genetics, pregnancy, liver function, smoking, and some medications can change it from around 2 hours to 10+ hours. Treat the result as a rough guide, not a medical measurement.",
+    },
+    {
+      question: "What is a normal caffeine half-life?",
+      answer:
+        "For healthy adults it is typically around 5 hours (often quoted between 3 and 7 hours). We use 5 hours by default. If you are sensitive to caffeine or drink coffee late in the day, you can try a longer half-life to see a more cautious estimate.",
+    },
+    {
+      question: "When should I stop drinking caffeine to sleep well?",
+      answer:
+        "Many sleep experts suggest stopping caffeine roughly 8–10 hours before bedtime. Because half of the caffeine can still be in your system after one half-life, a cup at 4 pm may leave a meaningful amount by 10 pm. Use the “time until below 50 mg / 25 mg” figures as a guide.",
+    },
+    {
+      question: "Does this account for how fast you drank it?",
+      answer:
+        "No — it assumes the full amount was consumed at the time you enter. For sipping slowly over an hour, the estimate is slightly higher than reality right after you start.",
+    },
+  ]}
+  related={["sleep-calculator", "timer", "time-until"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div>
+        <label for="cf-mg" class="field-label">Caffeine (mg)</label>
+        <input id="cf-mg" type="number" class="input tabular-nums" min="1" max="2000" step="1" inputmode="numeric" value="200" />
+      </div>
+      <div>
+        <label for="cf-when" class="field-label">When you had it</label>
+        <input id="cf-when" type="datetime-local" class="input tabular-nums" />
+      </div>
+      <div>
+        <label for="cf-half" class="field-label">Half-life (hours)</label>
+        <input id="cf-half" type="number" class="input tabular-nums" min="1" max="12" step="0.5" inputmode="decimal" value="5" />
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+      <p class="text-xs text-ink-muted">Typical: brewed coffee ~95 mg, espresso ~65 mg, black tea ~45 mg, cola ~35 mg, energy drink 80–160 mg.</p>
+      <button type="button" id="cf-now-btn" class="btn-ghost px-2.5 py-1.5 text-xs">Use current time</button>
+    </div>
+    <p id="cf-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Caffeine estimate">
+    <div id="cf-empty" class="result-box" hidden>
+      <p class="result-label">Caffeine remaining</p>
+      <p id="cf-empty-text" class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Enter a valid amount and time to estimate how much caffeine remains.
+      </p>
+    </div>
+    <div id="cf-valid">
+      <div class="result-box">
+        <p class="result-label">Estimated caffeine in your body now</p>
+        <p id="cf-now" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">—</p>
+        <p id="cf-since" class="mt-2 text-sm text-ink-secondary"></p>
+      </div>
+
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="result-stat">
+          <dt class="result-label">Half-lives elapsed</dt>
+          <dd id="cf-halves" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Initial dose</dt>
+          <dd id="cf-initial" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Drops below 50 mg</dt>
+          <dd id="cf-under50" class="mt-1 text-sm font-medium text-ink">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Drops below 25 mg</dt>
+          <dd id="cf-under25" class="mt-1 text-sm font-medium text-ink">—</dd>
+        </div>
+      </dl>
+
+      <div class="panel mt-5">
+        <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">The next 12 hours</h2>
+        <div class="mt-3 overflow-x-auto">
+          <table class="w-full min-w-[320px] border-collapse text-left text-sm">
+            <thead>
+              <tr class="border-b border-line">
+                <th scope="col" class="px-2 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">From now</th>
+                <th scope="col" class="px-2 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">Clock time</th>
+                <th scope="col" class="px-2 py-2 text-right text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">Remaining</th>
+              </tr>
+            </thead>
+            <tbody id="cf-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <p class="mt-4 text-xs leading-relaxed text-ink-muted">
+    For general information and planning only — not medical advice. Caffeine sensitivity and clearance differ widely between individuals.
+  </p>
+</ToolLayout>
+
+<script>
+  import { byId, el, localDateTimeValue } from "../lib/tool-ui";
+
+  const OFFSETS_HOURS = [0, 2, 4, 6, 8, 10, 12];
+
+  const mgInput = byId<HTMLInputElement>("cf-mg");
+  const whenInput = byId<HTMLInputElement>("cf-when");
+  const halfInput = byId<HTMLInputElement>("cf-half");
+  const nowBtn = byId<HTMLButtonElement>("cf-now-btn");
+  const errorEl = byId("cf-error");
+  const emptyEl = byId("cf-empty");
+  const emptyText = byId("cf-empty-text");
+  const validEl = byId("cf-valid");
+  const nowEl = byId("cf-now");
+  const sinceEl = byId("cf-since");
+  const halvesEl = byId("cf-halves");
+  const initialEl = byId("cf-initial");
+  const under50El = byId("cf-under50");
+  const under25El = byId("cf-under25");
+  const tableEl = byId<HTMLTableSectionElement>("cf-table");
+
+  function setError(message: string | null): void {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function showEmpty(message: string): void {
+    if (emptyText) emptyText.textContent = message;
+    if (emptyEl) emptyEl.hidden = false;
+    if (validEl) validEl.hidden = true;
+  }
+
+  function formatHM(totalMinutes: number): string {
+    const safe = Math.max(0, Math.round(totalMinutes));
+    const h = Math.floor(safe / 60);
+    const m = safe % 60;
+    if (h === 0) return `${m}m`;
+    return `${h}h${m ? ` ${m}m` : ""}`;
+  }
+
+  function formatMg(value: number): string {
+    if (value < 0.1) return "< 0.1 mg";
+    return `${Math.round(value)} mg`;
+  }
+
+  function formatClock(date: Date): string {
+    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  }
+
+  function timeUntilBelow(remaining: number, target: number, halfLifeHours: number, now: number): string {
+    if (remaining <= target) return "Already below " + target + " mg";
+    const hours = halfLifeHours * Math.log2(remaining / target);
+    const when = new Date(now + hours * 3_600_000);
+    const minutes = hours * 60;
+    if (minutes < 60) return `In about ${Math.max(1, Math.round(minutes))} min (around ${formatClock(when)})`;
+    if (hours > 48) return `About ${Math.round(hours)} hours later`;
+    return `In about ${formatHM(minutes)} (around ${formatClock(when)})`;
+  }
+
+  function compute(): void {
+    setError(null);
+    const mgRaw = mgInput?.value.trim() ?? "";
+    const mg = Number(mgRaw);
+    const halfRaw = halfInput?.value.trim() ?? "";
+    const halfLife = Number(halfRaw);
+    const whenRaw = whenInput?.value ?? "";
+
+    if (!mgRaw || !Number.isFinite(mg) || mg <= 0 || mg > 2000) {
+      showEmpty("Enter a caffeine amount between 1 and 2000 mg.");
+      setError("Caffeine amount must be between 1 and 2000 mg.");
+      return;
+    }
+    if (!halfRaw || !Number.isFinite(halfLife) || halfLife < 1 || halfLife > 12) {
+      showEmpty("Enter a half-life between 1 and 12 hours.");
+      setError("Half-life must be between 1 and 12 hours.");
+      return;
+    }
+    const whenTime = whenRaw ? new Date(whenRaw).getTime() : NaN;
+    if (!Number.isFinite(whenTime)) {
+      showEmpty("Enter the date and time you had the caffeine.");
+      setError("Choose a valid date and time.");
+      return;
+    }
+    const now = Date.now();
+    if (whenTime > now + 60_000) {
+      showEmpty("The “when you had it” time is in the future.");
+      setError("The time you had the caffeine can't be in the future.");
+      return;
+    }
+    const elapsedHours = Math.max(0, (now - whenTime) / 3_600_000);
+    const remaining = mg * Math.pow(0.5, elapsedHours / halfLife);
+
+    if (emptyEl) emptyEl.hidden = true;
+    if (validEl) validEl.hidden = false;
+    if (nowEl) nowEl.textContent = formatMg(remaining);
+    if (sinceEl) {
+      const verb = whenTime > now - 60_000 ? "just now" : `${formatHM(elapsedHours * 60)} ago`;
+      sinceEl.textContent = `From ${formatMg(mg)} consumed ${verb}, with a ${halfLife}-hour half-life.`;
+    }
+    if (halvesEl) halvesEl.textContent = (elapsedHours / halfLife).toFixed(2);
+    if (initialEl) initialEl.textContent = formatMg(mg);
+    if (under50El) under50El.textContent = timeUntilBelow(remaining, 50, halfLife, now);
+    if (under25El) under25El.textContent = timeUntilBelow(remaining, 25, halfLife, now);
+
+    if (tableEl) {
+      tableEl.replaceChildren();
+      OFFSETS_HOURS.forEach((offset) => {
+        const row = el("tr", "border-b border-line/70 last:border-b-0");
+        const hoursFromNow = elapsedHours + offset;
+        const amount = mg * Math.pow(0.5, hoursFromNow / halfLife);
+        const clock = new Date(now + offset * 3_600_000);
+        const label = offset === 0 ? "Now" : `+${offset} h`;
+        row.append(
+          el("td", "px-2 py-2 text-sm font-medium text-ink", label),
+          el("td", "px-2 py-2 text-sm text-ink-secondary tabular-nums", formatClock(clock)),
+          el("td", "px-2 py-2 text-right text-sm font-semibold text-ink tabular-nums", formatMg(amount)),
+        );
+        tableEl.append(row);
+      });
+    }
+  }
+
+  if (whenInput && !whenInput.value) whenInput.value = localDateTimeValue(new Date());
+  nowBtn?.addEventListener("click", () => {
+    if (whenInput) whenInput.value = localDateTimeValue(new Date());
+    compute();
+  });
+  mgInput?.addEventListener("input", compute);
+  mgInput?.addEventListener("change", compute);
+  halfInput?.addEventListener("input", compute);
+  halfInput?.addEventListener("change", compute);
+  whenInput?.addEventListener("input", compute);
+  whenInput?.addEventListener("change", compute);
+
+  compute();
+  window.setInterval(compute, 60_000);
+</script>

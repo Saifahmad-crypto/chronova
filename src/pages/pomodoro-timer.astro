@@ -1,0 +1,360 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="pomodoro-timer"
+  seoTitle="Pomodoro Timer — Focus Sprints with Short & Long Breaks"
+  seoDescription="A free Pomodoro timer with customisable focus and break lengths, cycle tracking, background-accurate timing, and a gentle alarm when each sprint ends."
+  intro="Work in focused sprints with the Pomodoro Technique: 25 minutes of deep focus, a 5-minute short break, and a longer 15-minute break after every four sessions. Everything is adjustable, the countdown is calculated from real timestamps so it stays accurate in background tabs, and a gentle alarm sounds when each sprint or break ends."
+  howTo={[
+    "Choose a mode (Focus, Short break, or Long break) and adjust the lengths in minutes if you want something other than 25 / 5 / 15.",
+    "Press Start to begin the sprint. Pause and resume at any time without losing your place.",
+    "When a focus sprint finishes, the timer automatically switches to the next break; completed focus sessions are counted so a long break arrives after every fourth one.",
+    "Use Skip to jump straight to the next phase, or Reset to clear the timer and the session count.",
+  ]}
+  faqs={[
+    {
+      question: "What is the Pomodoro Technique?",
+      answer:
+        "It is a time-management method invented by Francesco Cirillo: work in short, focused intervals (traditionally 25 minutes) separated by brief breaks, then take a longer break after several intervals. The rhythm helps you stay focused and avoid burnout.",
+    },
+    {
+      question: "Does the timer keep running in a background tab?",
+      answer:
+        "Yes. The remaining time is always recalculated from the target end timestamp, so switching tabs or minimising the window does not make it drift. Browsers may delay the alarm slightly in a hidden tab, but the countdown and session state are correct when you return.",
+    },
+    {
+      question: "Why didn't I hear the alarm?",
+      answer:
+        "The alarm uses the Web Audio API and needs you to have interacted with the page (pressing Start counts), plus the device volume to be up. The on-screen status message and screen-reader announcement always update even if sound is blocked.",
+    },
+    {
+      question: "Are my Pomodoro settings saved?",
+      answer:
+        "Your custom focus and break lengths and the completed-session count are stored in your browser's localStorage only. Nothing is uploaded or shared.",
+    },
+  ]}
+  related={["timer", "stopwatch", "countdown"]}
+>
+  <div class="panel">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="field-label mb-0">Mode</p>
+      <div class="segmented" role="group" aria-label="Pomodoro mode">
+        <button type="button" data-pomo-mode="focus" aria-pressed="true">Focus</button>
+        <button type="button" data-pomo-mode="short" aria-pressed="false">Short break</button>
+        <button type="button" data-pomo-mode="long" aria-pressed="false">Long break</button>
+      </div>
+    </div>
+
+    <div class="mt-4 grid grid-cols-3 gap-3">
+      <div>
+        <label for="pomo-focus" class="mb-1 block text-xs font-medium text-ink-muted">Focus (min)</label>
+        <input id="pomo-focus" type="number" class="input tabular-nums" min="1" max="180" step="1" inputmode="numeric" value="25" />
+      </div>
+      <div>
+        <label for="pomo-short" class="mb-1 block text-xs font-medium text-ink-muted">Short break</label>
+        <input id="pomo-short" type="number" class="input tabular-nums" min="1" max="120" step="1" inputmode="numeric" value="5" />
+      </div>
+      <div>
+        <label for="pomo-long" class="mb-1 block text-xs font-medium text-ink-muted">Long break</label>
+        <input id="pomo-long" type="number" class="input tabular-nums" min="1" max="180" step="1" inputmode="numeric" value="15" />
+      </div>
+    </div>
+    <p id="pomo-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <div class="panel mt-5">
+    <div class="flex flex-col items-center py-5 text-center sm:py-7">
+      <p id="pomo-status" class="result-label">Focus · Sprint 1</p>
+      <p
+        id="pomo-display"
+        role="timer"
+        aria-label="Time remaining in this Pomodoro phase"
+        class="mt-3 font-mono text-5xl font-semibold leading-none tracking-[-0.04em] text-ink tabular-nums sm:text-7xl"
+      >
+        25:00
+      </p>
+      <div
+        id="pomo-progress"
+        class="mt-6 h-2 w-full max-w-md overflow-hidden rounded-full bg-surface-subtle"
+        role="progressbar"
+        aria-label="Pomodoro progress"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+      >
+        <div id="pomo-progress-bar" class="h-full w-0 rounded-full bg-accent transition-[width] duration-150 ease-linear"></div>
+      </div>
+      <p id="pomo-cycles" class="mt-3 text-sm text-ink-secondary">0 focus sessions completed</p>
+    </div>
+
+    <div class="flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
+      <button type="button" id="pomo-toggle" class="btn-primary min-w-28">Start</button>
+      <button type="button" id="pomo-skip" class="btn-secondary min-w-28">Skip</button>
+      <button type="button" id="pomo-reset" class="btn-secondary min-w-28">Reset</button>
+    </div>
+    <p class="mt-3 text-center text-xs text-ink-muted">
+      A gentle alarm sounds when each sprint or break ends. A long break follows every 4 focus sessions.
+    </p>
+  </div>
+</ToolLayout>
+
+<script>
+  import { announce, basePageTitle, byId, pad2, playAlarm, showToast } from "../lib/tool-ui";
+  import { notifyUser } from "../lib/tool-ui";
+  import { loadToolState, saveToolState } from "../lib/prefs";
+
+  type PomoMode = "focus" | "short" | "long";
+  type PomoState = "idle" | "running" | "paused";
+  type SavedPomo = { focus: number; short: number; long: number; cycles: number };
+
+  const STATE_KEY = "chronova.pomodoro.state";
+  const LONG_BREAK_EVERY = 4;
+  const baseTitle = basePageTitle();
+
+  const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-pomo-mode]"));
+  const focusInput = byId<HTMLInputElement>("pomo-focus");
+  const shortInput = byId<HTMLInputElement>("pomo-short");
+  const longInput = byId<HTMLInputElement>("pomo-long");
+  const errorEl = byId("pomo-error");
+  const statusEl = byId("pomo-status");
+  const displayEl = byId("pomo-display");
+  const progressEl = byId("pomo-progress");
+  const progressBar = byId("pomo-progress-bar");
+  const cyclesEl = byId("pomo-cycles");
+  const toggleBtn = byId<HTMLButtonElement>("pomo-toggle");
+  const skipBtn = byId<HTMLButtonElement>("pomo-skip");
+  const resetBtn = byId<HTMLButtonElement>("pomo-reset");
+
+  let mode: PomoMode = "focus";
+  let state: PomoState = "idle";
+  let cycles = 0;
+  let totalMs = 25 * 60_000;
+  let remainingMs = totalMs;
+  let endAt = 0;
+  let intervalId = 0;
+  let lastTitle = "";
+
+  const saved = loadToolState<SavedPomo>(STATE_KEY);
+  if (saved) {
+    const clampSaved = (value: unknown, fallback: number, max: number) =>
+      typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= max
+        ? Math.round(value)
+        : fallback;
+    if (focusInput) focusInput.value = String(clampSaved(saved.focus, 25, 180));
+    if (shortInput) shortInput.value = String(clampSaved(saved.short, 5, 120));
+    if (longInput) longInput.value = String(clampSaved(saved.long, 15, 180));
+    cycles = typeof saved.cycles === "number" && saved.cycles >= 0 ? Math.floor(saved.cycles) : 0;
+  }
+
+  function setError(message: string | null): void {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function durationFor(target: PomoMode): number {
+    const input = target === "focus" ? focusInput : target === "short" ? shortInput : longInput;
+    const fallback = target === "focus" ? 25 : target === "short" ? 5 : 15;
+    const raw = Number(input?.value);
+    const minutes = Number.isFinite(raw) && raw >= 1 && raw <= 180 ? raw : fallback;
+    return Math.round(minutes) * 60_000;
+  }
+
+  function persist(): void {
+    const payload: SavedPomo = {
+      focus: durationFor("focus") / 60_000,
+      short: durationFor("short") / 60_000,
+      long: durationFor("long") / 60_000,
+      cycles,
+    };
+    saveToolState(STATE_KEY, payload);
+  }
+
+  function setTabTitle(next: string): void {
+    if (next === lastTitle) return;
+    lastTitle = next;
+    document.title = next;
+  }
+
+  function formatRemaining(ms: number): string {
+    const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${pad2(minutes)}:${pad2(seconds)}`;
+  }
+
+  function modeLabel(target: PomoMode): string {
+    if (target === "focus") return "Focus";
+    if (target === "short") return "Short break";
+    return "Long break";
+  }
+
+  function stopInterval(): void {
+    if (intervalId) {
+      window.clearInterval(intervalId);
+      intervalId = 0;
+    }
+  }
+
+  function startInterval(): void {
+    stopInterval();
+    intervalId = window.setInterval(tick, 200);
+  }
+
+  function render(): void {
+    const locked = state === "running" || state === "paused";
+    modeButtons.forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.pomoMode === mode));
+      button.disabled = locked;
+    });
+    [focusInput, shortInput, longInput].forEach((input) => {
+      if (input) input.disabled = locked;
+    });
+
+    if (displayEl) displayEl.textContent = formatRemaining(remainingMs);
+    if (statusEl) {
+      statusEl.textContent = mode === "focus" ? `Focus · Sprint ${cycles + 1}` : modeLabel(mode);
+    }
+    if (cyclesEl) {
+      cyclesEl.textContent = `${cycles} focus session${cycles === 1 ? "" : "s"} completed`;
+    }
+    const progress = totalMs > 0 ? Math.min(100, Math.max(0, ((totalMs - remainingMs) / totalMs) * 100)) : 0;
+    if (progressBar) progressBar.style.width = `${progress}%`;
+    if (progressEl) progressEl.setAttribute("aria-valuenow", String(Math.round(progress)));
+    if (toggleBtn) {
+      toggleBtn.textContent = state === "running" ? "Pause" : state === "paused" ? "Resume" : "Start";
+    }
+    if (state === "running" || state === "paused") {
+      const clock = formatRemaining(remainingMs);
+      setTabTitle(`${state === "paused" ? "Paused · " : ""}${clock} · ${modeLabel(mode)} — Chronova`);
+    } else {
+      setTabTitle(baseTitle);
+    }
+  }
+
+  function setMode(next: PomoMode, announceChange = false): void {
+    stopInterval();
+    mode = next;
+    state = "idle";
+    totalMs = durationFor(mode);
+    remainingMs = totalMs;
+    render();
+    if (announceChange) announce(`${modeLabel(mode)} timer ready`);
+  }
+
+  function complete(): void {
+    stopInterval();
+    remainingMs = 0;
+    state = "idle";
+    const finishedMode = mode;
+    playAlarm();
+    if (finishedMode === "focus") {
+      cycles += 1;
+      const next: PomoMode = cycles % LONG_BREAK_EVERY === 0 ? "long" : "short";
+      notifyUser("Pomodoro focus complete", `Nice work! Time for a ${modeLabel(next).toLowerCase()}.`);
+      showToast(`Focus session complete — time for a ${modeLabel(next).toLowerCase()}`, "success");
+      announce(`Focus session complete. ${cycles} session${cycles === 1 ? "" : "s"} done. ${modeLabel(next)} ready.`);
+      setMode(next);
+    } else {
+      notifyUser("Break finished", "Ready for the next focus sprint?");
+      showToast("Break finished — ready to focus?", "success");
+      announce("Break finished. Focus timer ready.");
+      setMode("focus");
+    }
+    persist();
+  }
+
+  function tick(): void {
+    const remaining = endAt - Date.now();
+    if (remaining <= 0) {
+      complete();
+      return;
+    }
+    remainingMs = remaining;
+    render();
+  }
+
+  toggleBtn?.addEventListener("click", () => {
+    if (state === "running") {
+      remainingMs = Math.max(0, endAt - Date.now());
+      state = "paused";
+      stopInterval();
+      render();
+      announce(`Paused with ${formatRemaining(remainingMs)} remaining`);
+      return;
+    }
+    if (state === "paused") {
+      endAt = Date.now() + remainingMs;
+      state = "running";
+      startInterval();
+      render();
+      announce("Resumed");
+      return;
+    }
+    setError(null);
+    if (remainingMs <= 0) remainingMs = totalMs;
+    endAt = Date.now() + remainingMs;
+    state = "running";
+    startInterval();
+    render();
+    announce(mode === "focus" ? "Focus sprint started" : `${modeLabel(mode)} started`);
+  });
+
+  skipBtn?.addEventListener("click", () => {
+    stopInterval();
+    if (mode === "focus") {
+      setMode(cycles > 0 && (cycles + 1) % LONG_BREAK_EVERY === 0 ? "long" : "short", false);
+      announce("Skipped focus — break timer ready");
+      showToast("Skipped to break");
+    } else {
+      setMode("focus", false);
+      announce("Skipped break — focus timer ready");
+      showToast("Skipped to focus");
+    }
+  });
+
+  resetBtn?.addEventListener("click", () => {
+    stopInterval();
+    cycles = 0;
+    setMode("focus", false);
+    persist();
+    announce("Pomodoro timer reset");
+    showToast("Pomodoro timer reset");
+  });
+
+  modeButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const next = button.dataset.pomoMode;
+      if (next !== "focus" && next !== "short" && next !== "long") return;
+      setMode(next, true);
+    });
+  });
+
+  function onDurationInput(): void {
+    if (state !== "idle") return;
+    setError(null);
+    for (const [input, label, min, max] of [
+      [focusInput, "Focus", 1, 180],
+      [shortInput, "Short break", 1, 120],
+      [longInput, "Long break", 1, 180],
+    ] as const) {
+      const value = Number(input?.value);
+      if (!Number.isFinite(value) || value < min || value > max) {
+        setError(`${label} must be between ${min} and ${max} minutes.`);
+        return;
+      }
+    }
+    totalMs = durationFor(mode);
+    remainingMs = totalMs;
+    persist();
+    render();
+  }
+
+  [focusInput, shortInput, longInput].forEach((input) => input?.addEventListener("input", onDurationInput));
+
+  totalMs = durationFor(mode);
+  remainingMs = totalMs;
+  render();
+</script>

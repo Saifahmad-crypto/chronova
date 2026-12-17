@@ -4,7 +4,7 @@
  * All calculations operate on "civil dates" (`DateParts`) and UTC-based day
  * numbers. This keeps results independent of the visitor's local timezone.
  */
-import { applyDatePrefOptions, dateLocalePref, getPrefs } from "./prefs";
+import { applyDatePrefOptions, dateLocalePref, getPrefs } from "./prefs.ts";
 
 export type DateParts = {
   /** Full year, 1–9999. */

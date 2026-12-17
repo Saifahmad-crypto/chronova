@@ -2,7 +2,7 @@
 
 **Time, made simple.** A premium, minimal Time & Date Toolkit built with Astro, Tailwind CSS 4, and TypeScript.
 
-Phase 2 is complete: **15 working time and date tools**, each on its own route with live calculation, validation, empty/error states, copyable results, a tailored FAQ, and related-tool links. Everything runs in the browser — no backend, no database, no accounts.
+Chronova ships **60 working time and date tools** across 7 categories — each on its own route with live calculation, validation, empty/error states, copyable results, a tailored FAQ, and related-tool links. Everything runs in the browser: no backend, no database, no accounts, no API calls.
 
 ## Tech Stack
 
@@ -39,25 +39,31 @@ SITE_URL=https://your-domain.com npm run build
 
 Canonical URLs, Open Graph URLs, `robots.txt`, and the sitemap all derive from this value.
 
-## Tools
+## Features
 
-| Group                    | Tool                      | Route                        | What it does                                                                                                                                    |
-| ------------------------ | ------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| World Time               | World Clock               | `/world-clock/`              | Live clocks for up to 12 cities in IANA timezones, 12/24-hour toggle, day/night labels; your list is saved in `localStorage`.                    |
-| World Time               | Timezone Converter        | `/timezone-converter/`       | Converts a wall-clock time between any two IANA timezones; reports both occurrences of a repeated local time and explains times skipped by DST.  |
-| World Time               | Time Difference Calculator| `/time-difference/`          | Offset difference between two zones on a chosen date, with sample local times for a fixed UTC reference instant.                                 |
-| World Time               | Meeting Planner           | `/meeting-planner/`          | 24-hour grid for up to 6 participants and a date; highlights hours inside everyone's working window and falls back to the closest overlaps.      |
-| Date Calculators         | Days Between Dates        | `/days-between-dates/`       | Days, weeks, and calendar span between two dates, with an option to include the end date.                                                       |
-| Date Calculators         | Age Calculator            | `/age-calculator/`           | Exact age in years, months, and days at any reference date, plus total months, weeks, days, weekday born, and the next five birthdays.         |
-| Date Calculators         | Date Calculator           | `/date-calculator/`          | Adds or subtracts years, months, weeks, and days from a date, applied years → months → days with month-end clamping.                             |
-| Date Calculators         | Business Days Calculator  | `/business-days-calculator/` | Counts working days between two dates, optionally including the start date, excluding weekends, and honouring a user-supplied holiday list.      |
-| Date Calculators         | Leap Year Calculator      | `/leap-year/`                | Gregorian leap-year check for years 1–9999 with a step-by-step explanation, days in the year/February, and nearby leap years.                     |
-| Timers & Clocks          | Stopwatch                 | `/stopwatch/`                | Timestamp-based stopwatch with pause/resume, laps (lap and total times), and reset.                                                              |
-| Timers & Clocks          | Timer                     | `/timer/`                    | Countdown timer in hours/minutes/seconds with presets, pause/resume/reset, a progress bar, and a sound + on-screen alert when time is up.        |
-| Timers & Clocks          | Countdown Timer           | `/countdown/`                | Live days/hours/minutes/seconds countdown to any local date and time, with optional event name and a finished state.                            |
-| Calendar & Date Utilities| Monthly Calendar          | `/monthly-calendar/`         | Keyboard-friendly Monday-first month view for years 1–9999 with ISO week numbers, today highlight, and a selected-date details panel.            |
-| Calendar & Date Utilities| Week Number Calculator    | `/week-number/`              | ISO 8601 week number and week-year for any date, Monday–Sunday range, day of the year, and weeks in the ISO year.                               |
-| Timestamp Tools          | Unix Timestamp Converter  | `/unix-timestamp-converter/` | Converts Unix timestamps (seconds or milliseconds, auto-detected or chosen) to UTC/ISO/local dates, and dates in any IANA timezone back to epoch.|
+- **60 offline tools** — world clocks, timezones, date calculators, calendars, holidays, timers, timestamps, productivity and personal-time helpers.
+- **Pinned tools** — pin up to 12 tools from any tool page; pinned tools appear on the homepage and sync across tabs.
+- **Smart persistence** — Timer, Stopwatch, Countdown, Meeting Planner, Pomodoro, Timesheet and Time Card restore state from `localStorage`; Timer keeps up to six custom presets.
+- **Local notifications** — optional browser notifications for date reminders, countdown completion and Pomodoro phases, requested only when you click to enable them.
+- **Shareable meeting links** — Meeting Planner puts non-default zones, date and hours in the URL with a Copy link button.
+- **Command palette** — `Ctrl/⌘ + K` searches tools and runs actions (theme, preferences, copy page link, clear recents, install app).
+- **Installable PWA** — service worker with a warmed offline cache, install prompt in preferences, and an update toast with a Reload action.
+- **Guides** — eight plain-English explainers at `/guides/` covering IST vs UTC, ISO weeks, DST, Unix timestamps, working days, cross-timezone scheduling, 12h/24h time and Pomodoro.
+- **Themes** — light, dark and system modes with subtle, reduced-motion-aware transitions.
+
+## Tools by category
+
+| Category | Count | Includes |
+| --- | --- | --- |
+| World Time | 9 | World Clock, Timezone Converter, Time Difference, Meeting Planner, UTC Converter |
+| Date Calculators | 13 | Days Between Dates, Age Calculator, Date Calculator, Business Days, Date Duration, Age Difference |
+| Calendar & Holidays | 8 | Monthly/Yearly Calendar, Week Number, Holiday finders, Indian festivals |
+| Timers & Clocks | 4 | Pomodoro Timer, Timer, Stopwatch, Countdown |
+| Developer Tools | 8 | Unix Timestamp Converter, ISO 8601, Cron Expression Explainer, time format |
+| Meeting & Scheduling | 7 | Meeting Time Converter, Meeting Cost, Weekly Timesheet, Time Card |
+| Personal Time | 11 | Date Reminder, Sleep Calculator, Pregnancy Due Date, Caffeine Half-Life, Time Until |
+
+See `src/data/tools.ts` for the full registry.
 
 ## Accuracy Notes
 
@@ -68,50 +74,59 @@ Canonical URLs, Open Graph URLs, `robots.txt`, and the sitemap all derive from t
 - **Calendar arithmetic is timezone-free.** Date calculators operate on civil dates via UTC-based date math, so results never shift because of the browser's local timezone or DST. Month arithmetic clamps to the last valid day (31 Jan + 1 month → 28/29 Feb).
 - **Leap years follow the proleptic Gregorian rule** (divisible by 4; century years only when divisible by 400) for years 1–9999.
 - **ISO weeks follow ISO 8601** (weeks run Monday–Sunday; week 1 contains the year's first Thursday; week-year is derived from the week's Thursday).
-- **Timers use timestamps, not tick counts.** Timer, Stopwatch, and Countdown compute elapsed/remaining time from `performance.now()` / `Date.now()` targets, so throttled intervals in background tabs cannot cause drift. Timer and Stopwatch re-sync from the timestamp on `visibilitychange`.
+- **Timers use timestamps, not tick counts.** Timer, Stopwatch, Countdown and Pomodoro compute elapsed/remaining time from `performance.now()` / `Date.now()` targets, so throttled intervals in background tabs cannot cause drift.
 - **Unix timestamps** treat `100,000,000,000` (absolute) as the boundary for auto-detection: larger values are read as milliseconds, smaller as seconds. Negative values are supported for pre-1970 dates.
+- **Health and personal estimates** (sleep, pregnancy, caffeine) are general planning guides, not medical advice.
 
 ## Project Structure
 
 ```text
+.github/workflows/ci.yml  CI: astro check, build and calculation tests
 scripts/
   verify-calc.ts          Calculation checks for shared date/time/math libraries
 src/
   components/
-    Header.astro          Site header: nav, search toggle, mobile menu
+    Header.astro          Site header: nav, theme, preferences, mobile menu
     Footer.astro          Footer: brand, link columns, legal
-    SearchBar.astro       Client-side tool search with keyboard navigation
+    SearchBar.astro       Client-side tool search
+    CommandPalette.astro  Tool search + actions (Ctrl/⌘ + K)
     ToolCard.astro        Reusable tool card
     CategoryCard.astro    Reusable category card
     SectionHeading.astro  Section title / eyebrow / action link
     LocalClock.astro      Live local time widget (browser timezone)
     Breadcrumbs.astro     Accessible breadcrumb trail
-    ToolLayout.astro      Shared tool page shell: breadcrumbs, header, How to use, FAQ,
-                          related tools, JSON-LD (WebApplication, FAQPage, BreadcrumbList)
+    ToolLayout.astro      Shared tool shell: breadcrumbs, header, pin button,
+                          How to use, FAQ, related tools, JSON-LD
     CopyButton.astro      Accessible copy-to-clipboard button
     ZoneSelect.astro      IANA timezone picker (popular cities + all zones)
   data/
     site.ts               Brand, nav, footer data
     categories.ts         7 tool categories
-    tools.ts              15 tools: slug, name, summary, route, category, icon, keywords
+    tools.ts              60 tools: slug, name, summary, route, category, icon, keywords
+    guides.ts             Guide articles content
   layouts/
-    BaseLayout.astro      HTML shell, SEO meta, Open Graph, JSON-LD
+    BaseLayout.astro      HTML shell, SEO meta, PWA + service worker wiring
   lib/
     icons.ts              Icon-name → Lucide component map
     date-math.ts          Civil-date arithmetic, parsing/formatting, ISO weeks, age,
                           business days, leap years
     timezone.ts           Zoned parts, offsets, wall-time resolution, conversion, formatting
     cities.ts             Curated city list with IANA zones and labels
-    tool-ui.ts            DOM helpers, validation, duration formatting, copy handling
+    tool-ui.ts            DOM helpers, notifications, toasts, copy handling, alarm
+    prefs.ts              Theme/preferences and tool-state persistence helpers
+    favorites.ts          Pinned tools storage and events
   pages/
-    index.astro           Homepage
-    tools/index.astro     All tools
-    categories/…          Category index and detail pages
+    index.astro           Homepage with recent + pinned tools
+    tools/index.astro     All tools with filter/sort/search
+    guides/               Guides index and article pages
+    categories/           Category index and detail pages
     about.astro, privacy.astro, terms.astro, 404.astro
-    robots.txt.ts
-    <tool>.astro          One top-level page per tool (15 files)
+    <tool>.astro          One top-level page per tool
   styles/
     global.css            Tailwind 4 theme tokens + component primitives
+public/
+  icon1.png               Site logo
+  sw.js                   Service worker (warm offline cache, update flow)
 ```
 
 ## Design System
@@ -124,6 +139,7 @@ Tokens are defined in `src/styles/global.css` using Tailwind 4's `@theme`:
 - **Shadows:** `shadow-soft`, `shadow-lifted`
 - **Base primitives:** `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.btn-accent`, `.input`, `.card`, `.card-interactive`, `.eyebrow`, `.kbd`, `.prose-doc`, `.container-page`, `.container-narrow`
 - **Tool primitives:** `.panel`, `.field-label`, `.field-hint`, `.field-error`, `.result-box`, `.result-label`, `.result-stat`, `.segmented`, `.badge`, `.badge-accent`
+- **Motion:** subtle 150–350ms transitions using `cubic-bezier(0.22, 1, 0.36, 1)`, respecting `prefers-reduced-motion`.
 
 Every tool page shares the same structure through `ToolLayout.astro`: breadcrumbs, an icon + category label, one `<h1>`, a short intro, the interactive panel, a "How to use" list, an FAQ, and three related-tool cards filled from the tool registry.
 
@@ -132,31 +148,38 @@ Every tool page shares the same structure through `ToolLayout.astro`: breadcrumb
 | Route                        | Description                                              |
 | ---------------------------- | -------------------------------------------------------- |
 | `/`                          | Homepage                                                 |
-| `/tools/`                    | All 15 tools with search and category filtering          |
-| `/<tool>/`                   | Each of the 15 tools (see table above)                   |
+| `/tools/`                    | All tools with search, category filter and sorting       |
+| `/<tool>/`                   | Each tool page                                           |
+| `/guides/`                   | Guides index                                             |
+| `/guides/<slug>/`            | Guide articles                                           |
 | `/categories/`               | All 7 categories                                         |
-| `/categories/<category>/`    | Category detail with its tools or an empty state         |
+| `/categories/<category>/`    | Category detail with its tools                           |
 | `/about/`                    | About Chronova                                           |
 | `/privacy/`                  | Privacy policy                                           |
 | `/terms/`                    | Terms of use                                             |
 | `/404`                       | Not found page                                           |
 | `/robots.txt`                | Generated from the configured site origin                |
-| `/sitemap-index.xml`         | Sitemap covering all tool, category, and static routes   |
+| `/sitemap-index.xml`         | Sitemap covering tool, guide, category and static routes |
+
+## Local data & privacy
+
+Nothing you type is sent anywhere. The only storage used is `localStorage` for preferences (theme, recent tools, pinned tools) and opt-in tool state/presets, plus a service-worker cache for offline use. Keys include `chronova.timer.state`, `chronova.stopwatch.state`, `chronova.countdown.state`, `chronova.timer.presets`, `chronova.meeting-planner.state`, `chronova.pomodoro.state`, `chronova.timesheet.state`, `chronova.timecard.state`, `chronova-favorite-tools` and `chronova-reminders-notified`.
 
 ## Known Limitations
 
 - **No external time source.** Clocks and "today" depend on the device clock and the browser's bundled timezone data; historical pre-1970 offsets depend on the browser's ICU build.
-- **Business days:** weekends are fixed as Saturday/Sunday (can be turned off to count every day), holidays must be supplied by you as `YYYY-MM-DD` values, and ranges over roughly a million days are rejected to keep results exact and the page responsive.
+- **Business days:** weekends are fixed as Saturday/Sunday (can be turned off to count every day), holidays must be supplied by you as `YYYY-MM-DD` values.
 - **Meeting Planner:** uses a one-hour grid in the first participant's timezone, supports up to 6 participants, and assumes the same working-hour window for everyone; slots where a participant's local time is skipped or repeated by DST are labelled accordingly.
 - **World Clock:** limited to 12 cities; saved zones/formats live only in this browser's `localStorage`.
-- **Timer:** the alarm uses the Web Audio API, so it depends on the device volume and browser autoplay rules (the visual/announced "Time's up" state always fires). While entirely hidden for a long time, the browser may delay the tick that plays the sound, but the remaining time and completion state are always computed from the target timestamp. Maximum duration is 99:59:59.
-- **Countdown:** not persisted across reloads; target times are interpreted in the browser's local timezone (shown on the page). A repeated local time targets the first occurrence, with a visible note.
-- **Unix Timestamp Converter:** supported range is years 1–9999 (the native `Date` range). Auto-detect is a digit-count heuristic that is reliable for contemporary timestamps; choose the unit explicitly for unusual magnitudes.
-- **Native date/time inputs:** validation relies on the browser's `input type="date"` / `input type="time"` controls; unsupported or incomplete values simply keep the empty state, while out-of-range or missing values are reported by the calculators.
+- **Notifications:** require browser permission and a secure context; they are requested only when you click the enable button. Background tabs may delay alarm sounds, but countdown state is always computed from target timestamps.
+- **Cron Expression Explainer:** supports standard 5-field Unix cron (no seconds field or `@daily`-style nicknames); next runs are previewed in the browser's local timezone.
+- **Health and personal estimates:** sleep, pregnancy and caffeine tools are general planning guides, not medical advice.
+- **Native date/time inputs:** validation relies on the browser's `input type="date"` / `input type="time"` controls; unsupported or incomplete values keep the empty state.
 - **Copy buttons:** use the Clipboard API with a legacy `execCommand("copy")` fallback, so copying depends on browser permissions/context.
 
 ## Adding or Changing a Tool
 
-1. Tools are registered in `src/data/tools.ts` (slug, name, summary, route, category, icon, keywords). The search index, category pages, homepage counts, and related-tool cards read from this file.
+1. Tools are registered in `src/data/tools.ts` (slug, name, summary, route, category, icon, keywords). The search index, category pages, homepage counts, sitemap and related-tool cards read from this file.
 2. Each tool is a top-level page `src/pages/<slug>.astro` that wraps its UI in `ToolLayout` with unique `seoTitle`, `seoDescription`, intro, how-to steps, FAQs, and related slugs.
 3. Put reusable math in `src/lib/` (`date-math.ts`, `timezone.ts`) and add matching checks to `scripts/verify-calc.ts`. Keep logic separate from DOM code; tool page scripts handle UI state and call the shared helpers.
+4. Once a route goes live, add it to a warm-cache list in `public/sw.js` and bump the cache name when cached assets change.

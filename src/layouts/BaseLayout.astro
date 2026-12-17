@@ -165,6 +165,62 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     </button>
     <CommandPalette />
     <script>
+      import { showToast } from "@/lib/tool-ui";
+
+      const initPwa = () => {
+        const win = window as unknown as {
+          __cvPwaBound?: boolean;
+          __cvDeferredInstallPrompt?: {
+            prompt: () => Promise<void>;
+            userChoice?: Promise<{ outcome: string }>;
+          } | null;
+          __cvUpdateNotified?: boolean;
+        };
+        if (win.__cvPwaBound) return;
+        win.__cvPwaBound = true;
+
+        window.addEventListener("beforeinstallprompt", (event) => {
+          event.preventDefault();
+          win.__cvDeferredInstallPrompt = event as unknown as typeof win.__cvDeferredInstallPrompt;
+          window.dispatchEvent(new Event("chronova:install-available"));
+        });
+
+        window.addEventListener("appinstalled", () => {
+          win.__cvDeferredInstallPrompt = null;
+          showToast("Chronova installed", "success");
+        });
+
+        window.addEventListener("chronova:install-app", async () => {
+          const promptEvent = win.__cvDeferredInstallPrompt;
+          if (promptEvent) {
+            try {
+              await promptEvent.prompt();
+              await promptEvent.userChoice;
+            } catch {
+              /* ignore */
+            }
+            win.__cvDeferredInstallPrompt = null;
+            return;
+          }
+          showToast("To install, open your browser menu and choose “Install app” or “Add to Home Screen”.", "default", {
+            duration: 4800,
+          });
+        });
+
+        if ("serviceWorker" in navigator) {
+          const hadController = Boolean(navigator.serviceWorker.controller);
+          navigator.serviceWorker.addEventListener("controllerchange", () => {
+            if (!hadController || win.__cvUpdateNotified) return;
+            win.__cvUpdateNotified = true;
+            showToast("A new version of Chronova is available", "success", {
+              actionLabel: "Reload",
+              duration: 12000,
+              onAction: () => window.location.reload(),
+            });
+          });
+        }
+      };
+
       const initReveal = () => {
         const items = document.querySelectorAll<HTMLElement>(".reveal:not([data-reveal-bound])");
         if (items.length === 0) return;
@@ -263,6 +319,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         });
       };
 
+      initPwa();
       initReveal();
       initSegmented();
       initBackToTop();

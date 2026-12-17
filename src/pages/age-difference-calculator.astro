@@ -1,0 +1,196 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="age-difference-calculator"
+  seoTitle="Age Difference Calculator — Exact Age Gap Between Two Dates"
+  seoDescription="Compare two dates of birth to find the exact age difference in years, months and days, plus total days, weeks, hours and minutes between them."
+  intro="Enter two dates of birth to find out the exact gap between them. The result shows the difference in years, months and days — anchored on the earlier date so month lengths and leap years are handled correctly — along with the total number of days, weeks, hours and minutes. Both dates are treated as calendar dates and the calculation runs entirely in your browser."
+  howTo={[
+    "Enter the first date of birth and the second date of birth — the order does not matter.",
+    "Read the exact age difference in years, months and days.",
+    "Check the stats below for the gap in total days, weeks, hours and minutes.",
+  ]}
+  faqs={[
+    {
+      question: "In which order should I enter the dates?",
+      answer:
+        "Either order works. The calculator automatically puts the earlier date first and reports the gap as a positive duration, so the result is the same whichever person you enter first.",
+    },
+    {
+      question: "How are months and days counted?",
+      answer:
+        "Whole years and months are counted from the earlier date using calendar months, clamping month-end dates where needed (for example 31 January + 1 month becomes 28/29 February). The leftover days are then counted up to the later date.",
+    },
+    {
+      question: "Does the time of birth matter?",
+      answer:
+        "No — this compares calendar dates only. If two people were born on the same date, the age difference is zero days regardless of the time of day.",
+    },
+    {
+      question: "Is any of my information stored?",
+      answer:
+        "No. Both dates stay in your browser and are used only to compute the result on this page. Nothing is saved or uploaded.",
+    },
+  ]}
+  related={["age-calculator", "date-duration-calculator", "days-between-dates"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="ad-a" class="field-label">First date of birth</label>
+        <input id="ad-a" type="date" class="input" min="0001-01-01" max="9999-12-31" value="1990-01-01" />
+      </div>
+      <div>
+        <label for="ad-b" class="field-label">Second date of birth</label>
+        <input id="ad-b" type="date" class="input" min="0001-01-01" max="9999-12-31" value="1995-06-15" />
+      </div>
+    </div>
+    <p id="ad-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Age difference result">
+    <div id="ad-empty" class="result-box" hidden>
+      <p class="result-label">Age difference</p>
+      <p id="ad-empty-text" class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Choose two valid dates of birth to see the age gap.
+      </p>
+    </div>
+    <div id="ad-valid">
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Age difference</p>
+            <p id="ad-main" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-3xl">—</p>
+            <p id="ad-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#ad-copy-summary" label="Copy summary" />
+        </div>
+        <p id="ad-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="result-stat">
+          <dt class="result-label">Total days</dt>
+          <dd id="ad-total-days" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Total weeks + days</dt>
+          <dd id="ad-weeks" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Total hours</dt>
+          <dd id="ad-hours" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Total minutes</dt>
+          <dd id="ad-minutes" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import {
+    calendarSpan,
+    compareDates,
+    diffDays,
+    formatCivilDate,
+    parseISODate,
+    type DateParts,
+  } from "../lib/date-math";
+  import { byId } from "../lib/tool-ui";
+
+  const aInput = byId<HTMLInputElement>("ad-a");
+  const bInput = byId<HTMLInputElement>("ad-b");
+  const errorEl = byId("ad-error");
+  const emptyEl = byId("ad-empty");
+  const emptyText = byId("ad-empty-text");
+  const validEl = byId("ad-valid");
+  const mainEl = byId("ad-main");
+  const noteEl = byId("ad-note");
+  const totalDaysEl = byId("ad-total-days");
+  const weeksEl = byId("ad-weeks");
+  const hoursEl = byId("ad-hours");
+  const minutesEl = byId("ad-minutes");
+  const copySummary = byId("ad-copy-summary");
+
+  function setError(message: string | null): void {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function showEmpty(message: string): void {
+    if (emptyText) emptyText.textContent = message;
+    if (emptyEl) emptyEl.hidden = false;
+    if (validEl) validEl.hidden = true;
+  }
+
+  function longDate(parts: DateParts): string {
+    return formatCivilDate(parts, { month: "long", day: "numeric", year: "numeric" });
+  }
+
+  function plural(value: number, unit: string): string {
+    return `${value.toLocaleString("en-US")} ${unit}${value === 1 ? "" : "s"}`;
+  }
+
+  function compute(): void {
+    setError(null);
+    const a = parseISODate(aInput?.value ?? "");
+    const b = parseISODate(bInput?.value ?? "");
+    if (!a || !b) {
+      showEmpty("Choose two valid dates of birth.");
+      setError("Enter both dates as valid calendar dates.");
+      return;
+    }
+    const swapped = compareDates(a, b) > 0;
+    const earlier = swapped ? b : a;
+    const later = swapped ? a : b;
+    const span = calendarSpan(earlier, later);
+    const totalDays = diffDays(earlier, later);
+    if (!span) {
+      showEmpty("Could not calculate the gap between those dates.");
+      return;
+    }
+
+    if (emptyEl) emptyEl.hidden = true;
+    if (validEl) validEl.hidden = false;
+
+    const parts: string[] = [];
+    if (span.years > 0) parts.push(plural(span.years, "year"));
+    if (span.months > 0) parts.push(plural(span.months, "month"));
+    if (span.days > 0 || parts.length === 0) parts.push(plural(span.days, "day"));
+    const mainText = parts.join(", ");
+    if (mainEl) mainEl.textContent = mainText;
+    if (noteEl) {
+      noteEl.textContent =
+        totalDays === 0
+          ? "Both dates are the same day — the age gap is zero."
+          : `${longDate(earlier)} → ${longDate(later)} (earlier date first).`;
+    }
+    const weeks = Math.floor(totalDays / 7);
+    const remDays = totalDays % 7;
+    if (totalDaysEl) totalDaysEl.textContent = plural(totalDays, "day");
+    if (weeksEl) {
+      weeksEl.textContent =
+        weeks > 0
+          ? `${weeks.toLocaleString("en-US")} week${weeks === 1 ? "" : "s"}${remDays ? `, ${remDays} day${remDays === 1 ? "" : "s"}` : ""}`
+          : plural(remDays, "day");
+    }
+    if (hoursEl) hoursEl.textContent = plural(totalDays * 24, "hour");
+    if (minutesEl) minutesEl.textContent = plural(totalDays * 1440, "minute");
+    if (copySummary) {
+      copySummary.textContent = `Age difference between ${longDate(earlier)} and ${longDate(later)}: ${mainText} (${plural(totalDays, "day")}, ${plural(totalDays * 24, "hour")}).`;
+    }
+  }
+
+  aInput?.addEventListener("input", compute);
+  aInput?.addEventListener("change", compute);
+  bInput?.addEventListener("input", compute);
+  bInput?.addEventListener("change", compute);
+
+  compute();
+</script>

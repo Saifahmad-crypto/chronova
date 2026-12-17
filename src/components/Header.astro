@@ -165,6 +165,15 @@ function isActive(href: string): boolean {
           <option value="ymd">2025-01-15 (ISO)</option>
         </select>
       </div>
+
+      <div class="border-t border-line pt-4">
+        <button type="button" data-install-app hidden class="btn-secondary w-full gap-2 px-3 py-2 text-xs">
+          Install Chronova app
+        </button>
+        <p class="mt-1.5 text-xs text-ink-muted">
+          Works offline after the first visit. Nothing leaves your device.
+        </p>
+      </div>
     </div>
   </div>
 
@@ -212,6 +221,29 @@ function isActive(href: string): boolean {
     const menuToggle = header.querySelector<HTMLButtonElement>("[data-menu-toggle]");
     const menuIcon = header.querySelector<SVGElement>("[data-menu-icon]");
     const closeIcon = header.querySelector<SVGElement>("[data-close-icon]");
+    const installBtn = header.querySelector<HTMLButtonElement>("[data-install-app]");
+    const winInstall = window as unknown as { __cvDeferredInstallPrompt?: unknown };
+    const syncInstallBtn = () => {
+      if (installBtn) installBtn.hidden = !winInstall.__cvDeferredInstallPrompt;
+    };
+    syncInstallBtn();
+    installBtn?.addEventListener("click", () => {
+      window.dispatchEvent(new Event("chronova:install-app"));
+      syncInstallBtn();
+    });
+    window.addEventListener(
+      "chronova:install-available",
+      () => syncInstallBtn(),
+      { signal: keys.signal },
+    );
+    window.addEventListener(
+      "appinstalled",
+      () => {
+        winInstall.__cvDeferredInstallPrompt = null;
+        syncInstallBtn();
+      },
+      { signal: keys.signal },
+    );
 
     // Header scroll state -------------------------------------------------
     const syncScrolled = () => {

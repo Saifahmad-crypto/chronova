@@ -31,6 +31,34 @@ function sanitize(raw: unknown): SitePrefs {
   };
 }
 
+/** Persists a tool-specific state snippet (localStorage only, never leaves the device). */
+export function saveToolState(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** Loads a tool-specific state snippet, returning null if missing or malformed. */
+export function loadToolState<T>(key: string): T | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function clearToolState(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function getPrefs(): SitePrefs {
   try {
     if (typeof localStorage === "undefined") return { ...DEFAULT_PREFS };

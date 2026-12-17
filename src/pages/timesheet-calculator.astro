@@ -1,0 +1,352 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+
+const days = [
+  { label: "Monday", short: "Mon", start: "09:00", end: "17:00", pause: "30" },
+  { label: "Tuesday", short: "Tue", start: "09:00", end: "17:00", pause: "30" },
+  { label: "Wednesday", short: "Wed", start: "09:00", end: "17:00", pause: "30" },
+  { label: "Thursday", short: "Thu", start: "09:00", end: "17:00", pause: "30" },
+  { label: "Friday", short: "Fri", start: "09:00", end: "17:00", pause: "30" },
+  { label: "Saturday", short: "Sat", start: "", end: "", pause: "0" },
+  { label: "Sunday", short: "Sun", start: "", end: "", pause: "0" },
+];
+---
+
+<ToolLayout
+  slug="timesheet-calculator"
+  seoTitle="Weekly Timesheet Calculator — Hours, Breaks & Estimated Pay"
+  seoDescription="A free weekly timesheet calculator: enter start and end times for each day, subtract unpaid breaks, and get total hours and estimated pay from an hourly rate."
+  intro="Fill in your start and end times for each day of the week and the calculator adds up your total hours, subtracting any unpaid breaks. Overnight shifts are handled automatically, and you can enter an optional hourly rate to see estimated pay for the week. Your entries stay in your browser's local storage."
+  howTo={[
+    "For each day you worked, enter the start time, end time, and any unpaid break in minutes. Leave days off blank.",
+    "The total hours update as you type — both as hours and minutes and as a decimal for timesheets.",
+    "Optionally enter your hourly rate to see estimated gross pay for the week.",
+    "Use Reset if you want to clear the week and start a fresh timesheet.",
+  ]}
+  faqs={[
+    {
+      question: "How are overnight shifts handled?",
+      answer:
+        "If the end time is earlier than the start time on the same day, the calculator assumes the shift crossed midnight and adds 24 hours before subtracting the break. For example, 22:00 to 06:00 counts as 8 hours.",
+    },
+    {
+      question: "Are breaks paid or unpaid?",
+      answer:
+        "Breaks entered in the Break column are treated as unpaid and subtracted from that day's hours. If your break is paid, leave the break at 0.",
+    },
+    {
+      question: "How is pay calculated?",
+      answer:
+        "Estimated gross pay is simply total hours multiplied by the hourly rate you enter. It does not include tax, overtime premiums, or other deductions — it is a quick estimate, not a payslip.",
+    },
+    {
+      question: "Is my timesheet data private?",
+      answer:
+        "Yes. Every calculation runs in your browser, and your entries are saved only in this browser's localStorage. Nothing is uploaded to any server.",
+    },
+  ]}
+  related={["time-card-calculator", "working-hours-calculator", "add-days"]}
+>
+  <div class="panel">
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[560px] border-collapse text-left text-sm">
+        <caption class="sr-only">Weekly timesheet entries</caption>
+        <thead>
+          <tr class="border-b border-line">
+            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">Day</th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">Start</th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">End</th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">Break (min)</th>
+            <th scope="col" class="px-2 py-2.5 text-right text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">Hours</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            days.map((day, index) => (
+              <tr class="border-b border-line/70 last:border-b-0" data-ts-row={index}>
+                <th scope="row" class="whitespace-nowrap px-2 py-2.5 font-medium text-ink">
+                  <span class="hidden sm:inline">{day.label}</span>
+                  <span class="sm:hidden">{day.short}</span>
+                </th>
+                <td class="px-2 py-2">
+                  <input
+                    type="time"
+                    class="input w-full py-1.5 text-sm tabular-nums"
+                    value={day.start}
+                    data-ts-field="start"
+                    aria-label={`${day.label} start time`}
+                  />
+                </td>
+                <td class="px-2 py-2">
+                  <input
+                    type="time"
+                    class="input w-full py-1.5 text-sm tabular-nums"
+                    value={day.end}
+                    data-ts-field="end"
+                    aria-label={`${day.label} end time`}
+                  />
+                </td>
+                <td class="px-2 py-2">
+                  <input
+                    type="number"
+                    class="input w-24 py-1.5 text-sm tabular-nums"
+                    min="0"
+                    max="1440"
+                    step="1"
+                    inputmode="numeric"
+                    value={day.pause}
+                    data-ts-field="break"
+                    aria-label={`${day.label} unpaid break in minutes`}
+                  />
+                </td>
+                <td class="whitespace-nowrap px-2 py-2.5 text-right text-sm font-medium text-ink tabular-nums" data-ts-day-hours>
+                  —
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
+      <div class="w-full max-w-[15rem]">
+        <label for="ts-rate" class="field-label">Hourly rate (USD, optional)</label>
+        <input id="ts-rate" type="number" class="input tabular-nums" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 25" />
+      </div>
+      <button type="button" id="ts-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset week</button>
+    </div>
+    <p id="ts-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Weekly timesheet result">
+    <div id="ts-empty" class="result-box">
+      <p class="result-label">Weekly total</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Enter start and end times for at least one day to see your weekly total.
+      </p>
+    </div>
+    <div id="ts-valid" hidden>
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Total hours this week</p>
+            <p id="ts-total" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">0h 0m</p>
+            <p id="ts-total-decimal" class="mt-2 text-sm text-ink-secondary tabular-nums">0.00 hours</p>
+          </div>
+          <CopyButton target="#ts-copy-summary" label="Copy summary" />
+        </div>
+        <p id="ts-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <dt class="result-label">Days worked</dt>
+          <dd id="ts-days" class="mt-1 text-sm font-medium text-ink tabular-nums">0</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Unpaid breaks</dt>
+          <dd id="ts-break" class="mt-1 text-sm font-medium text-ink tabular-nums">0h 0m</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Estimated gross pay</dt>
+          <dd id="ts-pay" class="mt-1 text-sm font-medium text-ink tabular-nums">Enter a rate to estimate</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { byId, parseHHMM } from "../lib/tool-ui";
+  import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
+
+  const STATE_KEY = "chronova.timesheet.state";
+  type SavedTimesheet = {
+    rate: string;
+    rows: Array<{ start: string; end: string; pause: string }>;
+  };
+  type RowElements = {
+    row: HTMLTableRowElement;
+    start: HTMLInputElement | null;
+    end: HTMLInputElement | null;
+    pause: HTMLInputElement | null;
+    hours: HTMLElement | null;
+  };
+
+  const rows: RowElements[] = Array.from(document.querySelectorAll<HTMLTableRowElement>("[data-ts-row]")).map(
+    (row) => ({
+      row,
+      start: row.querySelector<HTMLInputElement>('[data-ts-field="start"]'),
+      end: row.querySelector<HTMLInputElement>('[data-ts-field="end"]'),
+      pause: row.querySelector<HTMLInputElement>('[data-ts-field="break"]'),
+      hours: row.querySelector<HTMLElement>("[data-ts-day-hours]"),
+    }),
+  );
+  const rateInput = byId<HTMLInputElement>("ts-rate");
+  const resetBtn = byId<HTMLButtonElement>("ts-reset");
+  const errorEl = byId("ts-error");
+  const emptyEl = byId("ts-empty");
+  const validEl = byId("ts-valid");
+  const totalEl = byId("ts-total");
+  const totalDecimalEl = byId("ts-total-decimal");
+  const daysEl = byId("ts-days");
+  const breakEl = byId("ts-break");
+  const payEl = byId("ts-pay");
+  const copySummary = byId("ts-copy-summary");
+
+  function setError(message: string | null): void {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function formatHM(minutes: number): string {
+    const safe = Math.max(0, Math.round(minutes));
+    const h = Math.floor(safe / 60);
+    const m = safe % 60;
+    return `${h}h ${m}m`;
+  }
+
+  function formatDecimal(minutes: number): string {
+    return (Math.max(0, minutes) / 60).toFixed(2);
+  }
+
+  function persist(): void {
+    const rate = rateInput?.value ?? "";
+    const payload: SavedTimesheet = {
+      rate,
+      rows: rows.map((entry) => ({
+        start: entry.start?.value ?? "",
+        end: entry.end?.value ?? "",
+        pause: entry.pause?.value ?? "",
+      })),
+    };
+    saveToolState(STATE_KEY, payload);
+  }
+
+  function compute(): void {
+    setError(null);
+    let totalWorked = 0;
+    let totalBreak = 0;
+    let daysWorked = 0;
+    let validDays = 0;
+    let hasNegative = false;
+
+    rows.forEach((entry) => {
+      if (!entry.start || !entry.end) return;
+      if (!entry.start.value || !entry.end.value) {
+        if (entry.hours) entry.hours.textContent = "—";
+        return;
+      }
+      const start = parseHHMM(entry.start.value);
+      const end = parseHHMM(entry.end.value);
+      if (!start || !end) {
+        if (entry.hours) entry.hours.textContent = "—";
+        return;
+      }
+      const startMin = start.hour * 60 + start.minute;
+      let endMin = end.hour * 60 + end.minute;
+      if (endMin === startMin) {
+        if (entry.hours) entry.hours.textContent = "0h 0m";
+        return;
+      }
+      if (endMin < startMin) endMin += 1440;
+      const rawBreak = Number(entry.pause?.value ?? 0);
+      if (Number.isFinite(rawBreak) && rawBreak < 0) hasNegative = true;
+      const breakMin = Number.isFinite(rawBreak) ? Math.max(0, Math.round(rawBreak)) : 0;
+      const worked = Math.max(0, endMin - startMin - breakMin);
+      validDays += 1;
+      totalWorked += worked;
+      totalBreak += Math.min(breakMin, endMin - startMin);
+      if (worked > 0) daysWorked += 1;
+      if (entry.hours) entry.hours.textContent = formatHM(worked);
+    });
+
+    const rateRaw = rateInput?.value.trim() ?? "";
+    const rate = rateRaw === "" ? 0 : Number(rateRaw);
+    if (rateRaw !== "" && (!Number.isFinite(rate) || rate < 0)) {
+      setError("Hourly rate must be a positive number.");
+    } else if (hasNegative) {
+      setError("Break minutes can't be negative.");
+    }
+
+    if (validDays === 0) {
+      if (emptyEl) emptyEl.hidden = false;
+      if (validEl) validEl.hidden = true;
+      return;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+    if (validEl) validEl.hidden = false;
+
+    const totalHours = totalWorked / 60;
+    if (totalEl) totalEl.textContent = formatHM(totalWorked);
+    if (totalDecimalEl) totalDecimalEl.textContent = `${formatDecimal(totalWorked)} hours`;
+    if (daysEl) daysEl.textContent = `${daysWorked} day${daysWorked === 1 ? "" : "s"}`;
+    if (breakEl) breakEl.textContent = formatHM(totalBreak);
+    if (payEl) {
+      if (rate > 0 && Number.isFinite(rate)) {
+        const pay = totalHours * rate;
+        payEl.textContent = pay.toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD",
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+      } else {
+        payEl.textContent = "Enter a rate to estimate";
+      }
+    }
+    if (copySummary) {
+      copySummary.textContent = `Weekly timesheet: ${formatHM(totalWorked)} (${formatDecimal(totalWorked)} h) across ${daysWorked} day${daysWorked === 1 ? "" : "s"}, unpaid breaks ${formatHM(totalBreak)}${
+        rate > 0 && Number.isFinite(rate)
+          ? `, estimated gross pay ${payEl?.textContent ?? ""} at $${rate}/hour`
+          : ""
+      }.`;
+    }
+  }
+
+  // Restore saved entries if present.
+  const saved = loadToolState<SavedTimesheet>(STATE_KEY);
+  if (saved && Array.isArray(saved.rows)) {
+    saved.rows.forEach((savedRow, index) => {
+      const entry = rows[index];
+      if (!entry || !savedRow) return;
+      if (typeof savedRow.start === "string" && entry.start) entry.start.value = savedRow.start;
+      if (typeof savedRow.end === "string" && entry.end) entry.end.value = savedRow.end;
+      if (typeof savedRow.pause === "string" && entry.pause) entry.pause.value = savedRow.pause;
+    });
+    if (typeof saved.rate === "string" && rateInput) rateInput.value = saved.rate;
+  }
+
+  rows.forEach((entry) => {
+    [entry.start, entry.end, entry.pause].forEach((input) => {
+      input?.addEventListener("input", () => {
+        compute();
+        persist();
+      });
+      input?.addEventListener("change", () => {
+        compute();
+        persist();
+      });
+    });
+  });
+  rateInput?.addEventListener("input", () => {
+    compute();
+    persist();
+  });
+
+  resetBtn?.addEventListener("click", () => {
+    rows.forEach((entry, index) => {
+      const isWeekend = index >= 5;
+      if (entry.start) entry.start.value = isWeekend ? "" : "09:00";
+      if (entry.end) entry.end.value = isWeekend ? "" : "17:00";
+      if (entry.pause) entry.pause.value = isWeekend ? "0" : "30";
+    });
+    if (rateInput) rateInput.value = "";
+    clearToolState(STATE_KEY);
+    compute();
+  });
+
+  compute();
+</script>

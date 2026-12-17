@@ -1,0 +1,200 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import CopyButton from "@/components/CopyButton.astro";
+---
+
+<ToolLayout
+  slug="date-duration-calculator"
+  seoTitle="Date Duration Calculator — Years, Months, Days & Working Days"
+  seoDescription="Calculate the exact duration between two dates in years, months and days, plus total days, weeks, hours, minutes, and inclusive working days (Mon–Fri)."
+  intro="Measure the time between any two calendar dates. You get a human-friendly breakdown in years, months and days, plus total days, weeks and days, hours, minutes, and the number of working days (Monday to Friday, inclusive) in the period. Dates are treated as calendar dates without timezone shifts, and the calculation runs entirely in your browser."
+  howTo={[
+    "Choose a start date and an end date. If you pick them in reverse order, the calculator swaps them and notes the direction.",
+    "Read the calendar breakdown in years, months and days at the top.",
+    "Use the stats below for total days, weeks, working days, and total hours — handy for project timelines and deadlines.",
+  ]}
+  faqs={[
+    {
+      question: "How are months and days counted?",
+      answer:
+        "The breakdown counts whole calendar months anchored on the start date, clamping month-end dates where needed (for example 31 January + 1 month = 28 or 29 February). Any remaining days are then counted up to the end date.",
+    },
+    {
+      question: "Are the start and end dates included in total days?",
+      answer:
+        "Total days shows the difference between the dates, so 1 March to 2 March is 1 day. Working days include both the start and end date (when they fall Monday–Friday), so 1 March to 2 March that falls midweek counts 2 working days.",
+    },
+    {
+      question: "Are public holidays excluded from working days?",
+      answer:
+        "No — this calculator only excludes weekends (Saturday and Sunday). Public holidays vary by country and year; use the Business Days Calculator if you need to subtract a custom holiday list.",
+    },
+    {
+      question: "Do daylight saving changes affect the result?",
+      answer:
+        "No. Both dates are treated as plain calendar dates at UTC midnight, so DST transitions never add or remove an hour from the day count. Total hours use 24-hour days for the same reason.",
+    },
+  ]}
+  related={["days-between-dates", "business-days-calculator", "date-calculator"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="dd-start" class="field-label">Start date</label>
+        <input id="dd-start" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+      <div>
+        <label for="dd-end" class="field-label">End date</label>
+        <input id="dd-end" type="date" class="input" min="0001-01-01" max="9999-12-31" />
+      </div>
+    </div>
+    <p id="dd-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Date duration result">
+    <div id="dd-empty" class="result-box" hidden>
+      <p class="result-label">Duration</p>
+      <p id="dd-empty-text" class="mt-2 text-sm leading-relaxed text-ink-secondary">
+        Choose two valid dates to calculate the duration between them.
+      </p>
+    </div>
+    <div id="dd-valid">
+      <div class="result-box">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p class="result-label">Duration</p>
+            <p id="dd-main" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-3xl">—</p>
+            <p id="dd-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
+          </div>
+          <CopyButton target="#dd-copy-summary" label="Copy summary" />
+        </div>
+        <p id="dd-copy-summary" class="sr-only"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="result-stat">
+          <dt class="result-label">Total days</dt>
+          <dd id="dd-total-days" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Weeks + days</dt>
+          <dd id="dd-weeks" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Working days (Mon–Fri, inclusive)</dt>
+          <dd id="dd-working" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Total hours</dt>
+          <dd id="dd-hours" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import {
+    addDays,
+    businessDaysBetween,
+    calendarSpan,
+    compareDates,
+    formatCivilDate,
+    parseISODate,
+    type DateParts,
+  } from "../lib/date-math";
+  import { byId, localISODate } from "../lib/tool-ui";
+
+  const startInput = byId<HTMLInputElement>("dd-start");
+  const endInput = byId<HTMLInputElement>("dd-end");
+  const errorEl = byId("dd-error");
+  const emptyEl = byId("dd-empty");
+  const emptyText = byId("dd-empty-text");
+  const validEl = byId("dd-valid");
+  const mainEl = byId("dd-main");
+  const noteEl = byId("dd-note");
+  const totalDaysEl = byId("dd-total-days");
+  const weeksEl = byId("dd-weeks");
+  const workingEl = byId("dd-working");
+  const hoursEl = byId("dd-hours");
+  const copySummary = byId("dd-copy-summary");
+
+  function setError(message: string | null): void {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function showEmpty(message: string): void {
+    if (emptyText) emptyText.textContent = message;
+    if (emptyEl) emptyEl.hidden = false;
+    if (validEl) validEl.hidden = true;
+  }
+
+  function longDate(parts: DateParts): string {
+    return formatCivilDate(parts, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  }
+
+  function plural(value: number, unit: string): string {
+    return `${value.toLocaleString("en-US")} ${unit}${value === 1 ? "" : "s"}`;
+  }
+
+  function compute(): void {
+    setError(null);
+    const a = parseISODate(startInput?.value ?? "");
+    const b = parseISODate(endInput?.value ?? "");
+    if (!a || !b) {
+      showEmpty("Choose two valid dates to calculate the duration between them.");
+      return;
+    }
+    const swapped = compareDates(a, b) > 0;
+    const from = swapped ? b : a;
+    const to = swapped ? a : b;
+
+    const span = calendarSpan(from, to);
+    const business = businessDaysBetween(from, to, { includeStart: true });
+    if (!span || !business) {
+      showEmpty("That date range is too large to calculate — try a shorter span.");
+      return;
+    }
+
+    const totalDays = span.totalDays;
+    const weeks = Math.floor(totalDays / 7);
+    const remDays = totalDays % 7;
+    const totalHours = totalDays * 24;
+
+    if (emptyEl) emptyEl.hidden = true;
+    if (validEl) validEl.hidden = false;
+
+    const parts: string[] = [];
+    if (span.years > 0) parts.push(plural(span.years, "year"));
+    if (span.months > 0) parts.push(plural(span.months, "month"));
+    if (span.days > 0 || parts.length === 0) parts.push(plural(span.days, "day"));
+    const mainText = parts.join(", ");
+    if (mainEl) mainEl.textContent = mainText;
+    if (noteEl) {
+      noteEl.textContent = swapped
+        ? `The end date is before the start date, so the duration is shown in reverse: ${longDate(from)} → ${longDate(to)}.`
+        : `${longDate(from)} → ${longDate(to)}.`;
+    }
+    if (totalDaysEl) totalDaysEl.textContent = plural(totalDays, "day");
+    if (weeksEl) {
+      weeksEl.textContent = weeks > 0 ? `${weeks} week${weeks === 1 ? "" : "s"}${remDays ? `, ${remDays} day${remDays === 1 ? "" : "s"}` : ""}` : `${remDays} day${remDays === 1 ? "" : "s"}`;
+    }
+    if (workingEl) workingEl.textContent = plural(business.businessDays, "day");
+    if (hoursEl) hoursEl.textContent = `${totalHours.toLocaleString("en-US")} hour${totalHours === 1 ? "" : "s"}`;
+    if (copySummary) {
+      copySummary.textContent = `${longDate(from)} to ${longDate(to)}: ${mainText} (${plural(totalDays, "day")}, ${plural(business.businessDays, "working day")}, ${totalHours.toLocaleString("en-US")} hours).`;
+    }
+  }
+
+  const today = new Date();
+  const todayParts: DateParts = { year: today.getFullYear(), month: today.getMonth() + 1, day: today.getDate() };
+  if (startInput && !startInput.value) startInput.value = localISODate(today);
+  if (endInput && !endInput.value) endInput.value = `${addDays(todayParts, 30).year}-${String(addDays(todayParts, 30).month).padStart(2, "0")}-${String(addDays(todayParts, 30).day).padStart(2, "0")}`;
+  startInput?.addEventListener("input", compute);
+  startInput?.addEventListener("change", compute);
+  endInput?.addEventListener("input", compute);
+  endInput?.addEventListener("change", compute);
+
+  compute();
+</script>
