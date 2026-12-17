@@ -1,10 +1,33 @@
 ---
+import { Search } from "@lucide/astro";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import ToolCard from "@/components/ToolCard.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import { tools } from "@/data/tools";
+import { categories } from "@/data/categories";
 
 const categoryCount = new Set(tools.map((tool) => tool.category)).size;
+const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
+
+const sortedTools = [...tools].sort((a, b) => {
+  const featuredDelta = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+  if (featuredDelta !== 0) return featuredDelta;
+  return a.name.localeCompare(b.name);
+});
+
+const usedCategories = categories
+  .map((category) => ({
+    ...category,
+    count: tools.filter((tool) => tool.category === category.slug).length,
+  }))
+  .filter((category) => category.count > 0);
+
+const toolItems = sortedTools.map((tool) => ({
+  tool,
+  haystack: [tool.name, tool.summary, tool.category, categoryNames.get(tool.category) ?? "", ...tool.keywords]
+    .join(" ")
+    .toLowerCase(),
+}));
 ---
 
 <BaseLayout
@@ -28,8 +51,75 @@ const categoryCount = new Set(tools.map((tool) => tool.category)).size;
       </p>
     </div>
 
-    <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {tools.map((tool) => <ToolCard tool={tool} />)}
+    <section class="panel mt-8" aria-label="Filter and sort tools" data-tools-controls>
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div class="relative flex-1">
+          <label for="tools-filter" class="sr-only">Filter tools</label>
+          <Search
+            class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
+            aria-hidden="true"
+          />
+          <input
+            id="tools-filter"
+            type="search"
+            class="input pl-10"
+            placeholder="Filter tools by name or keyword..."
+            autocomplete="off"
+            spellcheck="false"
+            data-tools-filter
+          />
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="tools-sort" class="sr-only">Sort tools</label>
+          <select id="tools-sort" class="input w-auto py-2 text-sm" data-tools-sort>
+            <option value="featured">Featured first</option>
+            <option value="az">A–Z</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+        <button type="button" class="filter-chip" data-tools-cat="all" aria-pressed="true">
+          All tools
+          <span class="tabular-nums opacity-70">{tools.length}</span>
+        </button>
+        {
+          usedCategories.map((category) => (
+            <button type="button" class="filter-chip" data-tools-cat={category.slug} aria-pressed="false">
+              {category.shortName}
+              <span class="tabular-nums opacity-70">{category.count}</span>
+            </button>
+          ))
+        }
+      </div>
+
+      <p class="mt-3 text-xs text-ink-muted" role="status" aria-live="polite" data-tools-count>
+        Showing {tools.length} of {tools.length} tools
+      </p>
+    </section>
+
+    <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-tools-grid>
+      {
+        toolItems.map(({ tool, haystack }) => (
+          <div
+            data-tool-item
+            data-category={tool.category}
+            data-featured={tool.featured ? "1" : "0"}
+            data-name={tool.name.toLowerCase()}
+            data-haystack={haystack}
+          >
+            <ToolCard tool={tool} />
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="card mt-8 p-8 text-center" data-tools-empty hidden>
+      <h2 class="text-base font-semibold text-ink">No tools match those filters</h2>
+      <p class="mt-1 text-sm text-ink-secondary">
+        Try a different keyword or choose another category.
+      </p>
+      <button type="button" class="btn-secondary mt-4" data-tools-clear>Clear filters</button>
     </div>
 
     <div class="card mt-10 flex flex-col items-start justify-between gap-4 bg-surface-subtle p-6 sm:flex-row sm:items-center">
@@ -43,3 +133,114 @@ const categoryCount = new Set(tools.map((tool) => tool.category)).size;
     </div>
   </div>
 </BaseLayout>
+
+<script>
+  const initToolsFilter = () => {
+    const root = document.querySelector<HTMLElement>("[data-tools-controls]");
+    const grid = document.querySelector<HTMLElement>("[data-tools-grid]");
+    if (!root || !grid) return;
+
+    const input = root.querySelector<HTMLInputElement>("[data-tools-filter]");
+    const sortSelect = root.querySelector<HTMLSelectElement>("[data-tools-sort]");
+    const countEl = root.querySelector<HTMLElement>("[data-tools-count]");
+    const chips = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-tools-cat]"));
+    const items = Array.from(grid.querySelectorAll<HTMLElement>("[data-tool-item]"));
+    const empty = document.querySelector<HTMLElement>("[data-tools-empty]");
+    const clearBtn = document.querySelector<HTMLButtonElement>("[data-tools-clear]");
+
+    let activeCategory = "all";
+
+    const applySort = () => {
+      const mode = sortSelect?.value ?? "featured";
+      const sorted = [...items].sort((a, b) => {
+        if (mode === "az") return (a.dataset.name ?? "").localeCompare(b.dataset.name ?? "");
+        const featuredDelta = Number(b.dataset.featured ?? "0") - Number(a.dataset.featured ?? "0");
+        if (featuredDelta !== 0) return featuredDelta;
+        return (a.dataset.name ?? "").localeCompare(b.dataset.name ?? "");
+      });
+      const fragment = document.createDocumentFragment();
+      sorted.forEach((item) => fragment.appendChild(item));
+      grid.appendChild(fragment);
+    };
+
+    const apply = () => {
+      const rawQuery = input?.value.trim().toLowerCase() ?? "";
+      const tokens = rawQuery.split(/\s+/).filter(Boolean);
+      const wasHidden = new Map(items.map((item) => [item, item.hidden]));
+      let visibleCount = 0;
+
+      items.forEach((item) => {
+        const matchesCategory =
+          activeCategory === "all" || item.dataset.category === activeCategory;
+        const haystack = item.dataset.haystack ?? "";
+        const matchesQuery = tokens.every((token) => haystack.includes(token));
+        const show = matchesCategory && matchesQuery;
+        if (show) {
+          visibleCount += 1;
+          item.hidden = false;
+          if (wasHidden.get(item) === true) {
+            item.classList.remove("anim-fade-up");
+            void item.offsetWidth;
+            item.classList.add("anim-fade-up");
+          }
+        } else {
+          item.hidden = true;
+          item.classList.remove("anim-fade-up");
+        }
+      });
+
+      chips.forEach((chip) => {
+        chip.setAttribute("aria-pressed", String(chip.dataset.toolsCat === activeCategory));
+      });
+
+      if (countEl) {
+        countEl.textContent = `Showing ${visibleCount} of ${items.length} tools`;
+      }
+      if (empty) empty.hidden = visibleCount > 0;
+      grid.hidden = visibleCount === 0;
+      grid.classList.toggle("mt-8", visibleCount > 0);
+    };
+
+    chips.forEach((chip) => {
+      chip.addEventListener("click", () => {
+        activeCategory = chip.dataset.toolsCat ?? "all";
+        apply();
+      });
+    });
+
+    input?.addEventListener("input", apply);
+    input?.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && input.value) {
+        input.value = "";
+        apply();
+      }
+    });
+
+    sortSelect?.addEventListener("change", () => {
+      applySort();
+      apply();
+    });
+
+    clearBtn?.addEventListener("click", () => {
+      activeCategory = "all";
+      if (input) input.value = "";
+      apply();
+      input?.focus();
+    });
+
+    // Support deep links such as /tools/?category=timers-clocks
+    const params = new URLSearchParams(location.search);
+    const requestedCategory = params.get("category");
+    if (requestedCategory && chips.some((chip) => chip.dataset.toolsCat === requestedCategory)) {
+      activeCategory = requestedCategory;
+    }
+    const requestedQuery = params.get("q");
+    if (requestedQuery && input) input.value = requestedQuery;
+
+    applySort();
+    apply();
+  };
+
+  initToolsFilter();
+  document.addEventListener("astro:page-load", initToolsFilter);
+</script>

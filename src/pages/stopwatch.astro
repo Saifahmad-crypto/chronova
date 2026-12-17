@@ -84,7 +84,11 @@ import ToolLayout from "@/components/ToolLayout.astro";
 </ToolLayout>
 
 <script>
-  import { formatStopwatch, pageSignal } from "../lib/tool-ui";
+  import { basePageTitle, formatStopwatch, pageSignal } from "../lib/tool-ui";
+
+  const baseTitle = basePageTitle();
+  const pageAbort = pageSignal();
+  let lastTitle = "";
 
   const display = document.getElementById("sw-display");
   const statusEl = document.getElementById("sw-status");
@@ -125,6 +129,12 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (display && text !== lastRendered) {
       display.textContent = text;
       lastRendered = text;
+    }
+    // Live tab title, updated once per second while running.
+    const nextTitle = running ? `${text.slice(0, 8)} · Stopwatch — Chronova` : baseTitle;
+    if (nextTitle !== lastTitle) {
+      document.title = nextTitle;
+      lastTitle = nextTitle;
     }
   }
 
@@ -249,8 +259,13 @@ import ToolLayout from "@/components/ToolLayout.astro";
         rafId = window.requestAnimationFrame(frame);
       }
     },
-    { signal: pageSignal() },
+    { signal: pageAbort },
   );
+
+  pageAbort.addEventListener("abort", () => {
+    lastTitle = "";
+    document.title = baseTitle;
+  });
 
   renderDisplay();
   renderControls();

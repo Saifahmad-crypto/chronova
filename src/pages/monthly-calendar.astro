@@ -101,12 +101,12 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
           aria-hidden="true"
         >
           <span class="py-1.5">Wk</span>
-          {weekdays.map((day) => <span class="py-1.5">{day}</span>)}
+          {weekdays.map((day, index) => <span class="py-1.5" data-mc-weekday={index}>{day}</span>)}
         </div>
         <div id="mc-grid" role="grid" aria-labelledby="mc-title"></div>
       </div>
     </div>
-    <p class="mt-3 text-xs text-ink-muted">
+    <p class="mt-3 text-xs text-ink-muted" data-mc-weeknote>
       Week numbers follow ISO 8601 (weeks run Monday to Sunday). Arrow keys move the selected date
       while the calendar has focus.
     </p>
@@ -159,7 +159,10 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     weekdayIndex,
     type DateParts,
   } from "../lib/date-math";
-  import { byId, el, setInvalid, setText } from "../lib/tool-ui";
+  import { byId, el, pageSignal, setInvalid, setText } from "../lib/tool-ui";
+  import { getPrefs, onPrefsChange } from "../lib/prefs";
+
+  const pageAbort = pageSignal();
 
   const MONTH_NAMES = [
     "January",
@@ -196,6 +199,24 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   let selected: DateParts = { ...today };
   let viewYear = today.year;
   let viewMonth = today.month;
+  let weekStartsOn: 0 | 1 = getPrefs().weekStart === "sun" ? 0 : 1;
+
+  const WEEKDAYS_MON = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const WEEKDAYS_SUN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const weekNoteEl = document.querySelector<HTMLElement>("[data-mc-weeknote]");
+
+  function syncWeekStartUi(): void {
+    const labels = weekStartsOn === 1 ? WEEKDAYS_MON : WEEKDAYS_SUN;
+    document.querySelectorAll<HTMLElement>("[data-mc-weekday]").forEach((span, index) => {
+      span.textContent = labels[index] ?? "";
+    });
+    if (weekNoteEl) {
+      weekNoteEl.textContent =
+        weekStartsOn === 1
+          ? "Week numbers follow ISO 8601 (weeks run Monday to Sunday). Arrow keys move the selected date while the calendar has focus."
+          : "Weeks start on Sunday (from your preferences); week numbers still follow ISO 8601. Arrow keys move the selected date while the calendar has focus.";
+    }
+  }
 
   const longDate = (parts: DateParts) =>
     formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -281,17 +302,18 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     grid.replaceChildren();
 
     const firstOfMonth: DateParts = { year: viewYear, month: viewMonth, day: 1 };
-    const mondayOffset = (weekdayIndex(firstOfMonth) + 6) % 7;
+    const leadingOffset = (weekdayIndex(firstOfMonth) - weekStartsOn + 7) % 7;
     const daysThisMonth = daysInMonth(viewYear, viewMonth);
-    const rowCount = Math.ceil((mondayOffset + daysThisMonth) / 7);
-    const gridStart = addDays(firstOfMonth, -mondayOffset);
+    const rowCount = Math.ceil((leadingOffset + daysThisMonth) / 7);
+    const gridStart = addDays(firstOfMonth, -leadingOffset);
 
     for (let row = 0; row < rowCount; row += 1) {
       const rowEl = el("div", "mt-1 grid grid-cols-[2rem_repeat(7,minmax(0,1fr))] gap-1");
       rowEl.setAttribute("role", "row");
 
       const rowStart = addDays(gridStart, row * 7);
-      const week = isoWeek(rowStart).week;
+      const weekAnchor = weekStartsOn === 1 ? rowStart : addDays(rowStart, 1);
+      const week = isoWeek(weekAnchor).week;
       const weekCell = el("div", "flex items-center justify-center text-[11px] font-medium text-ink-muted tabular-nums");
       weekCell.setAttribute("role", "rowheader");
       weekCell.setAttribute("aria-label", `ISO week ${week}`);
@@ -421,7 +443,7 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     const target = event.target as HTMLElement | null;
     if (!target || !target.closest("button[data-date]")) return;
 
-    const mondayOffset = (weekdayIndex(selected) + 6) % 7;
+    const dayOffset = (weekdayIndex(selected) - weekStartsOn + 7) % 7;
     let next: DateParts | null = null;
 
     switch (event.key) {
@@ -438,10 +460,10 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
         next = addDays(selected, 7);
         break;
       case "Home":
-        next = addDays(selected, -mondayOffset);
+        next = addDays(selected, -dayOffset);
         break;
       case "End":
-        next = addDays(selected, 6 - mondayOffset);
+        next = addDays(selected, 6 - dayOffset);
         break;
       case "PageUp":
         next = addMonths(selected, event.shiftKey ? -12 : -1);
@@ -459,6 +481,18 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     }
   });
 
+  onPrefsChange((prefs) => {
+    const nextWeekStart: 0 | 1 = prefs.weekStart === "sun" ? 0 : 1;
+    if (nextWeekStart !== weekStartsOn) {
+      weekStartsOn = nextWeekStart;
+      syncWeekStartUi();
+      render();
+    } else {
+      renderDetails();
+    }
+  }, pageAbort);
+
   if (yearInput) yearInput.value = String(viewYear);
+  syncWeekStartUi();
   render();
 </script>

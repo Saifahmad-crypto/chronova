@@ -74,6 +74,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
 <script>
   import { buildMonthCalendar, localToday } from "../lib/calendar-grid";
   import { byId, readInteger, setInvalid } from "../lib/tool-ui";
+  import { weekStartsOnPref } from "../lib/prefs";
 
   const monthSelect = byId<HTMLSelectElement>("pc-month");
   const yearInput = byId<HTMLInputElement>("pc-year");
@@ -114,5 +115,6 @@ import ToolLayout from "@/components/ToolLayout.astro";
   const now = new Date();
   if (monthSelect) monthSelect.value = String(now.getMonth() + 1);
   if (yearInput) yearInput.value = String(now.getFullYear());
+  if (weekStartSelect) weekStartSelect.value = String(weekStartsOnPref());
   render();
 </script>

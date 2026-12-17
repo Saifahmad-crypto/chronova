@@ -54,19 +54,26 @@ import { Clock3, Earth } from "@lucide/astro";
 </section>
 
 <script>
-  const timeFormat = new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
+  import { formatSiteDate, getPrefs, onPrefsChange, type SitePrefs } from "../lib/prefs";
 
-  const dateFormat = new Intl.DateTimeFormat(undefined, {
+  let prefs: SitePrefs = getPrefs();
+
+  const makeTimeFormat = (current: SitePrefs) =>
+    new Intl.DateTimeFormat(
+      undefined,
+      current.timeFormat === "12"
+        ? { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }
+        : { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" },
+    );
+
+  let timeFormat = makeTimeFormat(prefs);
+
+  const dateFormatOptions: Intl.DateTimeFormatOptions = {
     weekday: "long",
     month: "long",
     day: "numeric",
     year: "numeric",
-  });
+  };
 
   /** getTimezoneOffset() is minutes behind UTC (negative east of UTC). */
   const formatOffset = (date: Date) => {
@@ -89,7 +96,7 @@ import { Clock3, Earth } from "@lucide/astro";
     const clocks = document.querySelectorAll<HTMLElement>("[data-local-clock]");
     const now = new Date();
     const time = timeFormat.format(now);
-    const date = dateFormat.format(now);
+    const date = formatSiteDate(now, dateFormatOptions);
     const offset = formatOffset(now);
     const iso = now.toISOString();
 
@@ -135,6 +142,15 @@ import { Clock3, Earth } from "@lucide/astro";
       },
       { signal: vis.signal },
     );
+
+    // Reflect site-wide time/date preferences immediately.
+    prefs = getPrefs();
+    timeFormat = makeTimeFormat(prefs);
+    onPrefsChange((next) => {
+      prefs = next;
+      timeFormat = makeTimeFormat(prefs);
+      updateAll();
+    }, vis.signal);
   };
 
   initClock();

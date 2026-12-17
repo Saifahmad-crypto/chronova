@@ -129,7 +129,11 @@ import ToolLayout from "@/components/ToolLayout.astro";
     resolveWallTime,
     type WallTimeInput,
   } from "../lib/timezone";
-  import { byId, pageSignal, parseHHMM, setInvalid, setText } from "../lib/tool-ui";
+  import { basePageTitle, byId, pageSignal, parseHHMM, setInvalid, setText } from "../lib/tool-ui";
+
+  const baseTitle = basePageTitle();
+  const pageAbort = pageSignal();
+  let lastTitle = "";
 
   const nameInput = byId<HTMLInputElement>("cd-name");
   const dateInput = byId<HTMLInputElement>("cd-date");
@@ -228,6 +232,13 @@ import ToolLayout from "@/components/ToolLayout.astro";
         : "",
     );
     showState("done");
+    setTabTitle(`Time's up! · ${name} — Chronova`);
+  }
+
+  function setTabTitle(title: string): void {
+    if (title === lastTitle) return;
+    lastTitle = title;
+    document.title = title;
   }
 
   function updateCounters(remainingMs: number): void {
@@ -249,6 +260,12 @@ import ToolLayout from "@/components/ToolLayout.astro";
         secondsEl.classList.add("anim-tick");
       }
     }
+    const clock =
+      days > 0
+        ? `${days}d ${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+        : `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    const label = eventName === "your event" ? "Countdown" : eventName;
+    setTabTitle(`${clock} · ${label} — Chronova`);
   }
 
   function tick(): void {
@@ -275,6 +292,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     stopTicking();
     finishedAnnounced = false;
     setError(null);
+    setTabTitle(baseTitle);
 
     const dateRaw = dateInput?.value ?? "";
     const timeRaw = timeInput?.value ?? "";
@@ -404,8 +422,13 @@ import ToolLayout from "@/components/ToolLayout.astro";
     () => {
       if (!document.hidden && targetMs !== null) tick();
     },
-    { signal: pageSignal() },
+    { signal: pageAbort },
   );
+
+  pageAbort.addEventListener("abort", () => {
+    lastTitle = "";
+    document.title = baseTitle;
+  });
 
   resetToNewYear();
 </script>

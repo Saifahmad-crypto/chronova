@@ -19,6 +19,12 @@ export function byId<T extends HTMLElement = HTMLElement>(id: string): T | null 
   return document.getElementById(id) as T | null;
 }
 
+/** The current page's canonical title (kept in the og:title meta during swaps). */
+export function basePageTitle(): string {
+  const meta = document.querySelector<HTMLMetaElement>('meta[property="og:title"]');
+  return meta?.content || document.title;
+}
+
 export function qs<T extends Element = HTMLElement>(selector: string, root: ParentNode = document): T | null {
   return root.querySelector<T>(selector);
 }

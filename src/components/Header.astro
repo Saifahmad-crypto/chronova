@@ -1,6 +1,5 @@
 ---
-import { Search, Menu, X, Sun, Moon } from "@lucide/astro";
-import SearchBar from "@/components/SearchBar.astro";
+import { Search, Menu, X, Sun, Moon, Monitor, SlidersHorizontal } from "@lucide/astro";
 import { primaryNav, site } from "@/data/site";
 
 const pathname = Astro.url.pathname;
@@ -48,13 +47,25 @@ function isActive(href: string): boolean {
       ))}
     </nav>
 
-    <div class="ml-auto flex items-center gap-1.5">
+    <div class="ml-auto flex items-center gap-1">
+      <button
+        type="button"
+        data-theme-auto
+        class="btn-ghost size-8 p-0 sm:size-9"
+        aria-label="Use system theme"
+        aria-pressed="false"
+        title="Use system theme"
+      >
+        <Monitor class="size-[18px]" aria-hidden="true" />
+      </button>
+
       <button
         type="button"
         data-theme-toggle
-        class="btn-ghost size-9 p-0"
+        class="btn-ghost size-8 p-0 sm:size-9"
         aria-label="Switch to dark mode"
         aria-pressed="false"
+        title="Switch light / dark theme"
       >
         <span class="relative flex size-[18px] items-center justify-center" aria-hidden="true">
           <Sun class="absolute size-[18px] rotate-0 scale-100 opacity-100 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] dark:-rotate-90 dark:scale-50 dark:opacity-0" />
@@ -64,10 +75,23 @@ function isActive(href: string): boolean {
 
       <button
         type="button"
-        data-search-toggle
-        class="hidden items-center gap-2 rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink-muted shadow-soft transition-colors hover:border-line-strong hover:text-ink sm:inline-flex"
+        data-prefs-toggle
+        class="btn-ghost size-8 p-0 sm:size-9"
+        aria-label="Preferences"
         aria-expanded="false"
-        aria-controls="header-search-panel"
+        aria-controls="prefs-panel"
+        title="Preferences"
+      >
+        <SlidersHorizontal class="size-[17px]" aria-hidden="true" />
+      </button>
+
+      <button
+        type="button"
+        data-search-toggle
+        data-palette-open
+        class="hidden items-center gap-2 rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink-muted shadow-soft transition-colors hover:border-line-strong hover:text-ink sm:inline-flex"
+        aria-haspopup="dialog"
+        aria-controls="command-palette"
       >
         <Search class="size-4" aria-hidden="true" />
         <span class="pr-6">Search</span>
@@ -77,10 +101,11 @@ function isActive(href: string): boolean {
       <button
         type="button"
         data-search-toggle
-        class="btn-ghost size-9 p-0 sm:hidden"
+        data-palette-open
+        class="btn-ghost size-8 p-0 sm:hidden"
         aria-label="Search tools"
-        aria-expanded="false"
-        aria-controls="header-search-panel"
+        aria-haspopup="dialog"
+        aria-controls="command-palette"
       >
         <Search class="size-[18px]" aria-hidden="true" />
       </button>
@@ -88,7 +113,7 @@ function isActive(href: string): boolean {
       <button
         type="button"
         data-menu-toggle
-        class="btn-ghost size-9 p-0 md:hidden"
+        class="btn-ghost size-8 p-0 sm:size-9 md:hidden"
         aria-label="Open menu"
         aria-expanded="false"
         aria-controls="mobile-menu"
@@ -99,12 +124,47 @@ function isActive(href: string): boolean {
     </div>
   </div>
 
-  <div id="header-search-panel" data-search-panel hidden class="border-t border-line bg-surface">
-    <div class="container-page py-3">
-      <SearchBar id="header-search" size="md" placeholder="Search time and date tools..." />
-      <p class="mt-2 text-xs text-ink-muted">
-        Tip: press <kbd class="kbd">/</kbd> anywhere to jump to search.
-      </p>
+  <div
+    id="prefs-panel"
+    data-prefs-panel
+    hidden
+    class="absolute left-4 right-4 top-[calc(100%+8px)] rounded-card border border-line bg-surface p-4 shadow-lifted sm:left-auto sm:right-6 sm:w-80 lg:right-8"
+  >
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">Preferences</h2>
+        <p class="mt-0.5 text-xs text-ink-muted">Saved in this browser only.</p>
+      </div>
+      <button type="button" data-prefs-close class="btn-ghost size-8 p-0" aria-label="Close preferences">
+        <X class="size-4" aria-hidden="true" />
+      </button>
+    </div>
+
+    <div class="mt-4 space-y-4">
+      <div>
+        <p class="field-label mb-2">Time format</p>
+        <div class="segmented" role="group" aria-label="Time format">
+          <button type="button" data-pref-time="24" aria-pressed="true">24-hour</button>
+          <button type="button" data-pref-time="12" aria-pressed="false">12-hour</button>
+        </div>
+      </div>
+
+      <div>
+        <p class="field-label mb-2">Week starts on</p>
+        <div class="segmented" role="group" aria-label="Week starts on">
+          <button type="button" data-pref-week="mon" aria-pressed="true">Monday</button>
+          <button type="button" data-pref-week="sun" aria-pressed="false">Sunday</button>
+        </div>
+      </div>
+
+      <div>
+        <label for="pref-date-format" class="field-label mb-2">Date format</label>
+        <select id="pref-date-format" data-pref-date class="input">
+          <option value="mdy">January 15, 2025 (US)</option>
+          <option value="dmy">15 January 2025 (International)</option>
+          <option value="ymd">2025-01-15 (ISO)</option>
+        </select>
+      </div>
     </div>
   </div>
 
@@ -130,41 +190,39 @@ function isActive(href: string): boolean {
 </header>
 
 <script>
-  const initHeader = () => {
-  const header = document.querySelector<HTMLElement>("[data-header]");
-  const win = window as unknown as {
-    __cvHeaderEl?: HTMLElement;
-    __cvHeaderKeys?: AbortController;
-    __cvThemeTimer?: number;
-  };
-  if (!header || win.__cvHeaderEl === header) return;
-  win.__cvHeaderEl = header;
-  win.__cvHeaderKeys?.abort();
-  const keys = new AbortController();
-  win.__cvHeaderKeys = keys;
+  import { getPrefs, onPrefsChange, savePrefs, type SitePrefs } from "../lib/prefs";
 
-  if (header) {
+  const initHeader = () => {
+    const header = document.querySelector<HTMLElement>("[data-header]");
+    const win = window as unknown as {
+      __cvHeaderEl?: HTMLElement;
+      __cvHeaderKeys?: AbortController;
+      __cvThemeTimer?: number;
+    };
+    if (!header || win.__cvHeaderEl === header) return;
+    win.__cvHeaderEl = header;
+    win.__cvHeaderKeys?.abort();
+    const keys = new AbortController();
+    win.__cvHeaderKeys = keys;
+
+    const searchToggles = header.querySelectorAll<HTMLButtonElement>("[data-search-toggle]");
+    const menuPanel = header.querySelector<HTMLElement>("[data-menu-panel]");
+    const prefsPanel = header.querySelector<HTMLElement>("[data-prefs-panel]");
+    const prefsToggle = header.querySelector<HTMLButtonElement>("[data-prefs-toggle]");
+    const menuToggle = header.querySelector<HTMLButtonElement>("[data-menu-toggle]");
+    const menuIcon = header.querySelector<SVGElement>("[data-menu-icon]");
+    const closeIcon = header.querySelector<SVGElement>("[data-close-icon]");
+
+    // Header scroll state -------------------------------------------------
     const syncScrolled = () => {
       header.classList.toggle("is-scrolled", window.scrollY > 8);
     };
     syncScrolled();
     window.addEventListener("scroll", syncScrolled, { passive: true, signal: keys.signal });
 
-    const searchPanel = header.querySelector<HTMLElement>("[data-search-panel]");
-    const menuPanel = header.querySelector<HTMLElement>("[data-menu-panel]");
-    const searchToggles = header.querySelectorAll<HTMLButtonElement>("[data-search-toggle]");
-    const menuToggle = header.querySelector<HTMLButtonElement>("[data-menu-toggle]");
-    const menuIcon = header.querySelector<SVGElement>("[data-menu-icon]");
-    const closeIcon = header.querySelector<SVGElement>("[data-close-icon]");
-
     const setExpanded = (panel: HTMLElement | null, expanded: boolean) => {
       if (!panel) return;
       panel.hidden = !expanded;
-    };
-
-    const closeSearch = () => {
-      setExpanded(searchPanel, false);
-      searchToggles.forEach((toggle) => toggle.setAttribute("aria-expanded", "false"));
     };
 
     const closeMenu = () => {
@@ -175,19 +233,10 @@ function isActive(href: string): boolean {
       closeIcon?.classList.add("hidden");
     };
 
-    searchToggles.forEach((toggle) => {
-      toggle.addEventListener("click", () => {
-        const expanded = toggle.getAttribute("aria-expanded") === "true";
-        if (expanded) {
-          closeSearch();
-          return;
-        }
-        closeMenu();
-        setExpanded(searchPanel, true);
-        searchToggles.forEach((item) => item.setAttribute("aria-expanded", "true"));
-        searchPanel?.querySelector<HTMLInputElement>("input[type='search']")?.focus();
-      });
-    });
+    const closePrefs = () => {
+      setExpanded(prefsPanel, false);
+      prefsToggle?.setAttribute("aria-expanded", "false");
+    };
 
     menuToggle?.addEventListener("click", () => {
       const expanded = menuToggle.getAttribute("aria-expanded") === "true";
@@ -195,7 +244,7 @@ function isActive(href: string): boolean {
         closeMenu();
         return;
       }
-      closeSearch();
+      closePrefs();
       setExpanded(menuPanel, true);
       menuToggle.setAttribute("aria-expanded", "true");
       menuToggle.setAttribute("aria-label", "Close menu");
@@ -203,47 +252,153 @@ function isActive(href: string): boolean {
       closeIcon?.classList.remove("hidden");
     });
 
+    prefsToggle?.addEventListener("click", () => {
+      const expanded = prefsToggle.getAttribute("aria-expanded") === "true";
+      if (expanded) {
+        closePrefs();
+        return;
+      }
+      closeMenu();
+      setExpanded(prefsPanel, true);
+      prefsToggle.setAttribute("aria-expanded", "true");
+    });
+
+    header.querySelector("[data-prefs-close]")?.addEventListener("click", () => {
+      closePrefs();
+      prefsToggle?.focus();
+    });
+
+    searchToggles.forEach((toggle) => {
+      toggle.addEventListener("click", () => {
+        closeMenu();
+        closePrefs();
+        window.dispatchEvent(new CustomEvent("chronova:open-palette"));
+      });
+    });
+
+    window.addEventListener(
+      "chronova:palette-state",
+      (event) => {
+        const open = Boolean((event as CustomEvent<boolean>).detail);
+        searchToggles.forEach((toggle) => toggle.setAttribute("aria-expanded", String(open)));
+      },
+      { signal: keys.signal },
+    );
+
+    document.addEventListener(
+      "click",
+      (event) => {
+        const target = event.target as Node | null;
+        if (prefsPanel && !prefsPanel.hidden && target && !header.contains(target)) {
+          closePrefs();
+        }
+      },
+      { signal: keys.signal },
+    );
+
     document.addEventListener(
       "keydown",
       (event) => {
         if (event.key === "Escape") {
-          closeSearch();
+          closePrefs();
           closeMenu();
         }
       },
       { signal: keys.signal },
     );
-  }
 
-  // Theme toggle -------------------------------------------------------
-  const themeToggle = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
-  const root = document.documentElement;
-  const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    // Theme: system / light / dark ----------------------------------------
+    const themeToggle = header.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+    const themeAuto = header.querySelector<HTMLButtonElement>("[data-theme-auto]");
+    const root = document.documentElement;
+    const metaThemeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+    let prefersDark = colorScheme.matches;
 
-  const applyThemeMeta = (isDark: boolean) => {
-    if (metaThemeColor) metaThemeColor.content = isDark ? "#0b0d12" : "#fafafa";
-    if (themeToggle) {
-      themeToggle.setAttribute("aria-pressed", String(isDark));
-      themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
-    }
-  };
+    const applyThemeMeta = (isDark: boolean) => {
+      if (metaThemeColor) metaThemeColor.content = isDark ? "#0b0d12" : "#fafafa";
+      if (themeToggle) {
+        themeToggle.setAttribute("aria-pressed", String(isDark));
+        themeToggle.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+      }
+      if (themeAuto) themeAuto.setAttribute("aria-pressed", String(root.dataset.themeMode === "system"));
+    };
 
-  applyThemeMeta(root.classList.contains("dark"));
+    const applyTheme = (mode: "system" | "light" | "dark", persist = true) => {
+      root.classList.add("theme-switching");
+      window.clearTimeout(win.__cvThemeTimer);
+      win.__cvThemeTimer = window.setTimeout(() => root.classList.remove("theme-switching"), 320);
 
-  themeToggle?.addEventListener("click", () => {
-    // Briefly smooth color changes across the page while switching themes.
-    root.classList.add("theme-switching");
-    window.clearTimeout(win.__cvThemeTimer);
-    win.__cvThemeTimer = window.setTimeout(() => root.classList.remove("theme-switching"), 320);
+      const isDark = mode === "system" ? prefersDark : mode === "dark";
+      root.classList.toggle("dark", isDark);
+      root.dataset.themeMode = mode;
+      if (persist) {
+        try {
+          localStorage.setItem("chronova-theme", mode);
+        } catch {
+          /* ignore */
+        }
+      }
+      applyThemeMeta(isDark);
+    };
 
-    const isDark = root.classList.toggle("dark");
-    try {
-      localStorage.setItem("chronova-theme", isDark ? "dark" : "light");
-    } catch {
-      /* ignore */
-    }
-    applyThemeMeta(isDark);
-  });
+    const savedTheme = root.dataset.themeMode;
+    applyThemeMeta(root.classList.contains("dark"));
+    if (themeAuto) themeAuto.setAttribute("aria-pressed", String(!savedTheme || savedTheme === "system"));
+
+    themeToggle?.addEventListener("click", () => {
+      applyTheme(root.classList.contains("dark") ? "light" : "dark");
+    });
+
+    themeAuto?.addEventListener("click", () => {
+      applyTheme("system");
+    });
+
+    colorScheme.addEventListener(
+      "change",
+      (event) => {
+        prefersDark = event.matches;
+        if ((root.dataset.themeMode ?? "system") === "system") {
+          applyTheme("system", false);
+        }
+      },
+      { signal: keys.signal },
+    );
+
+    // Preferences popover -------------------------------------------------
+    const timeButtons = header.querySelectorAll<HTMLButtonElement>("[data-pref-time]");
+    const weekButtons = header.querySelectorAll<HTMLButtonElement>("[data-pref-week]");
+    const dateSelect = header.querySelector<HTMLSelectElement>("[data-pref-date]");
+
+    const syncPrefs = (prefs: SitePrefs) => {
+      timeButtons.forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.prefTime === prefs.timeFormat));
+      });
+      weekButtons.forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.prefWeek === prefs.weekStart));
+      });
+      if (dateSelect) dateSelect.value = prefs.dateFormat;
+    };
+
+    syncPrefs(getPrefs());
+    onPrefsChange(syncPrefs, keys.signal);
+
+    timeButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        savePrefs({ timeFormat: button.dataset.prefTime === "12" ? "12" : "24" });
+      });
+    });
+
+    weekButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        savePrefs({ weekStart: button.dataset.prefWeek === "sun" ? "sun" : "mon" });
+      });
+    });
+
+    dateSelect?.addEventListener("change", () => {
+      const value = dateSelect.value;
+      savePrefs({ dateFormat: value === "dmy" || value === "ymd" ? value : "mdy" });
+    });
   };
 
   initHeader();

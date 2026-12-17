@@ -49,6 +49,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
 <script>
   import { buildMonthCalendar, localToday } from "../lib/calendar-grid";
   import { byId, readInteger, setInvalid } from "../lib/tool-ui";
+  import { weekStartsOnPref } from "../lib/prefs";
 
   const yearInput = byId<HTMLInputElement>("ycal-year");
   const thisBtn = byId<HTMLButtonElement>("ycal-this");
@@ -76,7 +77,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const highlight = today.year === year ? today : null;
     const fragment = document.createDocumentFragment();
     for (let month = 1; month <= 12; month += 1) {
-      fragment.append(buildMonthCalendar(year, month, { weekStartsOn: 1, showWeekNumbers: true, highlight }));
+      fragment.append(buildMonthCalendar(year, month, { weekStartsOn: weekStartsOnPref(), showWeekNumbers: true, highlight }));
     }
     grid.replaceChildren(fragment);
   }

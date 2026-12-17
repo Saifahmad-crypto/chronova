@@ -1,0 +1,390 @@
+---
+import { Search, CornerDownLeft } from "@lucide/astro";
+import { tools } from "@/data/tools";
+import { categories } from "@/data/categories";
+
+const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
+
+const index = tools.map((tool) => ({
+  href: tool.route,
+  name: tool.name,
+  summary: tool.summary,
+  category: categoryNames.get(tool.category) ?? "Tool",
+  haystack: [tool.name, tool.summary, tool.category, ...tool.keywords].join(" ").toLowerCase(),
+  featured: Boolean(tool.featured),
+}));
+---
+
+<div id="command-palette" data-palette-root hidden>
+  <div
+    class="fixed inset-0 z-[70] bg-ink/30 backdrop-blur-[2px]"
+    data-palette-backdrop
+    aria-hidden="true"
+  ></div>
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-label="Search tools"
+    data-palette-panel
+    class="fixed left-1/2 top-[12vh] z-[71] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-card border border-line bg-surface shadow-lifted"
+  >
+    <form class="relative flex items-center border-b border-line" role="search" data-palette-form>
+      <Search class="pointer-events-none absolute left-4 size-[18px] text-ink-muted" aria-hidden="true" />
+      <label for="palette-input" class="sr-only">Search tools</label>
+      <input
+        id="palette-input"
+        type="text"
+        role="combobox"
+        aria-expanded="true"
+        aria-autocomplete="list"
+        aria-controls="palette-listbox"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Search tools, or jump to a recent one…"
+        data-palette-input
+        class="h-13 w-full appearance-none bg-transparent pl-11 pr-16 text-[15px] text-ink outline-none placeholder:text-ink-muted"
+      />
+      <kbd class="kbd pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" aria-hidden="true">Esc</kbd>
+    </form>
+
+    <p class="sr-only" role="status" aria-live="polite" data-palette-status></p>
+
+    <div class="max-h-[min(24rem,52vh)] overflow-y-auto p-1.5" data-palette-scroll>
+      <p
+        class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted"
+        data-palette-heading
+      >
+        Recent tools
+      </p>
+      <ul id="palette-listbox" role="listbox" aria-label="Matching tools" class="space-y-0.5" data-palette-list></ul>
+      <div data-palette-empty hidden class="px-4 py-8 text-center text-sm text-ink-muted">
+        <p>No tools match that search.</p>
+        <p class="mt-1 text-xs">Try a different word, or browse <a href="/tools/" class="text-accent-strong underline-offset-4 hover:underline">all tools</a>.</p>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-[11px] text-ink-muted">
+      <span class="hidden items-center gap-1.5 sm:inline-flex">
+        <kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> navigate
+        <kbd class="kbd ml-2"><CornerDownLeft class="size-3" aria-hidden="true" /></kbd> open
+      </span>
+      <span class="ml-auto" data-palette-count></span>
+    </div>
+  </div>
+
+  <script type="application/json" data-palette-index set:html={JSON.stringify(index)}></script>
+</div>
+
+<script>
+  import { getRecentHrefs, normalizePath, recordRecentHref } from "../lib/recents";
+
+  type PaletteEntry = {
+    href: string;
+    name: string;
+    summary: string;
+    category: string;
+    haystack: string;
+    featured: boolean;
+  };
+
+  const root = document.querySelector<HTMLElement>("[data-palette-root]");
+  const indexEl = root?.querySelector<HTMLScriptElement>("[data-palette-index]");
+  let entries: PaletteEntry[] = [];
+  try {
+    entries = JSON.parse(indexEl?.textContent ?? "[]") as PaletteEntry[];
+  } catch {
+    entries = [];
+  }
+
+  const byHref = new Map(entries.map((entry) => [normalizePath(entry.href), entry]));
+
+  // Remember the tool being viewed (covers direct loads and client navigation).
+  const recordCurrent = () => {
+    const entry = byHref.get(normalizePath(location.pathname));
+    if (entry) recordRecentHref(entry.href);
+  };
+  recordCurrent();
+  document.addEventListener("astro:page-load", recordCurrent);
+
+  // Record tool links clicked anywhere on the site (palette, search, cards).
+  document.addEventListener(
+    "click",
+    (event) => {
+      const link = (event.target as Element | null)?.closest<HTMLAnchorElement>("a[href]");
+      if (!link) return;
+      try {
+        const url = new URL(link.getAttribute("href") ?? "", location.href);
+        if (url.origin !== location.origin) return;
+        const entry = byHref.get(normalizePath(url.pathname));
+        if (entry) recordRecentHref(entry.href);
+      } catch {
+        /* ignore malformed hrefs */
+      }
+    },
+    true,
+  );
+
+  if (root && entries.length > 0) {
+    const backdrop = root.querySelector<HTMLElement>("[data-palette-backdrop]");
+    const form = root.querySelector<HTMLFormElement>("[data-palette-form]");
+    const input = root.querySelector<HTMLInputElement>("[data-palette-input]");
+    const list = root.querySelector<HTMLUListElement>("[data-palette-list]");
+    const scroll = root.querySelector<HTMLElement>("[data-palette-scroll]");
+    const heading = root.querySelector<HTMLElement>("[data-palette-heading]");
+    const empty = root.querySelector<HTMLElement>("[data-palette-empty]");
+    const status = root.querySelector<HTMLElement>("[data-palette-status]");
+    const count = root.querySelector<HTMLElement>("[data-palette-count]");
+    const listboxId = list?.id ?? "palette-listbox";
+
+    let visible: PaletteEntry[] = [];
+    let activeIndex = -1;
+    let lastFocus: HTMLElement | null = null;
+    let isOpen = false;
+
+    const escapeHtml = (value: string) =>
+      value.replace(/[&<>"']/g, (char) => {
+        const map: Record<string, string> = {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        };
+        return map[char] ?? char;
+      });
+
+    const highlightName = (name: string, query: string) => {
+      const needle = query.trim().toLowerCase().split(/\s+/)[0] ?? "";
+      if (!needle) return escapeHtml(name);
+      const index = name.toLowerCase().indexOf(needle);
+      if (index < 0) return escapeHtml(name);
+      return (
+        escapeHtml(name.slice(0, index)) +
+        `<mark class="rounded-[3px] bg-accent-soft px-0.5 text-accent-strong">${escapeHtml(name.slice(index, index + needle.length))}</mark>` +
+        escapeHtml(name.slice(index + needle.length))
+      );
+    };
+
+    const clockIcon = `<span class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface-subtle text-ink-secondary" aria-hidden="true"><svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8.5V12l2 1.5"/></svg></span>`;
+
+    const computeMatches = (query: string): { results: PaletteEntry[]; recentMode: boolean } => {
+      if (!query) {
+        const recents = getRecentHrefs()
+          .map((href) => byHref.get(normalizePath(href)))
+          .filter((entry): entry is PaletteEntry => Boolean(entry));
+        if (recents.length > 0) return { results: recents, recentMode: true };
+        return { results: entries.filter((entry) => entry.featured).slice(0, 6), recentMode: false };
+      }
+
+      const tokens = query.split(/\s+/).filter(Boolean);
+      const scored = entries
+        .filter((entry) => tokens.every((token) => entry.haystack.includes(token)))
+        .map((entry) => {
+          const name = entry.name.toLowerCase();
+          let score = 4;
+          if (name.startsWith(query)) score = 0;
+          else if (name.includes(query)) score = 1;
+          else if (tokens.every((token) => name.includes(token))) score = 2;
+          else if (entry.category.toLowerCase().includes(query)) score = 3;
+          return { entry, score };
+        })
+        .sort((a, b) => a.score - b.score);
+
+      return { results: scored.slice(0, 7).map((item) => item.entry), recentMode: false };
+    };
+
+    const render = () => {
+      if (!list || !input) return;
+      const query = input.value.trim().toLowerCase();
+      const { results, recentMode } = computeMatches(query);
+      visible = results;
+      if (activeIndex >= visible.length) activeIndex = visible.length - 1;
+
+      if (heading) {
+        heading.textContent = query
+          ? "Matching tools"
+          : recentMode
+            ? "Recent tools"
+            : "Popular tools";
+      }
+
+      list.replaceChildren();
+      list.hidden = visible.length === 0;
+      if (empty) empty.hidden = visible.length > 0;
+
+      visible.forEach((entry, position) => {
+        const item = document.createElement("li");
+        item.setAttribute("role", "option");
+        item.id = `${listboxId}-option-${position}`;
+        item.setAttribute("aria-selected", String(position === activeIndex));
+
+        const link = document.createElement("a");
+        link.href = entry.href;
+        link.tabIndex = -1;
+        link.dataset.paletteOption = String(position);
+        link.className =
+          "flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors duration-150 hover:bg-surface-hover focus-visible:bg-surface-hover";
+        if (position === activeIndex) link.classList.add("bg-surface-hover");
+        link.innerHTML = `
+          ${clockIcon}
+          <span class="min-w-0 flex-1">
+            <span class="flex items-baseline justify-between gap-3">
+              <span class="truncate text-sm font-medium text-ink">${highlightName(entry.name, query)}</span>
+              <span class="shrink-0 text-[11px] text-ink-muted">${escapeHtml(entry.category)}</span>
+            </span>
+            <span class="mt-0.5 block truncate text-xs text-ink-muted">${escapeHtml(entry.summary)}</span>
+          </span>
+        `;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+
+      if (activeIndex >= 0 && visible[activeIndex]) {
+        input.setAttribute("aria-activedescendant", `${listboxId}-option-${activeIndex}`);
+      } else {
+        input.removeAttribute("aria-activedescendant");
+      }
+
+      if (count) {
+        count.textContent = visible.length
+          ? `${visible.length} ${visible.length === 1 ? "tool" : "tools"}`
+          : "";
+      }
+      if (status) {
+        status.textContent = visible.length
+          ? `${visible.length} result${visible.length === 1 ? "" : "s"} available. Use arrow keys to navigate and Enter to open.`
+          : "No tools match that search.";
+      }
+    };
+
+    const scrollActiveIntoView = () => {
+      if (activeIndex < 0) return;
+      const item = list?.querySelector<HTMLElement>(`#${listboxId}-option-${activeIndex}`);
+      item?.scrollIntoView({ block: "nearest" });
+    };
+
+    const moveActive = (delta: number) => {
+      if (visible.length === 0) return;
+      activeIndex = (activeIndex + delta + visible.length) % visible.length;
+      render();
+      scrollActiveIntoView();
+    };
+
+    const open = () => {
+      if (isOpen) {
+        input?.focus();
+        input?.select();
+        return;
+      }
+      lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      isOpen = true;
+      root.hidden = false;
+      document.documentElement.classList.add("palette-open");
+      window.dispatchEvent(new CustomEvent<boolean>("chronova:palette-state", { detail: true }));
+      if (input) {
+        input.value = "";
+        input.focus();
+      }
+      activeIndex = 0;
+      render();
+    };
+
+    const close = (restoreFocus = true) => {
+      if (!isOpen) return;
+      isOpen = false;
+      root.hidden = true;
+      document.documentElement.classList.remove("palette-open");
+      window.dispatchEvent(new CustomEvent<boolean>("chronova:palette-state", { detail: false }));
+      if (restoreFocus && lastFocus && document.contains(lastFocus)) lastFocus.focus();
+    };
+
+    const openActive = () => {
+      const entry = visible[activeIndex] ?? visible[0];
+      if (!entry) return;
+      recordRecentHref(entry.href);
+      close(false);
+      // A synthetic anchor click lets the Astro client router handle navigation.
+      const probe = document.createElement("a");
+      probe.href = entry.href;
+      probe.style.display = "none";
+      document.body.appendChild(probe);
+      probe.click();
+      probe.remove();
+    };
+
+    window.addEventListener("chronova:open-palette", () => open());
+
+    input?.addEventListener("input", () => {
+      activeIndex = 0;
+      render();
+    });
+
+    input?.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        moveActive(1);
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        moveActive(-1);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        openActive();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      }
+    });
+
+    form?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      openActive();
+    });
+
+    backdrop?.addEventListener("click", () => close());
+
+    root.addEventListener("mousemove", (event) => {
+      const option = (event.target as Element | null)?.closest<HTMLElement>("[data-palette-option]");
+      if (!option) return;
+      const index = Number(option.dataset.paletteOption);
+      if (Number.isInteger(index) && index !== activeIndex) {
+        activeIndex = index;
+        list?.querySelectorAll<HTMLElement>("[role='option']").forEach((item, position) => {
+          const selected = position === activeIndex;
+          item.setAttribute("aria-selected", String(selected));
+          item.querySelector("a")?.classList.toggle("bg-surface-hover", selected);
+        });
+        if (input && visible[activeIndex]) {
+          input.setAttribute("aria-activedescendant", `${listboxId}-option-${activeIndex}`);
+        }
+      }
+    });
+
+    // Keyboard shortcuts: Ctrl/Cmd+K always; "/" when no inline search is visible.
+    document.addEventListener("keydown", (event) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable === true;
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        if (isOpen) close();
+        else open();
+        return;
+      }
+
+      if (event.key !== "/" || typing || event.metaKey || event.ctrlKey || event.altKey) return;
+      const inline = Array.from(document.querySelectorAll<HTMLInputElement>("[data-search-input]")).find(
+        (element) => element.getClientRects().length > 0,
+      );
+      if (inline) return;
+      event.preventDefault();
+      open();
+    });
+
+    // Close on page navigation initiated from outside the palette.
+    document.addEventListener("astro:before-swap", () => close(false));
+  }
+</script>

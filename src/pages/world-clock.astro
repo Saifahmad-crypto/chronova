@@ -98,7 +98,14 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     isValidTimeZone,
   } from "../lib/timezone";
   import { announce, byId, localISODate, pad2, pageSignal, setError } from "../lib/tool-ui";
+  import {
+    applyDatePrefOptions,
+    dateLocalePref,
+    getPrefs,
+    onPrefsChange,
+  } from "../lib/prefs";
 
+  const pageAbort = pageSignal();
   const STORAGE_KEY = "chronova.world-clock.zones";
   const FORMAT_KEY = "chronova.world-clock.format";
   const MAX_ZONES = 12;
@@ -119,9 +126,11 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
   const errorEl = byId("wc-error");
 
   let zones: string[] = loadZones();
-  let use12Hour = false;
+  let sitePrefs = getPrefs();
+  let use12Hour = sitePrefs.timeFormat === "12";
   try {
-    use12Hour = window.localStorage.getItem(FORMAT_KEY) === "12";
+    const savedFormat = window.localStorage.getItem(FORMAT_KEY);
+    if (savedFormat === "12" || savedFormat === "24") use12Hour = savedFormat === "12";
   } catch {
     /* storage unavailable */
   }
@@ -256,11 +265,18 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
       const zoneDate = `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
 
       node.time.textContent = formatInZone(now, zone, timeOptions);
-      node.date.textContent = formatInZone(now, zone, {
-        weekday: "short",
-        month: "long",
-        day: "numeric",
-      });
+      const datePref = sitePrefs.dateFormat;
+      node.date.textContent = formatInZone(
+        now,
+        zone,
+        applyDatePrefOptions({
+          weekday: "short",
+          month: "long",
+          day: "numeric",
+          ...(datePref === "ymd" ? { year: "numeric" as const } : {}),
+        }),
+        dateLocalePref(datePref),
+      );
 
       let relative = "";
       if (zoneDate > localToday) relative = "Tomorrow · ";
@@ -327,10 +343,28 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     });
   });
 
+  const syncFormatButtons = () => {
+    document.querySelectorAll<HTMLButtonElement>("[data-wc-format]").forEach((button) => {
+      button.setAttribute("aria-pressed", String((button.dataset.wcFormat === "12") === use12Hour));
+    });
+  };
+
   // Reflect stored format on the toggle.
-  document.querySelectorAll<HTMLButtonElement>("[data-wc-format]").forEach((button) => {
-    button.setAttribute("aria-pressed", String((button.dataset.wcFormat === "12") === use12Hour));
-  });
+  syncFormatButtons();
+
+  // Site-wide preference changes update the clocks immediately.
+  onPrefsChange((prefs) => {
+    sitePrefs = prefs;
+    use12Hour = prefs.timeFormat === "12";
+    try {
+      // A fresh preference change replaces any per-tool override.
+      window.localStorage.removeItem(FORMAT_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    syncFormatButtons();
+    tick();
+  }, pageAbort);
 
   render();
 
@@ -345,6 +379,6 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
         timer = window.setInterval(tick, 1000);
       }
     },
-    { signal: pageSignal() },
+    { signal: pageAbort },
   );
 </script>

@@ -281,6 +281,18 @@
     @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-secondary;
   }
 
+  /* Filter chips (tools directory) */
+  .filter-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5
+      text-xs font-medium text-ink-secondary
+      transition-[color,background-color,border-color,transform] duration-150
+      hover:border-line-strong hover:text-ink active:scale-[0.97];
+  }
+
+  .filter-chip[aria-pressed="true"] {
+    @apply border-ink bg-ink text-canvas hover:border-ink hover:text-canvas;
+  }
+
   .badge-accent {
     @apply inline-flex items-center gap-1.5 rounded-full border border-accent-line bg-accent-soft px-2.5 py-1 text-[11px] font-medium text-accent-strong;
   }
@@ -449,9 +461,40 @@ html.reveal-ready .reveal.is-visible {
 /* Header panels + search dropdown */
 [data-search-panel]:not([hidden]),
 [data-menu-panel]:not([hidden]),
+[data-prefs-panel]:not([hidden]),
 [data-search-results]:not([hidden]) {
   animation: cv-panel-down 180ms var(--ease-out-soft) both;
   transform-origin: top center;
+}
+
+/* Command palette */
+html.palette-open {
+  overflow: hidden;
+}
+
+@keyframes cv-palette-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+[data-palette-root]:not([hidden]) [data-palette-panel] {
+  animation: cv-palette-in 200ms var(--ease-out-soft) both;
+}
+
+[data-palette-root]:not([hidden]) [data-palette-backdrop] {
+  animation: cv-fade-in 160ms ease both;
+}
+
+/* System-theme button active hint */
+[data-theme-auto][aria-pressed="true"] {
+  background-color: var(--color-surface-hover);
+  color: var(--color-ink);
 }
 
 /* FAQ answers */

@@ -125,7 +125,10 @@ const presets = [
 </ToolLayout>
 
 <script>
-  import { byId, pad2, pageSignal } from "../lib/tool-ui";
+  import { basePageTitle, byId, pad2, pageSignal } from "../lib/tool-ui";
+
+  const baseTitle = basePageTitle();
+  const pageAbort = pageSignal();
 
   type TimerState = "idle" | "running" | "paused" | "finished";
 
@@ -154,6 +157,7 @@ const presets = [
   let endAt = 0;
   let intervalId = 0;
   let lastDisplay = "";
+  let lastTitle = "";
   let previousState: TimerState = "idle";
 
   function announce(message: string): void {
@@ -268,6 +272,20 @@ const presets = [
       statusEl.classList.toggle("status-dot", state === "running");
     }
     if (finishedEl) finishedEl.hidden = state !== "finished";
+
+    // Live tab title while the timer runs or is paused.
+    const nextTitle =
+      state === "running"
+        ? `${text} · Timer — Chronova`
+        : state === "paused"
+          ? `Paused · ${text} · Timer — Chronova`
+          : state === "finished"
+            ? "Time's up! · Timer — Chronova"
+            : baseTitle;
+    if (nextTitle !== lastTitle) {
+      document.title = nextTitle;
+      lastTitle = nextTitle;
+    }
 
     const lockInputs = state === "running" || state === "paused";
     durationInputs.forEach((input) => {
@@ -450,8 +468,13 @@ const presets = [
     () => {
       if (!document.hidden && state === "running") tick();
     },
-    { signal: pageSignal() },
+    { signal: pageAbort },
   );
+
+  pageAbort.addEventListener("abort", () => {
+    lastTitle = "";
+    document.title = baseTitle;
+  });
 
   render();
 </script>

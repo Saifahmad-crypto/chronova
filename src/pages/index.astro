@@ -12,6 +12,14 @@ import { tools } from "@/data/tools";
 
 const popularTools = tools.filter((tool) => tool.featured).slice(0, 6);
 
+const categoryShort = new Map(categories.map((category) => [category.slug, category.shortName]));
+const recentIndex = tools.map((tool) => ({
+  href: tool.route,
+  name: tool.name,
+  summary: tool.summary,
+  category: categoryShort.get(tool.category) ?? "Tool",
+}));
+
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
@@ -106,6 +114,25 @@ const whyChronova = [
     </div>
   </section>
 
+  <!-- Recently used tools (filled in from localStorage when present) -->
+  <section class="container-page pt-12 sm:pt-16" data-recent-section hidden aria-labelledby="recent-tools-heading">
+    <div class="flex items-center justify-between gap-4">
+      <h2 id="recent-tools-heading" class="eyebrow">
+        <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+        Recently used
+      </h2>
+      <button
+        type="button"
+        data-recent-clear
+        class="rounded-md text-xs font-medium text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
+      >
+        Clear
+      </button>
+    </div>
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-recent-list></div>
+    <script type="application/json" data-recent-index set:html={JSON.stringify(recentIndex)}></script>
+  </section>
+
   <!-- Categories -->
   <section class="container-page pt-16 sm:pt-24" aria-labelledby="categories-heading">
     <div class="reveal">
@@ -160,3 +187,76 @@ const whyChronova = [
     </div>
   </section>
 </BaseLayout>
+
+<script>
+  import { clearRecentHrefs, getRecentHrefs, normalizePath, RECENTS_EVENT } from "../lib/recents";
+  import { pageSignal } from "../lib/tool-ui";
+
+  type RecentEntry = {
+    href: string;
+    name: string;
+    summary: string;
+    category: string;
+  };
+
+  const initRecents = () => {
+    const section = document.querySelector<HTMLElement>("[data-recent-section]");
+    const list = section?.querySelector<HTMLElement>("[data-recent-list]");
+    const indexEl = section?.querySelector<HTMLScriptElement>("[data-recent-index]");
+    const clearBtn = section?.querySelector<HTMLButtonElement>("[data-recent-clear]");
+    if (!section || !list || !indexEl) return;
+
+    let entries: RecentEntry[] = [];
+    try {
+      entries = JSON.parse(indexEl.textContent ?? "[]") as RecentEntry[];
+    } catch {
+      entries = [];
+    }
+    const byHref = new Map(entries.map((entry) => [normalizePath(entry.href), entry]));
+
+    const render = () => {
+      const recents = getRecentHrefs()
+        .map((href) => byHref.get(normalizePath(href)))
+        .filter((entry): entry is RecentEntry => Boolean(entry));
+
+      section.hidden = recents.length === 0;
+      if (recents.length === 0) {
+        list.replaceChildren();
+        return;
+      }
+
+      list.replaceChildren();
+      recents.forEach((entry, position) => {
+        const link = document.createElement("a");
+        link.href = entry.href;
+        link.className =
+          "card-interactive anim-fade-up group flex items-center gap-3 p-3.5 focus-visible:outline-none";
+        link.style.animationDelay = `${position * 45}ms`;
+        link.innerHTML = `
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-line bg-surface-subtle text-ink-secondary transition-[color,background-color,border-color] duration-200 group-hover:border-accent-line group-hover:bg-accent-soft group-hover:text-accent-strong" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8.5V12l2 1.5"/></svg>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-medium text-ink"></span>
+            <span class="mt-0.5 block truncate text-xs text-ink-muted"></span>
+          </span>
+          <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-line-strong transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:text-accent" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        `;
+        const labels = link.querySelectorAll<HTMLElement>("span.block");
+        if (labels[0]) labels[0].textContent = entry.name;
+        if (labels[1]) labels[1].textContent = entry.category;
+        list.appendChild(link);
+      });
+    };
+
+    clearBtn?.addEventListener("click", () => {
+      clearRecentHrefs();
+    });
+
+    window.addEventListener(RECENTS_EVENT, render, { signal: pageSignal() });
+    render();
+  };
+
+  initRecents();
+  document.addEventListener("astro:page-load", initRecents);
+</script>

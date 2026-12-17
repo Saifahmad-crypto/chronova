@@ -4,6 +4,7 @@
  * All calculations operate on "civil dates" (`DateParts`) and UTC-based day
  * numbers. This keeps results independent of the visitor's local timezone.
  */
+import { applyDatePrefOptions, dateLocalePref, getPrefs } from "./prefs";
 
 export type DateParts = {
   /** Full year, 1–9999. */
@@ -276,13 +277,15 @@ export type PlaceDateOptions = Intl.DateTimeFormatOptions;
 
 /** Formats civil date parts without applying a timezone shift. */
 export function formatCivilDate(parts: DateParts, options: PlaceDateOptions = {}): string {
-  return new Intl.DateTimeFormat("en-US", {
+  const locale = dateLocalePref(getPrefs().dateFormat);
+  const merged: Intl.DateTimeFormatOptions = {
     timeZone: "UTC",
     year: "numeric",
     month: "long",
     day: "numeric",
     ...options,
-  }).format(toUTCDate(parts));
+  };
+  return new Intl.DateTimeFormat(locale, applyDatePrefOptions(merged)).format(toUTCDate(parts));
 }
 
 export function formatCivilDateShort(parts: DateParts): string {

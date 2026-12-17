@@ -4,6 +4,7 @@ import "@/styles/global.css";
 import { ClientRouter } from "astro:transitions";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
+import CommandPalette from "@/components/CommandPalette.astro";
 import { site } from "@/data/site";
 
 interface Props {
@@ -42,8 +43,10 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         try {
           const saved = localStorage.getItem("chronova-theme");
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-          const dark = saved ? saved === "dark" : prefersDark;
+          const mode = saved === "dark" || saved === "light" ? saved : "system";
+          const dark = mode === "system" ? prefersDark : mode === "dark";
           document.documentElement.classList.toggle("dark", dark);
+          document.documentElement.dataset.themeMode = mode;
         } catch {
           /* ignore */
         }
@@ -136,6 +139,7 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
       <slot />
     </main>
     <Footer />
+    <CommandPalette />
     <script>
       const initReveal = () => {
         const items = document.querySelectorAll<HTMLElement>(".reveal:not([data-reveal-bound])");
