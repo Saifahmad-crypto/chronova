@@ -1,12 +1,12 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import { holidayCountries } from "@/data/holidays";
 ---
 
 <ToolLayout
   slug="holiday-finder"
-  seoTitle="Holiday Finder â€” Public Holidays by Country &amp; Year"
-  seoDescription="Look up public holidays for a country and year with local names, dates, and weekdays. Works fully offline using built-in holiday rules â€” no API or internet needed."
+  seoTitle="Holiday Finder — Public Holidays by Country &amp; Year"
+  seoDescription="Look up public holidays for a country and year with local names, dates, and weekdays. Works fully offline using built-in holiday rules — no API or internet needed."
   intro="Find public holidays for a country and year. Everything is calculated in your browser using built-in holiday rules, so it works offline with no API calls. Choose a country and year to see every holiday with its date and weekday."
   howTo={[
     "Select a country from the list.",
@@ -45,7 +45,7 @@ import { holidayCountries } from "@/data/holidays";
         <input id="hf-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" />
       </div>
     </div>
-    <p class="field-hint">Built-in data â€” works offline, no API calls. National public holidays only.</p>
+    <p class="field-hint">Built-in data — works offline, no API calls. National public holidays only.</p>
     <p id="hf-error" class="field-error" role="alert" hidden></p>
   </div>
 

@@ -1,12 +1,12 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="time-since"
-  seoTitle="Time Since Calculator â€” Elapsed Time Since a Date"
+  seoTitle="Time Since Calculator — Elapsed Time Since a Date"
   seoDescription="Calculate how much time has passed since a chosen date and time, shown as a live elapsed duration in days, hours, minutes, and seconds."
-  intro="See how long it has been since any date or moment. Enter a past date and time to get a live elapsed duration in days, hours, minutes, and seconds â€” if the date is in the future, the tool tells you how long until it arrives."
+  intro="See how long it has been since any date or moment. Enter a past date and time to get a live elapsed duration in days, hours, minutes, and seconds — if the date is in the future, the tool tells you how long until it arrives."
   howTo={[
     "Pick the past date and time you want to measure from.",
     "Read the live elapsed time in days, hours, minutes, and seconds.",
@@ -20,7 +20,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     },
     {
       question: "Is the result saved?",
-      answer: "No â€” this is a live calculator. To track events across visits, use the Event Countdown or Date Reminder tools.",
+      answer: "No — this is a live calculator. To track events across visits, use the Event Countdown or Date Reminder tools.",
     },
     {
       question: "Which timezone is used?",
@@ -122,7 +122,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     setText(
       byId("ts-out-note"),
       future
-        ? `That date is in the future â€” it is ${ref.toLocaleString()}.`
+        ? `That date is in the future — it is ${ref.toLocaleString()}.`
         : `Since ${ref.toLocaleString()}.`,
     );
     setText(byId("ts-out-d"), String(days));

@@ -1,16 +1,16 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="birthday-countdown"
-  seoTitle="Birthday Countdown â€” Days Until the Next Birthday"
+  seoTitle="Birthday Countdown — Days Until the Next Birthday"
   seoDescription="Count down the days, hours, minutes, and seconds until your next birthday, with 29 February handled correctly and birthdays saved in your browser."
-  intro="Count down to the next birthday â€” yours or someone else's. Enter a name and birth date and see the time remaining to the next birthday in days, hours, minutes, and seconds, plus the age they will turn. Birthdays are saved in your browser."
+  intro="Count down to the next birthday — yours or someone else's. Enter a name and birth date and see the time remaining to the next birthday in days, hours, minutes, and seconds, plus the age they will turn. Birthdays are saved in your browser."
   howTo={[
     "Enter a name (optional) and pick the birth date.",
     "Click Add birthday to see the live countdown to the next birthday.",
-    "Saved birthdays persist locally â€” remove them with Delete.",
+    "Saved birthdays persist locally — remove them with Delete.",
   ]}
   faqs={[
     {
@@ -20,7 +20,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     },
     {
       question: "Does it show the age they will turn?",
-      answer: "Yes â€” when the birth year is known, the countdown shows how old they will be on the next birthday.",
+      answer: "Yes — when the birth year is known, the countdown shows how old they will be on the next birthday.",
     },
     {
       question: "Where is the data stored?",
@@ -48,7 +48,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     <div id="bc-list" class="grid gap-3"></div>
     <div id="bc-empty" class="result-box">
       <p class="result-label">Birthday countdown</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved birthdays yet â€” add one above.</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved birthdays yet — add one above.</p>
     </div>
   </section>
 </ToolLayout>
@@ -115,7 +115,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
   }
 
   function formatRemaining(ms: number): string {
-    if (ms <= 0) return "Today! ðŸŽ‰";
+    if (ms <= 0) return "Today! 🎉";
     const { days, hours, minutes, seconds } = splitDuration(ms);
     return `${days}d ${hours}h ${minutes}m ${seconds}s`;
   }
@@ -141,8 +141,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
       const left = el("div", "min-w-0");
       left.append(el("p", "text-sm font-semibold text-ink", item.name || "Birthday"));
       const dateLabel = formatCivilDate(next, { weekday: "long", day: "numeric", month: "long" });
-      const age = item.year ? ` Â· turning ${next.year - item.year}` : "";
-      left.append(el("p", "text-xs text-ink-muted", `Next: ${dateLabel}, ${next.year}${age}${weeks > 0 ? ` Â· in about ${weeks} week${weeks === 1 ? "" : "s"}` : ""}`));
+      const age = item.year ? ` · turning ${next.year - item.year}` : "";
+      left.append(el("p", "text-xs text-ink-muted", `Next: ${dateLabel}, ${next.year}${age}${weeks > 0 ? ` · in about ${weeks} week${weeks === 1 ? "" : "s"}` : ""}`));
       const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Delete");
       remove.addEventListener("click", () => {
         birthdays = birthdays.filter((entry) => entry.id !== item.id);

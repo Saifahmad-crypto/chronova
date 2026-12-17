@@ -1,10 +1,10 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="day-night-clock"
-  seoTitle="Day &amp; Night Clock â€” Live Local Times Around the World"
+  seoTitle="Day &amp; Night Clock — Live Local Times Around the World"
   seoDescription="See local times and day or night status for major cities around the world, updating live every second with accurate IANA timezone data."
   intro="See at a glance which cities are in daylight and which are in the middle of the night. Each selected city shows its live local time, date, and a day or night indicator, updating every second using accurate IANA timezone data."
   howTo={[
@@ -16,7 +16,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     {
       question: "How is day versus night decided?",
       answer:
-        "For simplicity, the tool treats 06:00â€“17:59 local time as day and 18:00â€“05:59 as night. It does not calculate exact sunrise and sunset times for each location.",
+        "For simplicity, the tool treats 06:00–17:59 local time as day and 18:00–05:59 as night. It does not calculate exact sunrise and sunset times for each location.",
     },
     {
       question: "Does it handle daylight saving?",
@@ -91,7 +91,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       const card = el("div", "rounded-card border border-line bg-surface p-4");
       const top = el("div", "flex items-center justify-between gap-2");
       top.append(el("p", "text-sm font-semibold text-ink", city.city));
-      top.append(el("span", isDay ? "badge-accent" : "badge", isDay ? "â˜€ Day" : "â˜¾ Night"));
+      top.append(el("span", isDay ? "badge-accent" : "badge", isDay ? "☀ Day" : "☾ Night"));
       const time = el("p", "mt-2 text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums");
       const pad = (n: number) => String(n).padStart(2, "0");
       time.textContent = `${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`;
@@ -100,7 +100,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
         "mt-1 text-xs text-ink-muted",
         formatInZone(now, city.timeZone, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
       );
-      const offset = el("p", "mt-2 text-[11px] text-ink-muted tabular-nums", `${city.country} Â· ${formatOffsetLabel(getOffsetMinutes(now, city.timeZone))}`);
+      const offset = el("p", "mt-2 text-[11px] text-ink-muted tabular-nums", `${city.country} · ${formatOffsetLabel(getOffsetMinutes(now, city.timeZone))}`);
       card.append(top, time, date, offset);
       grid.append(card);
     }

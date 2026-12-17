@@ -1,16 +1,16 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 ---
 
 <ToolLayout
   slug="age-calculator"
-  seoTitle="Age Calculator â€” Exact Age in Years, Months and Days"
+  seoTitle="Age Calculator — Exact Age in Years, Months and Days"
   seoDescription="Calculate exact age in years, months and days from a date of birth, plus total days, weeks, the weekday you were born, and a countdown to the next birthday."
-  intro="Work out an exact age in years, months, and days from any date of birth. You can also measure age as of a different date â€” a past birthday, a future milestone, or a historical date â€” and see total days lived, the day of the week you were born, and how long until the next birthday."
+  intro="Work out an exact age in years, months, and days from any date of birth. You can also measure age as of a different date — a past birthday, a future milestone, or a historical date — and see total days lived, the day of the week you were born, and how long until the next birthday."
   howTo={[
     "Enter the date of birth. The age is measured up to today by default.",
-    "To measure at another date, change â€œAge at dateâ€ â€” for example a future birthday â€” or press Use today to reset it.",
+    "To measure at another date, change “Age at date” — for example a future birthday — or press Use today to reset it.",
     "Read the exact age in years, months, and days, followed by total months, weeks, and days lived.",
     "Check the next-birthday card for the date and the number of days remaining.",
   ]}
@@ -18,7 +18,7 @@ import CopyButton from "@/components/CopyButton.astro";
     {
       question: "How is the age calculated?",
       answer:
-        "Age is counted in completed calendar years, then completed months, then leftover days. For example, someone born on 15 January 2000 measured on 10 March 2026 is 26 years, 1 month, and 23 days old â€” not just a number of days divided by 365.25.",
+        "Age is counted in completed calendar years, then completed months, then leftover days. For example, someone born on 15 January 2000 measured on 10 March 2026 is 26 years, 1 month, and 23 days old — not just a number of days divided by 365.25.",
     },
     {
       question: "When is the birthday of someone born on 29 February?",
@@ -26,14 +26,14 @@ import CopyButton from "@/components/CopyButton.astro";
         "In non-leap years the anniversary is treated as 28 February, the last day of the month. So a 29 February 2000 birth is 26 years old on 28 February 2026 (26 years, 0 months, 0 days), and the next birthday is counted to 28 February 2027, then 29 February 2028 in the next leap year.",
     },
     {
-      question: "What do the â€œtotal monthsâ€ and â€œtotal daysâ€ figures mean?",
+      question: "What do the “total months” and “total days” figures mean?",
       answer:
         "They express the same age as a single unit: total months counts all complete years and months, while total days and weeks count every calendar day from the birth date to the reference date. Leap years are included, so a total of 365.25 days per year is never assumed.",
     },
     {
       question: "Can I calculate age on a date in the future?",
       answer:
-        "Yes, as long as the â€œAge at dateâ€ is not earlier than the date of birth. This is handy for working out how old someone will be at a future event. If the reference date is before the birth date, the tool explains the problem instead of showing a negative age.",
+        "Yes, as long as the “Age at date” is not earlier than the date of birth. This is handy for working out how old someone will be at a future event. If the reference date is before the birth date, the tool explains the problem instead of showing a negative age.",
     },
   ]}
   related={["days-between-dates", "date-calculator", "leap-year"]}
@@ -59,7 +59,7 @@ import CopyButton from "@/components/CopyButton.astro";
 
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
       <button type="button" id="ac-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset</button>
-      <span class="text-xs text-ink-muted">Dates are treated as calendar dates â€” no timezone conversion is applied.</span>
+      <span class="text-xs text-ink-muted">Dates are treated as calendar dates — no timezone conversion is applied.</span>
     </div>
   </div>
 
@@ -195,7 +195,7 @@ import CopyButton from "@/components/CopyButton.astro";
 
     if (!refRaw) {
       setInvalid(refInput, true);
-      setError("Enter the date to measure age at â€” or press â€œUse todayâ€.");
+      setError("Enter the date to measure age at — or press “Use today”.");
       showEmpty("Fix the highlighted date to see the age.");
       return;
     }
@@ -203,7 +203,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const ref = parseISODate(refRaw);
     if (!ref) {
       setInvalid(refInput, true);
-      setError("The â€œAge at dateâ€ isn't a valid date. Check the day and month and try again.");
+      setError("The “Age at date” isn't a valid date. Check the day and month and try again.");
       showEmpty("Fix the highlighted date to see the age.");
       return;
     }
@@ -224,7 +224,7 @@ import CopyButton from "@/components/CopyButton.astro";
     if (toUTCDate(dob).getTime() > toUTCDate(ref).getTime()) {
       setInvalid(dobInput, true);
       setError(
-        "The date of birth is after the â€œAge at dateâ€. Choose an earlier birth date or a later reference date.",
+        "The date of birth is after the “Age at date”. Choose an earlier birth date or a later reference date.",
       );
       showEmpty("The age can't be calculated until the dates are in the right order.");
       return;
@@ -245,9 +245,9 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(byId("ac-out-age"), ageText);
     setText(
       byId("ac-out-born"),
-      `Born on a ${weekdayName(dob)} Â· ${longDate(dob)}`,
+      `Born on a ${weekdayName(dob)} · ${longDate(dob)}`,
     );
-    setText(byId("ac-out-months"), `${plural(age.years * 12 + age.months, "month")} (${age.years} Ã— 12 + ${age.months})`);
+    setText(byId("ac-out-months"), `${plural(age.years * 12 + age.months, "month")} (${age.years} × 12 + ${age.months})`);
     const weeks = Math.floor(age.totalDays / 7);
     const leftoverDays = age.totalDays % 7;
     const weekParts: string[] = [];
@@ -262,9 +262,9 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(
       byId("ac-out-next-days"),
       isBirthdayToday
-        ? "Today is the birthday â€” this is the next one after today."
+        ? "Today is the birthday — this is the next one after today."
         : age.daysToNextBirthday === 0
-          ? "That's today â€” happy birthday!"
+          ? "That's today — happy birthday!"
           : `In ${plural(age.daysToNextBirthday, "day")} (${Math.floor(age.daysToNextBirthday / 7)} weeks and ${age.daysToNextBirthday % 7} days).`,
     );
 
@@ -276,7 +276,7 @@ import CopyButton from "@/components/CopyButton.astro";
 
     setText(
       byId("ac-copy-summary"),
-      `${ageText} old on ${longDate(ref)} â€” born ${longDate(dob)}. Total: ${plural(age.totalDays, "day")} (${plural(
+      `${ageText} old on ${longDate(ref)} — born ${longDate(dob)}. Total: ${plural(age.totalDays, "day")} (${plural(
         age.years * 12 + age.months,
         "month",
       )}). Next birthday: ${longDate(age.nextBirthday)}, in ${plural(age.daysToNextBirthday, "day")}.`,

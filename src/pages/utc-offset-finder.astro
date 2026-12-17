@@ -1,4 +1,4 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
 import CopyButton from "@/components/CopyButton.astro";
@@ -6,13 +6,13 @@ import CopyButton from "@/components/CopyButton.astro";
 
 <ToolLayout
   slug="utc-offset-finder"
-  seoTitle="UTC Offset Finder â€” Timezone Offset on Any Date"
+  seoTitle="UTC Offset Finder — Timezone Offset on Any Date"
   seoDescription="Find the UTC offset for any IANA timezone on a chosen date, see whether daylight saving time is active, and compare the winter and summer offsets."
   intro="Find the UTC offset of any timezone on a specific date. The tool resolves the offset from the IANA database so daylight saving is reflected, and also shows the zone's standard and daylight offsets for the year so you can see whether it observes DST."
   howTo={[
     "Select a timezone.",
-    "Pick the date you want the offset for â€” it defaults to today.",
-    "Read the offset (UTCÂ±HH:MM) and whether daylight saving time applies on that date.",
+    "Pick the date you want the offset for — it defaults to today.",
+    "Read the offset (UTC±HH:MM) and whether daylight saving time applies on that date.",
   ]}
   faqs={[
     {
@@ -141,7 +141,7 @@ import CopyButton from "@/components/CopyButton.astro";
       `${formatZoneLabel(zone)} is ${formatOffsetLabel(offset)} on ${dateInput.value}. Local time is ${offset === 0 ? "the same as UTC" : `${Math.abs(Math.floor(offset / 60))}h ${Math.abs(offset % 60)}m ${offset > 0 ? "ahead of" : "behind"} UTC`}.`,
     );
     setText(byId("uof-out-minutes"), `${offset} minutes`);
-    setText(byId("uof-out-dst"), observesDst ? (isDst ? "Yes â€” active" : "No â€” standard time") : "No â€” no DST observed");
+    setText(byId("uof-out-dst"), observesDst ? (isDst ? "Yes — active" : "No — standard time") : "No — no DST observed");
     setText(
       byId("uof-out-both"),
       observesDst

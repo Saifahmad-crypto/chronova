@@ -1,10 +1,10 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="stopwatch"
-  seoTitle="Online Stopwatch â€” Precise Start, Pause, Lap & Reset"
+  seoTitle="Online Stopwatch — Precise Start, Pause, Lap & Reset"
   seoDescription="A free online stopwatch with start, pause, resume, lap and reset. Elapsed time is calculated from real timestamps, so it stays accurate in background tabs."
   intro="A clean, precise stopwatch that runs entirely in your browser. Start it, pause and resume without losing time, record laps to see each split, and reset when you're done. Elapsed time is derived from timestamps rather than counted ticks, so switching tabs or minimising the window never makes it drift."
   howTo={[
@@ -27,7 +27,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     {
       question: "What is the difference between lap time and total time?",
       answer:
-        "Total time is everything since the stopwatch started. Lap time is the duration of just that segment â€” the gap between the previous lap and this one. So lap 1's lap time equals its total, and each later lap's time is its total minus the previous lap's total.",
+        "Total time is everything since the stopwatch started. Lap time is the duration of just that segment — the gap between the previous lap and this one. So lap 1's lap time equals its total, and each later lap's time is its total minus the previous lap's total.",
     },
     {
       question: "Is my timing data saved or sent anywhere?",
@@ -48,7 +48,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       >
         00:00:00.00
       </p>
-      <p id="sw-status" class="mt-4 text-sm text-ink-muted">Ready â€” press Start</p>
+      <p id="sw-status" class="mt-4 text-sm text-ink-muted">Ready — press Start</p>
     </div>
 
     <div class="flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
@@ -138,11 +138,11 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (statusEl) {
       statusEl.textContent = running
         ? laps.length > 0
-          ? `Running â€” lap ${laps.length + 1} in progress`
+          ? `Running — lap ${laps.length + 1} in progress`
           : "Running"
         : current > 0
           ? "Paused"
-          : "Ready â€” press Start";
+          : "Ready — press Start";
       statusEl.classList.toggle("status-dot", running);
     }
   }
@@ -230,7 +230,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     laps.push({ index: laps.length + 1, lapMs, totalMs: total });
     renderLaps();
     renderControls();
-    announce(`Lap ${laps.length}: ${formatStopwatch(lapMs)} â€” total ${formatStopwatch(total)}`);
+    announce(`Lap ${laps.length}: ${formatStopwatch(lapMs)} — total ${formatStopwatch(total)}`);
   }
 
   toggleBtn?.addEventListener("click", () => {

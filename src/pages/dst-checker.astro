@@ -1,11 +1,11 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
 ---
 
 <ToolLayout
   slug="dst-checker"
-  seoTitle="DST Checker â€” Daylight Saving Time Transitions &amp; Status"
+  seoTitle="DST Checker — Daylight Saving Time Transitions &amp; Status"
   seoDescription="Check whether a timezone observes daylight saving time, see its transition dates for any year, and find out if DST is currently active."
   intro="Check daylight saving time for any IANA timezone and year. The tool scans the year to find the exact dates when clocks change, shows the offset before and after each transition, and tells you whether DST is active right now."
   howTo={[
@@ -27,7 +27,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     {
       question: "Are the exact transition hours shown?",
       answer:
-        "The tool reports the transition date and the offset change (for example UTC+1 to UTC+2). The precise hour varies by zone and is typically 01:00â€“03:00 local time.",
+        "The tool reports the transition date and the offset change (for example UTC+1 to UTC+2). The precise hour varies by zone and is typically 01:00–03:00 local time.",
     },
   ]}
   related={["utc-offset-finder", "timezone-search", "utc-converter"]}
@@ -146,7 +146,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
             el(
               "span",
               "text-xs font-medium text-ink-secondary tabular-nums",
-              `${formatOffsetLabel(transition.fromOffset)} â†’ ${formatOffsetLabel(transition.toOffset)} (${transition.toOffset > transition.fromOffset ? "+1 hour, spring forward" : "-1 hour, fall back"})`,
+              `${formatOffsetLabel(transition.fromOffset)} → ${formatOffsetLabel(transition.toOffset)} (${transition.toOffset > transition.fromOffset ? "+1 hour, spring forward" : "-1 hour, fall back"})`,
             ),
           );
           listEl.append(item);

@@ -1,11 +1,11 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import { holidayCountries } from "@/data/holidays";
 ---
 
 <ToolLayout
   slug="long-weekend-finder"
-  seoTitle="Long Weekend Finder â€” Spot Holiday Bridge Opportunities"
+  seoTitle="Long Weekend Finder — Spot Holiday Bridge Opportunities"
   seoDescription="Find long-weekend opportunities for any country and year from built-in public holiday rules, including bridge-day suggestions. Works offline with no API."
   intro="Turn public holidays into longer breaks. Pick a country and year to see which holidays already create a three-day weekend and which fall on a Tuesday, Wednesday, or Thursday where taking one or two bridge days unlocks a longer break. All calculated offline with built-in data."
   howTo={[
@@ -17,7 +17,7 @@ import { holidayCountries } from "@/data/holidays";
     {
       question: "What is a bridge day?",
       answer:
-        "A bridge day is a working day taken as leave between a weekend and a public holiday â€” for example, taking Monday off when a holiday falls on Tuesday to make a four-day weekend.",
+        "A bridge day is a working day taken as leave between a weekend and a public holiday — for example, taking Monday off when a holiday falls on Tuesday to make a four-day weekend.",
     },
     {
       question: "Does this need an internet connection?",
@@ -45,7 +45,7 @@ import { holidayCountries } from "@/data/holidays";
         <input id="lwf-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" />
       </div>
     </div>
-    <p class="field-hint">Built-in data â€” works offline, no API calls. National public holidays only.</p>
+    <p class="field-hint">Built-in data — works offline, no API calls. National public holidays only.</p>
     <p id="lwf-error" class="field-error" role="alert" hidden></p>
   </div>
 
@@ -114,20 +114,20 @@ import { holidayCountries } from "@/data/holidays";
         let badgeClass = "badge";
         if (dow === 5) {
           tag = "3-day weekend";
-          detail = `${shortDate(holiday.date)} â†’ ${shortDate(toISO(addDays(parts, 2)))}`;
+          detail = `${shortDate(holiday.date)} → ${shortDate(toISO(addDays(parts, 2)))}`;
           badgeClass = "badge-accent";
         } else if (dow === 1) {
           tag = "3-day weekend";
-          detail = `${shortDate(toISO(addDays(parts, -2)))} â†’ ${shortDate(holiday.date)}`;
+          detail = `${shortDate(toISO(addDays(parts, -2)))} → ${shortDate(holiday.date)}`;
           badgeClass = "badge-accent";
         } else if (dow === 2) {
-          tag = "4-day break Â· 1 bridge day";
-          detail = `${shortDate(toISO(addDays(parts, -3)))} â†’ ${shortDate(holiday.date)} (take Monday off)`;
+          tag = "4-day break · 1 bridge day";
+          detail = `${shortDate(toISO(addDays(parts, -3)))} → ${shortDate(holiday.date)} (take Monday off)`;
         } else if (dow === 4) {
-          tag = "4-day break Â· 1 bridge day";
-          detail = `${shortDate(holiday.date)} â†’ ${shortDate(toISO(addDays(parts, 3)))} (take Friday off)`;
+          tag = "4-day break · 1 bridge day";
+          detail = `${shortDate(holiday.date)} → ${shortDate(toISO(addDays(parts, 3)))} (take Friday off)`;
         } else if (dow === 3) {
-          tag = "5-day break Â· 2 bridge days";
+          tag = "5-day break · 2 bridge days";
           detail = "Take Tuesday and Thursday off around the Wednesday holiday.";
         } else {
           tag = "Falls on a weekend";
@@ -135,7 +135,7 @@ import { holidayCountries } from "@/data/holidays";
         }
         const item = el("li", "rounded-control border border-line bg-surface px-3.5 py-2.5");
         const top = el("div", "flex flex-wrap items-center justify-between gap-2");
-        top.append(el("p", "text-sm font-medium text-ink", `${holiday.localName || holiday.name} Â· ${shortDate(holiday.date)}`));
+        top.append(el("p", "text-sm font-medium text-ink", `${holiday.localName || holiday.name} · ${shortDate(holiday.date)}`));
         top.append(el("span", `${badgeClass} shrink-0`, tag));
         item.append(top);
         if (detail) item.append(el("p", "mt-1 text-xs text-ink-muted", detail));

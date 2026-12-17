@@ -1,10 +1,10 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="anniversary-countdown"
-  seoTitle="Anniversary Countdown â€” Years Together &amp; Next Anniversary"
+  seoTitle="Anniversary Countdown — Years Together &amp; Next Anniversary"
   seoDescription="Track upcoming anniversaries with a live countdown to the next one, the number of years together, and local storage so anniversaries are saved."
   intro="Keep track of the anniversaries that matter. Add the date you started and a label, and see a live countdown to the next anniversary along with how many years you will be celebrating. Everything is saved in your browser's local storage."
   howTo={[
@@ -24,7 +24,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     },
     {
       question: "Is my data private?",
-      answer: "Yes â€” anniversaries are stored only in your browser's localStorage and never sent anywhere.",
+      answer: "Yes — anniversaries are stored only in your browser's localStorage and never sent anywhere.",
     },
   ]}
   related={["birthday-countdown", "event-countdown", "days-between-dates"]}
@@ -48,7 +48,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     <div id="ac-list" class="grid gap-3"></div>
     <div id="ac-empty" class="result-box">
       <p class="result-label">Anniversary countdown</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved anniversaries yet â€” add one above.</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved anniversaries yet — add one above.</p>
     </div>
   </section>
 </ToolLayout>
@@ -115,7 +115,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
   }
 
   function formatRemaining(ms: number): string {
-    if (ms <= 0) return "Today! ðŸŽ‰";
+    if (ms <= 0) return "Today! 🎉";
     const { days, hours, minutes, seconds } = splitDuration(ms);
     return `${days}d ${hours}h ${minutes}m ${seconds}s`;
   }
@@ -140,7 +140,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       const left = el("div", "min-w-0");
       left.append(el("p", "text-sm font-semibold text-ink", item.name || "Anniversary"));
       const dateLabel = formatCivilDate(next, { weekday: "long", day: "numeric", month: "long" });
-      left.append(el("p", "text-xs text-ink-muted", `${dateLabel}, ${next.year} Â· ${years} year${years === 1 ? "" : "s"} together`));
+      left.append(el("p", "text-xs text-ink-muted", `${dateLabel}, ${next.year} · ${years} year${years === 1 ? "" : "s"} together`));
       const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Delete");
       remove.addEventListener("click", () => {
         anniversaries = anniversaries.filter((entry) => entry.id !== item.id);

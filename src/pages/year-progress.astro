@@ -1,14 +1,14 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="year-progress"
-  seoTitle="Year Progress Calculator â€” Elapsed & Remaining Days"
+  seoTitle="Year Progress Calculator — Elapsed & Remaining Days"
   seoDescription="See how much of any year has elapsed and how many days remain, with an exact percentage and leap-year handling."
-  intro="See how far through a year you are. Enter any year to get the number of elapsed and remaining days, the exact percentage complete, and whether the year is a leap year â€” updated live for the current year."
+  intro="See how far through a year you are. Enter any year to get the number of elapsed and remaining days, the exact percentage complete, and whether the year is a leap year — updated live for the current year."
   howTo={[
-    "Enter a year â€” it defaults to the current year.",
+    "Enter a year — it defaults to the current year.",
     "Read the elapsed and remaining days plus the percentage complete.",
     "For past years the progress is 100%; for future years it is 0%.",
   ]}
@@ -134,10 +134,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
     setText(
       byId("yp-out-lead"),
       year === currentYear
-        ? `Day ${elapsed} of ${total} in ${year} â€” ${remaining} day${remaining === 1 ? "" : "s"} left.`
+        ? `Day ${elapsed} of ${total} in ${year} — ${remaining} day${remaining === 1 ? "" : "s"} left.`
         : year < currentYear
-          ? `${year} is complete â€” all ${total} days have elapsed.`
-          : `${year} hasn't started yet â€” all ${total} days remain.`,
+          ? `${year} is complete — all ${total} days have elapsed.`
+          : `${year} hasn't started yet — all ${total} days remain.`,
     );
     setText(byId("yp-out-total"), `${total} days`);
     setText(byId("yp-out-elapsed"), `${elapsed} days`);

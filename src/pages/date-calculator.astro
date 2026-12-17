@@ -1,15 +1,15 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 ---
 
 <ToolLayout
   slug="date-calculator"
-  seoTitle="Date Calculator â€” Add or Subtract Days, Months and Years"
+  seoTitle="Date Calculator — Add or Subtract Days, Months and Years"
   seoDescription="Add or subtract years, months, weeks and days from any date. Month-end and leap-day clamping explained, with an exact result date and ISO format."
   intro="Add or subtract a length of time from any date to find the date that lands a set number of years, months, weeks, or days away. Calendar rules are applied properly: months are added first, then days, and results are clamped to the end of shorter months and February in non-leap years."
   howTo={[
-    "Pick the starting date â€” it defaults to today.",
+    "Pick the starting date — it defaults to today.",
     "Choose Add or Subtract and enter how many years, months, weeks, and days to shift. Leave a field empty or zero to skip it.",
     "The resulting date, its weekday, and the ISO date appear immediately.",
     "Press Reset to return to today with a one-month shift.",
@@ -23,7 +23,7 @@ import CopyButton from "@/components/CopyButton.astro";
     {
       question: "What happens at month-end, such as 31 January plus one month?",
       answer:
-        "The day is clamped to the last valid day of the target month, because 31 February does not exist. 31 January 2024 + 1 month is 29 February 2024 (28 February in a non-leap year); 31 March âˆ’ 1 month is 29 February 2024. Day counts are never silently rolled over into the next month.",
+        "The day is clamped to the last valid day of the target month, because 31 February does not exist. 31 January 2024 + 1 month is 29 February 2024 (28 February in a non-leap year); 31 March − 1 month is 29 February 2024. Day counts are never silently rolled over into the next month.",
     },
     {
       question: "How is adding one year to 29 February handled?",
@@ -73,7 +73,7 @@ import CopyButton from "@/components/CopyButton.astro";
           <input id="dc-days" type="number" class="input" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" value="0" />
         </div>
       </div>
-      <p class="field-hint">Fields apply in the order years â†’ months â†’ weeks and days. Leave a field at 0 to skip it.</p>
+      <p class="field-hint">Fields apply in the order years → months → weeks and days. Leave a field at 0 to skip it.</p>
     </fieldset>
 
     <p id="dc-error" class="field-error" role="alert" hidden></p>
@@ -226,7 +226,7 @@ import CopyButton from "@/components/CopyButton.astro";
 
     const startRaw = startInput.value;
     if (!startRaw) {
-      showEmpty("Pick a starting date and a shift â€” the resulting date will appear here.");
+      showEmpty("Pick a starting date and a shift — the resulting date will appear here.");
       return;
     }
 
@@ -249,7 +249,7 @@ import CopyButton from "@/components/CopyButton.astro";
         setInvalid(input, value === null);
       });
       setError(
-        "Enter whole numbers from 0 to 1,000,000 for years, months, weeks, and days. Negative values are not supported â€” use Subtract instead.",
+        "Enter whole numbers from 0 to 1,000,000 for years, months, weeks, and days. Negative values are not supported — use Subtract instead.",
       );
       showEmpty("Fix the highlighted fields to see the result.");
       return;
@@ -276,8 +276,8 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(
       byId("dc-out-lead"),
       hasShift
-        ? `Starting from ${longDate(start)} Â· ${operation === "add" ? "Adding" : "Subtracting"} ${shiftText}.`
-        : `No shift entered â€” this is the starting date itself, ${longDate(start)}.`,
+        ? `Starting from ${longDate(start)} · ${operation === "add" ? "Adding" : "Subtracting"} ${shiftText}.`
+        : `No shift entered — this is the starting date itself, ${longDate(start)}.`,
     );
     setText(byId("dc-out-iso"), toISO(result));
 
@@ -286,20 +286,20 @@ import CopyButton from "@/components/CopyButton.astro";
     const weekdayResult = weekdayName(result);
     setText(
       byId("dc-out-weekday"),
-      hasShift ? `${weekdayStart} â†’ ${weekdayResult}` : weekdayResult,
+      hasShift ? `${weekdayStart} → ${weekdayResult}` : weekdayResult,
     );
     setText(
       byId("dc-out-moved"),
       moved === 0
         ? "0 days"
-        : `${moved > 0 ? "+" : "âˆ’"}${plural(Math.abs(moved), "day")} (${moved > 0 ? "forward" : "backward"})`,
+        : `${moved > 0 ? "+" : "−"}${plural(Math.abs(moved), "day")} (${moved > 0 ? "forward" : "backward"})`,
     );
 
     setText(
       byId("dc-copy-summary"),
       hasShift
-        ? `${longDate(start)} ${operation === "add" ? "+" : "âˆ’"} ${shiftText} = ${longDate(result)} (${toISO(result)}).`
-        : `${longDate(result)} (${toISO(result)}) â€” no shift applied.`,
+        ? `${longDate(start)} ${operation === "add" ? "+" : "−"} ${shiftText} = ${longDate(result)} (${toISO(result)}).`
+        : `${longDate(result)} (${toISO(result)}) — no shift applied.`,
     );
 
     if (empty) empty.hidden = true;

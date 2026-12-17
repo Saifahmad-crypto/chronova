@@ -1,14 +1,14 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="discord-timestamp-generator"
-  seoTitle="Discord Timestamp Generator â€” Copy-Ready &lt;t:...&gt; Markup"
+  seoTitle="Discord Timestamp Generator — Copy-Ready &lt;t:...&gt; Markup"
   seoDescription="Generate Discord timestamp markup in every format (short time, long time, dates, full, relative) for any date and time, ready to copy."
-  intro="Create Discord timestamp markup for any date and time. Pick when something happens in your local time and get every Discord timestamp format â€” short time, long time, short and long dates, full date-time, and relative â€” each as a one-click copyable <t:â€¦> tag."
+  intro="Create Discord timestamp markup for any date and time. Pick when something happens in your local time and get every Discord timestamp format — short time, long time, short and long dates, full date-time, and relative — each as a one-click copyable <t:…> tag."
   howTo={[
-    "Pick the date and time you want to reference â€” it uses your local timezone.",
+    "Pick the date and time you want to reference — it uses your local timezone.",
     "Choose or adjust the moment with the date and time fields.",
     "Copy the Discord markup format you need from the list.",
   ]}
@@ -109,7 +109,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     setText(byId("dtg-out-unix"), String(unix));
     setText(
       byId("dtg-out-lead"),
-      `${instant.toLocaleString()} â€” this is ${unix} seconds since the Unix epoch.`,
+      `${instant.toLocaleString()} — this is ${unix} seconds since the Unix epoch.`,
     );
     if (listEl) {
       listEl.replaceChildren();

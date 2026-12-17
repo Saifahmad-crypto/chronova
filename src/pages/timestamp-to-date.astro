@@ -1,4 +1,4 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
 import CopyButton from "@/components/CopyButton.astro";
@@ -6,11 +6,11 @@ import CopyButton from "@/components/CopyButton.astro";
 
 <ToolLayout
   slug="timestamp-to-date"
-  seoTitle="Timestamp to Date â€” Convert Unix Epoch to Readable Date"
+  seoTitle="Timestamp to Date — Convert Unix Epoch to Readable Date"
   seoDescription="Convert a Unix timestamp in seconds or milliseconds into a readable date and time in any timezone, with automatic unit detection and ISO output."
   intro="Turn a Unix timestamp into a human-readable date and time. Seconds and milliseconds are detected automatically, you can pick any timezone, and the result includes an ISO 8601 version plus the UTC time for reference."
   howTo={[
-    "Paste a Unix timestamp â€” seconds or milliseconds are detected automatically.",
+    "Paste a Unix timestamp — seconds or milliseconds are detected automatically.",
     "Choose the timezone you want the date shown in.",
     "Read the readable date and time, plus the UTC and ISO versions.",
   ]}
@@ -27,7 +27,7 @@ import CopyButton from "@/components/CopyButton.astro";
     },
     {
       question: "Is the result affected by my computer's clock?",
-      answer: "No â€” the timestamp is an absolute instant; only the displayed timezone changes how it is shown.",
+      answer: "No — the timestamp is an absolute instant; only the displayed timezone changes how it is shown.",
     },
   ]}
   related={["date-to-timestamp", "unix-timestamp-converter", "iso-8601-converter"]}
@@ -121,7 +121,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const ms = isMs ? num : num * 1000;
     if (!Number.isFinite(ms) || Math.abs(ms) > MAX_DATE_MS) {
       setInvalid(valueInput, true);
-      setError("That timestamp is outside the supported date range (years 1â€“9999).");
+      setError("That timestamp is outside the supported date range (years 1–9999).");
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -133,7 +133,7 @@ import CopyButton from "@/components/CopyButton.astro";
       byId("ttd-out-main"),
       formatInZone(instant, zone, { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }),
     );
-    setText(byId("ttd-out-iso"), `${instant.toISOString()} Â· ${formatZoneLabel(zone)}`);
+    setText(byId("ttd-out-iso"), `${instant.toISOString()} · ${formatZoneLabel(zone)}`);
     setText(byId("ttd-copy-summary"), instant.toISOString());
     setText(byId("ttd-out-utc"), instant.toISOString().replace("T", " ").replace(".000Z", " UTC"));
     setText(byId("ttd-out-unit"), isMs ? "Milliseconds" : "Seconds");

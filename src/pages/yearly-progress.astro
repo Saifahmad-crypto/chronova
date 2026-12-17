@@ -1,12 +1,12 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="yearly-progress"
-  seoTitle="Yearly Progress â€” Year Percentage with Month Breakdown"
+  seoTitle="Yearly Progress — Year Percentage with Month Breakdown"
   seoDescription="Track yearly progress in days and percentage with a month-by-month breakdown and clear leap-year handling. Updated live for the current year."
-  intro="Track how much of the year has passed, with a month-by-month breakdown. See the elapsed and remaining days, the percentage complete, and exactly which months are done â€” all with correct leap-year handling and live updates for the current year."
+  intro="Track how much of the year has passed, with a month-by-month breakdown. See the elapsed and remaining days, the percentage complete, and exactly which months are done — all with correct leap-year handling and live updates for the current year."
   howTo={[
     "Enter a year, or keep the current year to see live progress.",
     "Check the percentage and the progress bar at the top.",
@@ -121,10 +121,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
     setText(
       byId("yrp-out-lead"),
       year === currentYear
-        ? `Day ${elapsed} of ${total} in ${year} â€” ${remaining} day${remaining === 1 ? "" : "s"} left. ${isLeapYear(year) ? "Leap year." : ""}`
+        ? `Day ${elapsed} of ${total} in ${year} — ${remaining} day${remaining === 1 ? "" : "s"} left. ${isLeapYear(year) ? "Leap year." : ""}`
         : year < currentYear
-          ? `${year} is complete â€” ${total} days have elapsed.`
-          : `${year} hasn't started yet â€” all ${total} days remain.`,
+          ? `${year} is complete — ${total} days have elapsed.`
+          : `${year} hasn't started yet — all ${total} days remain.`,
     );
 
     if (monthsEl) {
@@ -145,7 +145,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
         row.style.animationDelay = `${(month - 1) * 28}ms`;
         const left = el("div", "min-w-0");
         left.append(el("p", "text-sm font-medium text-ink", monthName(month)));
-        left.append(el("p", "text-xs text-ink-muted", `${days} days Â· ${share}%`));
+        left.append(el("p", "text-xs text-ink-muted", `${days} days · ${share}%`));
         row.append(left, el("span", `${badgeClass} shrink-0`, status));
         monthsEl.append(row);
       }

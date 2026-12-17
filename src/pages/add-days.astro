@@ -1,15 +1,15 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 ---
 
 <ToolLayout
   slug="add-days"
-  seoTitle="Add Days to Date â€” Date Calculator"
+  seoTitle="Add Days to Date — Date Calculator"
   seoDescription="Add any number of calendar days to a date and see the resulting date, weekday, week number, and day of year. Handles month ends and leap years correctly."
-  intro="Add a number of days to any date and get the exact result â€” including the weekday, ISO week number, and day of the year. Month ends and leap years are handled correctly, so you can jump forward by days, weeks, or months with confidence."
+  intro="Add a number of days to any date and get the exact result — including the weekday, ISO week number, and day of the year. Month ends and leap years are handled correctly, so you can jump forward by days, weeks, or months with confidence."
   howTo={[
-    "Pick the starting date â€” it defaults to today.",
+    "Pick the starting date — it defaults to today.",
     "Enter how many days to add. Negative values subtract instead.",
     "Read the resulting date, weekday, week number, and day of the year.",
   ]}
@@ -22,7 +22,7 @@ import CopyButton from "@/components/CopyButton.astro";
     {
       question: "Can I subtract days with this tool?",
       answer:
-        "Yes â€” enter a negative number to move backwards in time, or use the dedicated Subtract Days tool.",
+        "Yes — enter a negative number to move backwards in time, or use the dedicated Subtract Days tool.",
     },
     {
       question: "Is the time of day affected?",
@@ -122,7 +122,7 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(byId("ad-out-date"), longDate);
     setText(
       byId("ad-out-lead"),
-      `${shortDate} â€” ISO week ${week.week} of ${week.year}, day ${dayOfYear(result)} (${weekdayName(result)}).`,
+      `${shortDate} — ISO week ${week.week} of ${week.year}, day ${dayOfYear(result)} (${weekdayName(result)}).`,
     );
     setText(byId("ad-copy-summary"), `Result: ${longDate}. ISO week ${week.week} of ${week.year}.`);
 

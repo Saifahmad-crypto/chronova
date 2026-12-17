@@ -1,13 +1,13 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 ---
 
 <ToolLayout
   slug="date-difference"
-  seoTitle="Date Difference â€” Days, Months & Years Between Dates"
+  seoTitle="Date Difference — Days, Months & Years Between Dates"
   seoDescription="Get the detailed difference between two dates in years, months, weeks, and days, plus the total number of days, hours, and minutes."
-  intro="Find the exact distance between two dates. See the difference broken down into whole years, months, and days, alongside the total number of days, weeks, hours, and minutes â€” all calculated on plain calendar dates unaffected by timezones."
+  intro="Find the exact distance between two dates. See the difference broken down into whole years, months, and days, alongside the total number of days, weeks, hours, and minutes — all calculated on plain calendar dates unaffected by timezones."
   howTo={[
     "Pick a start date and an end date.",
     "Read the difference in years, months, and days at the top.",
@@ -159,14 +159,14 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(
       byId("dd-out-note"),
       swapped
-        ? `The end date was earlier than the start date, so the dates were swapped. Span: ${formatCivilDate(from, { day: "numeric", month: "short", year: "numeric" })} â†’ ${formatCivilDate(to, { day: "numeric", month: "short", year: "numeric" })}.`
+        ? `The end date was earlier than the start date, so the dates were swapped. Span: ${formatCivilDate(from, { day: "numeric", month: "short", year: "numeric" })} → ${formatCivilDate(to, { day: "numeric", month: "short", year: "numeric" })}.`
         : `From ${formatCivilDate(from, { day: "numeric", month: "short", year: "numeric" })} to ${formatCivilDate(to, { day: "numeric", month: "short", year: "numeric" })}.`,
     );
     setText(byId("dd-out-days"), totalDays.toLocaleString("en-US"));
     setText(byId("dd-out-weeks"), `${weeks.toLocaleString("en-US")} weeks ${remDays} day${remDays === 1 ? "" : "s"}`);
     setText(byId("dd-out-hours"), (totalDays * 24).toLocaleString("en-US"));
     setText(byId("dd-out-minutes"), (totalDays * 24 * 60).toLocaleString("en-US"));
-    setText(byId("dd-copy-summary"), `${parts.join(", ")} â€” ${totalDays.toLocaleString("en-US")} total days.`);
+    setText(byId("dd-copy-summary"), `${parts.join(", ")} — ${totalDays.toLocaleString("en-US")} total days.`);
 
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;

@@ -1,15 +1,15 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 ---
 
 <ToolLayout
   slug="countdown"
-  seoTitle="Countdown Timer â€” Days, Hours, Minutes to Any Date"
+  seoTitle="Countdown Timer — Days, Hours, Minutes to Any Date"
   seoDescription="Count down the days, hours, minutes and seconds to any future date and time. Name your event, see a live countdown, and get an alert when it reaches zero."
   intro="Count down to a birthday, launch, holiday, deadline, or any other moment. Enter the target date and time in your local timezone, optionally name the event, and watch the days, hours, minutes, and seconds tick down. The countdown is calculated from the target timestamp on every update, so it stays exact across tab switches and clock changes."
   howTo={[
-    "Type an optional event name, such as â€œTrip to Tokyoâ€, so the countdown is labelled.",
-    "Choose the target date and time in your local timezone â€” the detected timezone is shown under the fields. The Next New Year button fills in a quick example.",
+    "Type an optional event name, such as “Trip to Tokyo”, so the countdown is labelled.",
+    "Choose the target date and time in your local timezone — the detected timezone is shown under the fields. The Next New Year button fills in a quick example.",
     "Read the live countdown in days, hours, minutes, and seconds. It updates four times a second and stays accurate when you come back to the tab.",
     "When the target moment arrives, the countdown switches to a finished message and announces it.",
   ]}
@@ -17,7 +17,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     {
       question: "Which timezone is the target time in?",
       answer:
-        "The target date and time are interpreted in your browser's local timezone, which is detected and displayed beneath the fields (for example Asia/Kolkata). Because it uses your real IANA timezone, daylight saving is handled for that date â€” including warning you if the chosen local time is skipped or repeated by a clock change.",
+        "The target date and time are interpreted in your browser's local timezone, which is detected and displayed beneath the fields (for example Asia/Kolkata). Because it uses your real IANA timezone, daylight saving is handled for that date — including warning you if the chosen local time is skipped or repeated by a clock change.",
     },
     {
       question: "How is the countdown kept accurate?",
@@ -32,7 +32,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     {
       question: "Is the countdown saved if I close the tab?",
       answer:
-        "No. The event name and target are not stored, so the form resets to the next New Year the next time you open the page. Nothing is sent anywhere â€” the countdown runs entirely in your browser.",
+        "No. The event name and target are not stored, so the form resets to the next New Year the next time you open the page. Nothing is sent anywhere — the countdown runs entirely in your browser.",
     },
   ]}
   related={["timer", "stopwatch", "days-between-dates"]}
@@ -68,7 +68,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
     <p class="field-hint">
       Times are in your browser's timezone:
-      <span id="cd-zone" class="font-medium text-ink-secondary">detectingâ€¦</span>
+      <span id="cd-zone" class="font-medium text-ink-secondary">detecting…</span>
     </p>
     <p id="cd-error" class="field-error" role="alert" hidden></p>
 
@@ -285,7 +285,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       targetDate = null;
       showState("empty");
       setEmptyMessage(
-        "Enter both a target date and time â€” or press â€œNext New Yearâ€ â€” to start the countdown.",
+        "Enter both a target date and time — or press “Next New Year” — to start the countdown.",
       );
       return;
     }
@@ -324,7 +324,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       targetMs = null;
       targetDate = null;
       setError(
-        `${String(time.hour).padStart(2, "0")}:${String(time.minute).padStart(2, "0")} doesn't exist on that date in ${localZone} â€” clocks jump forward and skip that hour for daylight saving. Pick a time outside the skipped hour.`,
+        `${String(time.hour).padStart(2, "0")}:${String(time.minute).padStart(2, "0")} doesn't exist on that date in ${localZone} — clocks jump forward and skip that hour for daylight saving. Pick a time outside the skipped hour.`,
         timeInput,
       );
       showState("empty");

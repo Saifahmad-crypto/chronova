@@ -1,4 +1,4 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
@@ -6,11 +6,11 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
 
 <ToolLayout
   slug="time-difference"
-  seoTitle="Time Difference Calculator â€” Hours Between Two Timezones"
+  seoTitle="Time Difference Calculator — Hours Between Two Timezones"
   seoDescription="Find the exact time difference between two cities or timezones on any date. Shows hours and minutes ahead or behind, with daylight saving taken into account."
-  intro="Find out how far apart two timezones are â€” in hours and minutes â€” on any date. Because several regions switch to daylight saving on different dates, the gap between two places can change through the year; pick a date and the difference is calculated from the actual UTC offsets in effect that day."
+  intro="Find out how far apart two timezones are — in hours and minutes — on any date. Because several regions switch to daylight saving on different dates, the gap between two places can change through the year; pick a date and the difference is calculated from the actual UTC offsets in effect that day."
   howTo={[
-    "Pick the first timezone in â€œTimezone Aâ€ and the second in â€œTimezone Bâ€.",
+    "Pick the first timezone in “Timezone A” and the second in “Timezone B”.",
     "Choose the date you want to compare. Offsets are evaluated at 12:00 UTC on that date, after any clock change that morning.",
     "Read the difference: the result says which timezone is ahead and by how many hours and minutes.",
     "Use Swap to reverse the comparison, or Today to jump back to the current date.",
@@ -19,7 +19,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     {
       question: "Why can the difference between two cities change during the year?",
       answer:
-        "Not every region changes clocks on the same date â€” or at all. For example, New York and London are usually 5 hours apart, but for a few weeks in March 2026 (after US daylight saving begins on 8 March and before UK summer time begins on 29 March) they are 4 hours apart. Selecting a date shows the difference that applies then.",
+        "Not every region changes clocks on the same date — or at all. For example, New York and London are usually 5 hours apart, but for a few weeks in March 2026 (after US daylight saving begins on 8 March and before UK summer time begins on 29 March) they are 4 hours apart. Selecting a date shows the difference that applies then.",
     },
     {
       question: "Which date's offsets are used?",
@@ -29,7 +29,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     {
       question: "How do half-hour and 45-minute timezones work?",
       answer:
-        "They are handled exactly. India is UTC+05:30 and Nepal is UTC+05:45, so the calculator can return differences such as 5 hours 30 minutes or 15 minutes â€” and the result is shown in hours and minutes rather than rounded.",
+        "They are handled exactly. India is UTC+05:30 and Nepal is UTC+05:45, so the calculator can return differences such as 5 hours 30 minutes or 15 minutes — and the result is shown in hours and minutes rather than rounded.",
     },
     {
       question: "Does the result tell me the time in each place?",
@@ -57,7 +57,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
         <input id="td-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <button type="button" id="td-today" class="btn-secondary">Today</button>
-      <button type="button" id="td-swap" class="btn-secondary">Swap A â†” B</button>
+      <button type="button" id="td-swap" class="btn-secondary">Swap A ↔ B</button>
     </div>
 
     <p id="td-error" class="field-error" role="alert" hidden></p>

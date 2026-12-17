@@ -1,4 +1,4 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import { cities } from "@/lib/cities";
 import { formatZoneLabel, getTimeZones } from "@/lib/timezone";
@@ -15,14 +15,14 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
 
 <ToolLayout
   slug="world-clock"
-  seoTitle="World Clock â€” Live Local Time in Cities Worldwide"
+  seoTitle="World Clock — Live Local Time in Cities Worldwide"
   seoDescription="See the current local time in New York, London, Tokyo, and dozens of other cities. A free, accurate world clock with IANA timezones and live DST handling."
   intro="Check what time it is right now in cities around the world. Each clock reads the current instant and formats it for that city's IANA timezone, so daylight saving changes are reflected automatically."
   howTo={[
     "Pick a city or IANA timezone from the list and press Add city. You can show up to twelve clocks at once.",
     "Read each card for that city's current local time, date, UTC offset, and day/night state. All clocks tick together every second.",
     "Switch between 24-hour and 12-hour display at any time. Your selection is saved only in this browser.",
-    "Remove a city with the Ã— button, or press Reset to return to the default set of six cities.",
+    "Remove a city with the × button, or press Reset to return to the default set of six cities.",
   ]}
   faqs={[
     {
@@ -33,7 +33,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     {
       question: "How accurate is the time?",
       answer:
-        "The time comes from your device's clock and is formatted per timezone. It is as accurate as your system clock â€” normally within a second or two of atomic time when your device syncs automatically.",
+        "The time comes from your device's clock and is formatted per timezone. It is as accurate as your system clock — normally within a second or two of atomic time when your device syncs automatically.",
     },
     {
       question: "Why does the date sometimes differ between cities?",
@@ -57,7 +57,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
             {
               popularOptions.map((city) => (
                 <option value={city.timeZone}>
-                  {city.city} â€” {city.country}
+                  {city.city} — {city.country}
                 </option>
               ))
             }
@@ -179,7 +179,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     title.textContent = label.title;
     const subtitle = document.createElement("p");
     subtitle.className = "mt-0.5 truncate text-xs text-ink-muted";
-    subtitle.textContent = `${label.subtitle} Â· ${timeZone}`;
+    subtitle.textContent = `${label.subtitle} · ${timeZone}`;
     titleWrap.append(title, subtitle);
 
     const removeBtn = document.createElement("button");
@@ -187,7 +187,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     removeBtn.className =
       "flex size-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-muted transition-colors hover:border-line-strong hover:text-ink";
     removeBtn.setAttribute("aria-label", `Remove ${label.title}`);
-    removeBtn.textContent = "Ã—";
+    removeBtn.textContent = "×";
     removeBtn.addEventListener("click", () => {
       zones = zones.filter((zone) => zone !== timeZone);
       saveZones();
@@ -263,8 +263,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
       });
 
       let relative = "";
-      if (zoneDate > localToday) relative = "Tomorrow Â· ";
-      else if (zoneDate < localToday) relative = "Yesterday Â· ";
+      if (zoneDate > localToday) relative = "Tomorrow · ";
+      else if (zoneDate < localToday) relative = "Yesterday · ";
 
       const offset = getOffsetMinutes(now, zone);
       node.offset.textContent = `${relative}${formatOffsetLabel(offset)}`;

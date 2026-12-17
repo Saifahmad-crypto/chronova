@@ -1,16 +1,16 @@
-﻿---
+---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 ---
 
 <ToolLayout
   slug="business-days-calculator"
-  seoTitle="Business Days Calculator â€” Count Working Days Between Dates"
+  seoTitle="Business Days Calculator — Count Working Days Between Dates"
   seoDescription="Count business days between two dates, excluding weekends and your own holiday list. Optionally include the start date or count weekends as working days."
-  intro="Count the working days between two dates â€” Monday to Friday by default â€” with your own optional holiday list and a toggle for counting the start date. It's the quick way to work out delivery windows, notice periods, project deadlines, and payment terms without counting weekends by hand."
+  intro="Count the working days between two dates — Monday to Friday by default — with your own optional holiday list and a toggle for counting the start date. It's the quick way to work out delivery windows, notice periods, project deadlines, and payment terms without counting weekends by hand."
   howTo={[
     "Pick the first and last dates of the period.",
-    "Tick â€œInclude start dateâ€ if the first day should count when it falls on a working day. By default only days after the start date up to and including the end date are counted.",
+    "Tick “Include start date” if the first day should count when it falls on a working day. By default only days after the start date up to and including the end date are counted.",
     "Optionally paste holiday dates (YYYY-MM-DD, separated by commas, spaces, or new lines). Weekends and holidays are excluded, and holidays landing on a weekend are never double-counted.",
     "Read the business-day total with the calendar, weekend, and holiday breakdowns. Unrecognised holiday entries are listed so you can correct them.",
   ]}
@@ -18,7 +18,7 @@ import CopyButton from "@/components/CopyButton.astro";
     {
       question: "Is the end date included in the count?",
       answer:
-        "Yes â€” the end date is always counted if it is a working day. The start date is not counted by default, because a period from Monday to Friday normally means five working days (Monday through Friday). Tick â€œInclude start dateâ€ if you want a Monday-to-Friday period to count as six days. Either way, if the two dates are the same, the total is zero unless you include the start date.",
+        "Yes — the end date is always counted if it is a working day. The start date is not counted by default, because a period from Monday to Friday normally means five working days (Monday through Friday). Tick “Include start date” if you want a Monday-to-Friday period to count as six days. Either way, if the two dates are the same, the total is zero unless you include the start date.",
     },
     {
       question: "How are holidays handled if they fall on a weekend?",
@@ -28,7 +28,7 @@ import CopyButton from "@/components/CopyButton.astro";
     {
       question: "What counts as a weekend?",
       answer:
-        "Saturday and Sunday. If your working week is different, untick â€œExclude weekendsâ€ to count every calendar day instead â€” your holiday list is still applied. Regional working weeks such as Fridayâ€“Saturday weekends are not configurable at the moment.",
+        "Saturday and Sunday. If your working week is different, untick “Exclude weekends” to count every calendar day instead — your holiday list is still applied. Regional working weeks such as Friday–Saturday weekends are not configurable at the moment.",
     },
     {
       question: "Which holiday dates does the calculator accept?",
@@ -185,7 +185,7 @@ import CopyButton from "@/components/CopyButton.astro";
       holidayWarning.textContent = "";
       return;
     }
-    const shown = tokens.slice(0, 6).map((token) => `â€œ${token}â€`).join(", ");
+    const shown = tokens.slice(0, 6).map((token) => `“${token}”`).join(", ");
     const rest = tokens.length > 6 ? ` and ${tokens.length - 6} more` : "";
     holidayWarning.textContent = `Ignored ${plural(tokens.length, "entry")} that ${tokens.length === 1 ? "isn't a valid date" : "aren't valid dates"}: ${shown}${rest}. Use YYYY-MM-DD format, for example 2026-12-25.`;
     holidayWarning.hidden = false;
@@ -214,7 +214,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const endRaw = endInput.value;
 
     if (!startRaw || !endRaw) {
-      showEmpty("Pick both a start date and an end date â€” the business-day count will appear here.");
+      showEmpty("Pick both a start date and an end date — the business-day count will appear here.");
       return;
     }
 
@@ -269,7 +269,7 @@ import CopyButton from "@/components/CopyButton.astro";
         ? `Counting the single date ${rangeText}${noWeekends ? ", excluding weekends" : ""}${
             parsedHolidays.dates.length > 0 ? ", with your holiday list applied" : ""
           }.`
-        : `The start and end date are both ${longDate(start)}. Nothing is counted unless you tick â€œInclude the start dateâ€.`;
+        : `The start and end date are both ${longDate(start)}. Nothing is counted unless you tick “Include the start date”.`;
     } else {
       lead = `Counting ${include ? "from the start date" : "the days after the start date"} up to and including the end date, ${rangeText}${
         noWeekends ? ", excluding weekends" : ", with weekends counted as working days"
