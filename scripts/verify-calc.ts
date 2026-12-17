@@ -23,6 +23,7 @@ import {
   parseISODate,
   previousLeapYear,
   toISO,
+  type DateParts,
 } from "../src/lib/date-math.ts";
 import {
   convertWallTime,
@@ -48,7 +49,6 @@ import {
   caffeineRemaining,
   hoursUntilBelow,
   estimatePregnancy,
-  type DateParts,
 } from "../src/lib/calc-extra.ts";
 import { getSunTimesUtc, utcMinutesToDate, dayLengthMinutes } from "../src/lib/sun.ts";
 import {
@@ -58,6 +58,7 @@ import {
   serializeBackup,
   countLocalEntries,
   BACKUP_APP,
+  type BackupPayload,
 } from "../src/lib/backup.ts";
 import {
   buildIcs,
@@ -506,7 +507,7 @@ check("backup collect returns chronova keys only", () => {
 });
 
 check("backup serialize round trip", () => {
-  const payload = {
+  const payload: BackupPayload = {
     app: BACKUP_APP,
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -533,7 +534,7 @@ check("backup parse rejects wrong app", () => {
 });
 
 check("backup apply writes entries", () => {
-  const payload = {
+  const payload: BackupPayload = {
     app: BACKUP_APP,
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -576,6 +577,104 @@ check("ics build returns VCALENDAR", () => {
   assert.ok(content.includes("BEGIN:VCALENDAR"));
   assert.ok(content.includes("END:VCALENDAR"));
   assert.ok(content.includes("SUMMARY:Test"));
+});
+
+// ---------------------------------------------------------------- custom holidays
+import {
+  addCustomHoliday,
+  removeCustomHoliday,
+  customHolidaysForYear,
+  type CustomHoliday,
+} from "../src/lib/custom-holidays.ts";
+
+check("custom holidays functions do not throw", () => {
+  // localStorage is unavailable in Node, so these are no-ops but must not crash.
+  const added = addCustomHoliday("2026-12-25", "Test Holiday");
+  assert.ok(added !== null && typeof added.id === "string");
+  const forYear = customHolidaysForYear(2026);
+  assert.ok(Array.isArray(forYear));
+  removeCustomHoliday(added.id);
+  const stillArray = customHolidaysForYear(2026);
+  assert.ok(Array.isArray(stillArray));
+});
+
+// ---------------------------------------------------------------- cities
+import { getCityCoords, labelForZone, getCity } from "../src/lib/cities.ts";
+
+check("cities getCityCoords returns known city coords", () => {
+  const ny = getCityCoords("America/New_York");
+  assert.ok(ny !== null);
+  if (ny) {
+    assert.ok(Math.abs(ny.lat - 40.7128) < 0.001);
+    assert.ok(Math.abs(ny.lon - (-74.006)) < 0.001);
+  }
+});
+
+check("cities getCityCoords returns null for UTC", () => {
+  assert.equal(getCityCoords("UTC"), null);
+});
+
+check("cities labelForZone returns title and subtitle", () => {
+  const label = labelForZone("Asia/Kolkata");
+  assert.equal(label.title, "New Delhi");
+  assert.ok(typeof label.subtitle === "string");
+});
+
+check("cities getCity returns city by id", () => {
+  const city = getCity("tokyo");
+  assert.ok(city !== undefined);
+  if (city) assert.equal(city.city, "Tokyo");
+});
+
+// ---------------------------------------------------------------- calc-extra timesheet / pay
+import {
+  shiftMinutes,
+  timesheetTotals,
+  grossPay,
+  timeCardPay,
+} from "../src/lib/calc-extra.ts";
+
+
+check("calc-extra shiftMinutes handles overnight", () => {
+  assert.equal(shiftMinutes(22 * 60, 6 * 60), 8 * 60); // 22:00 to 06:00 next day = 8h
+  assert.equal(shiftMinutes(9 * 60, 17 * 60, 60), 7 * 60); // 9-17 minus 60 min break = 7h
+});
+
+check("calc-extra timesheetTotals", () => {
+  const rows = [
+    { startMinutes: 9 * 60, endMinutes: 17 * 60, breakMinutes: 60 },
+    { startMinutes: 9 * 60, endMinutes: 17 * 60, breakMinutes: 60 },
+  ];
+  const totals = timesheetTotals(rows);
+  assert.equal(totals.totalMinutes, 14 * 60);
+  assert.equal(totals.totalBreakMinutes, 120);
+  assert.equal(totals.daysWorked, 2);
+  assert.equal(totals.validDays, 2);
+});
+
+check("calc-extra grossPay and timeCardPay", () => {
+  assert.equal(grossPay(120, 50), 100); // 2 hours * 50
+  const withOt = timeCardPay(10 * 60, 8, 50, 1.5);
+  assert.ok(Math.abs(withOt - (8 * 50 + 2 * 50 * 1.5)) < 0.01);
+});
+
+check("calc-extra hoursUntilBelow returns null below target", () => {
+  assert.equal(hoursUntilBelow(50, 25, 5), 5); // one half-life
+  assert.equal(hoursUntilBelow(25, 50, 5), 0); // already below
+  assert.equal(hoursUntilBelow(100, 0, 5), null); // target 0 invalid
+});
+
+// ---------------------------------------------------------------- cron Hindi description
+import { describeCronHindi } from "../src/lib/cron.ts";
+
+check("cron Hindi description", () => {
+  const result = parseCron("0 9 * * 1-5");
+  assert.ok(result.ok);
+  if (result.ok) {
+    const hindi = describeCronHindi(result.cron);
+    assert.ok(hindi.includes("घंटा 9"));
+    assert.ok(hindi.includes("मिनट 0"));
+  }
 });
 
 console.log(`All ${passed} calculation checks passed.`);
