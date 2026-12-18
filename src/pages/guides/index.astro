@@ -2,53 +2,63 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import { guides } from "@/data/guides";
+import { localeFromPath, localePath, type Locale } from "@/i18n/config";
+import { localizedGuide } from "@/i18n/content";
+import { t } from "@/i18n/strings";
+
+const locale: Locale = localeFromPath(Astro.url.pathname);
 ---
 
-<BaseLayout
-  title="Guides"
-  description="Clear, practical guides to timezones, ISO weeks, daylight saving, Unix timestamps, working days, meeting scheduling and more — from the Chronova team."
->
+<BaseLayout title={t(locale, "guides.title")} description={t(locale, "guides.metaDesc")}>
   <div class="container-page pt-10 sm:pt-14">
-    <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Guides" }]} />
+    <Breadcrumbs items={[{ label: t(locale, "crumb.home"), href: "/" }, { label: t(locale, "crumb.guides") }]} />
 
     <div class="mt-6 max-w-2xl">
       <p class="eyebrow">
         <span class="h-px w-5 bg-accent-line" aria-hidden="true"></span>
-        Guides
+        {t(locale, "guides.title")}
       </p>
       <h1 class="mt-3 text-balance text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
-        Time, explained
+        {t(locale, "guides.h1")}
       </h1>
       <p class="mt-3 text-pretty text-[15px] leading-relaxed text-ink-secondary">
-        Short, practical explainers on the time and date topics that trip people up — written to pair with the tools in Chronova.
+        {t(locale, "guides.sub")}
       </p>
     </div>
 
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {
-        guides.map((guide) => (
-          <article class="card-interactive group relative flex h-full flex-col p-5">
-            <p class="text-xs font-medium uppercase tracking-[0.10em] text-accent-strong">Guide</p>
-            <h2 class="mt-2 text-base font-semibold tracking-[-0.01em] text-ink">
-              <a href={`/guides/${guide.slug}/`} class="after:absolute after:inset-0 focus-visible:outline-none">
-                {guide.title}
-              </a>
-            </h2>
-            <p class="mt-2 flex-1 text-sm leading-relaxed text-ink-secondary">{guide.description}</p>
-            <p class="mt-4 text-xs text-ink-muted">
-              {guide.readingTime} · Updated {guide.updated}
-            </p>
-          </article>
-        ))
+        guides.map((raw) => {
+          const guide = localizedGuide(locale, raw);
+          return (
+            <article class="card-interactive group relative flex h-full flex-col p-5">
+              <p class="text-xs font-medium uppercase tracking-[0.10em] text-accent-strong">
+                {t(locale, "guide.eyebrow")}
+              </p>
+              <h2 class="mt-2 text-base font-semibold tracking-[-0.01em] text-ink">
+                <a
+                  href={localePath(locale, `/guides/${guide.slug}/`)}
+                  class="after:absolute after:inset-0 focus-visible:outline-none"
+                >
+                  {guide.title}
+                </a>
+              </h2>
+              <p class="mt-2 flex-1 text-sm leading-relaxed text-ink-secondary">{guide.description}</p>
+              <p class="mt-4 text-xs text-ink-muted">
+                {guide.readingTime} · {t(locale, "guide.updated", { date: guide.updated })}
+              </p>
+            </article>
+          );
+        })
       }
     </div>
 
     <div class="mt-10 rounded-card border border-line bg-surface p-5 sm:flex sm:items-center sm:justify-between sm:gap-4">
       <div>
-        <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Looking for a tool instead?</h2>
-        <p class="mt-1 text-sm text-ink-secondary">Every guide links to the calculators it mentions, or browse the full collection.</p>
+        <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">{t(locale, "guides.ctaTitle")}</h2>
+        <p class="mt-1 text-sm text-ink-secondary">{t(locale, "guides.ctaBody")}</p>
       </div>
-      <a href="/tools/" class="btn-primary mt-4 inline-flex shrink-0 sm:mt-0">Browse all tools</a>
+      <a href={localePath(locale, "/tools/")} class="btn-primary mt-4 inline-flex shrink-0 sm:mt-0">{t(locale, "guides.ctaButton")}</a>
     </div>
   </div>
 </BaseLayout>

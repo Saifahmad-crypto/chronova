@@ -4,6 +4,7 @@ import { getIcon } from "@/lib/icons";
 import { getCategory } from "@/data/categories";
 import { localeFromPath, localePath } from "@/i18n/config";
 import { localizedTool } from "@/i18n/tools";
+import { localizedCategory } from "@/i18n/content";
 import type { Tool } from "@/data/tools";
 
 interface Props {
@@ -11,9 +12,10 @@ interface Props {
 }
 
 const { tool } = Astro.props;
-const category = getCategory(tool.category);
 const Icon = getIcon(tool.icon);
 const locale = localeFromPath(Astro.url.pathname);
+const rawCategory = getCategory(tool.category);
+const category = rawCategory ? localizedCategory(locale, rawCategory) : undefined;
 const copy = localizedTool(locale, tool.slug);
 const name = copy?.name ?? tool.name;
 const summary = copy?.summary ?? tool.summary;

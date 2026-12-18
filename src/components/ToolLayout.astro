@@ -12,6 +12,7 @@ import { guides } from "@/data/guides";
 import { site } from "@/data/site";
 import { localeFromPath, localePath, type Locale } from "@/i18n/config";
 import { localizedTool } from "@/i18n/tools";
+import { getToolContent, localizedCategory, localizedGuide } from "@/i18n/content";
 import { t } from "@/i18n/strings";
 
 export interface FaqItem {
@@ -32,25 +33,42 @@ interface Props {
   image?: string;
 }
 
-const { slug, seoTitle, seoDescription, intro, howTo, faqs, related, image } = Astro.props;
+const {
+  slug,
+  seoTitle: seoTitleProp,
+  seoDescription: seoDescriptionProp,
+  intro: introProp,
+  howTo: howToProp,
+  faqs: faqsProp,
+  related,
+  image,
+} = Astro.props;
 
 const tool = getTool(slug);
 if (!tool) throw new Error(`ToolLayout: unknown tool "${slug}"`);
 
 // Locale-aware copy: tool name/summary come from the i18n overlay, section
-// headings from the shared strings. Body copy (intro/howTo/faqs) stays
-// English until the content-translation phase.
+// headings from the shared strings, body copy (intro/howTo/faqs) from the
+// Phase 2 content bundle — each field falls back to English when missing.
 const locale: Locale = localeFromPath(Astro.url.pathname);
 const copy = localizedTool(locale, tool.slug);
 const toolName = copy?.name ?? tool.name;
 const href = (bare: string) => localePath(locale, bare);
+
+const body = getToolContent(locale, tool.slug);
+const seoTitle = body?.seoTitle ?? seoTitleProp;
+const seoDescription = body?.seoDescription ?? seoDescriptionProp;
+const intro = body?.intro ?? introProp;
+const howTo = body?.howTo ?? howToProp;
+const faqs = body?.faqs ?? faqsProp;
 
 // Fall back to the generated per-tool OG image when the page doesn't pass one.
 let ogImage = image;
 if (!ogImage && existsSync(join(process.cwd(), "public", "og", "tools", `${slug}.png`))) {
   ogImage = `/og/tools/${slug}.png`;
 }
-const category = getCategory(tool.category);
+const rawCategory = getCategory(tool.category);
+const category = rawCategory ? localizedCategory(locale, rawCategory) : undefined;
 const Icon = getIcon(tool.icon);
 
 const origin = (Astro.site ?? new URL(site.url)).origin;
@@ -247,15 +265,18 @@ const jsonLd = [
               </h2>
               <div class="mt-4 divide-y divide-line border-y border-line">
                 {
-                  relatedGuides.map((guide) => (
-                    <a
-                      href={href(`/guides/${guide.slug}/`)}
-                      class="block py-3.5 text-sm font-medium text-ink transition-colors hover:text-accent-strong"
-                    >
-                      {guide.title}
-                      <span class="ml-1 text-xs text-ink-muted">{guide.readingTime}</span>
-                    </a>
-                  ))
+                  relatedGuides.map((raw) => {
+                    const guide = localizedGuide(locale, raw);
+                    return (
+                      <a
+                        href={href(`/guides/${guide.slug}/`)}
+                        class="block py-3.5 text-sm font-medium text-ink transition-colors hover:text-accent-strong"
+                      >
+                        {guide.title}
+                        <span class="ml-1 text-xs text-ink-muted">{guide.readingTime}</span>
+                      </a>
+                    );
+                  })
                 }
               </div>
             </section>

@@ -18,3 +18,6 @@ pnpm-debug.log*
 .vscode/
 .DS_Store
 Thumbs.db
+
+# generated translation source dump (re-run scripts/extract-tool-copy.mjs)
+scripts/tool-copy-dump.txt

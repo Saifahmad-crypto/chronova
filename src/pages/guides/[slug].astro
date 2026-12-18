@@ -5,6 +5,10 @@ import ToolCard from "@/components/ToolCard.astro";
 import { guides, type Guide } from "@/data/guides";
 import { getTool } from "@/data/tools";
 import { site } from "@/data/site";
+import { localeFromPath, localePath, type Locale } from "@/i18n/config";
+import { localizedTool } from "@/i18n/tools";
+import { localizedGuide } from "@/i18n/content";
+import { t } from "@/i18n/strings";
 
 export function getStaticPaths() {
   return guides.map((guide) => ({
@@ -17,8 +21,10 @@ interface Props {
   guide: Guide;
 }
 
-const { guide } = Astro.props;
+const locale: Locale = localeFromPath(Astro.url.pathname);
+const guide = localizedGuide(locale, Astro.props.guide);
 const origin = (Astro.site ?? new URL(site.url)).origin;
+const href = (bare: string) => localePath(locale, bare);
 const relatedTools = guide.relatedTools
   .map((slug) => getTool(slug))
   .filter((tool): tool is NonNullable<typeof tool> => Boolean(tool));
@@ -37,7 +43,7 @@ const jsonLd = {
     name: site.name,
     logo: { "@type": "ImageObject", url: new URL("/icon1.png", origin).href },
   },
-  mainEntityOfPage: new URL(`/guides/${guide.slug}/`, origin).href,
+  mainEntityOfPage: new URL(href(`/guides/${guide.slug}/`), origin).href,
 };
 ---
 
@@ -51,8 +57,8 @@ const jsonLd = {
   <article class="container-page pt-10 sm:pt-14">
     <Breadcrumbs
       items={[
-        { label: "Home", href: "/" },
-        { label: "Guides", href: "/guides/" },
+        { label: t(locale, "crumb.home"), href: "/" },
+        { label: t(locale, "crumb.guides"), href: href("/guides/") },
         { label: guide.title },
       ]}
     />
@@ -60,14 +66,14 @@ const jsonLd = {
     <header class="mt-6 max-w-3xl">
       <p class="eyebrow">
         <span class="h-px w-5 bg-accent-line" aria-hidden="true"></span>
-        Guide
+        {t(locale, "guide.eyebrow")}
       </p>
       <h1 class="mt-3 text-balance text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
         {guide.title}
       </h1>
       <p class="mt-3 text-pretty text-base leading-relaxed text-ink-secondary">{guide.intro}</p>
       <p class="mt-3 text-xs text-ink-muted">
-        {guide.readingTime} · Updated {guide.updated}
+        {guide.readingTime} · {t(locale, "guide.updated", { date: guide.updated })}
       </p>
     </header>
 
@@ -94,7 +100,9 @@ const jsonLd = {
         }
 
         <section class="rounded-card border border-accent-line bg-accent-soft p-5" aria-labelledby="takeaways-heading">
-          <h2 id="takeaways-heading" class="text-base font-semibold text-accent-strong">Key takeaways</h2>
+          <h2 id="takeaways-heading" class="text-base font-semibold text-accent-strong">
+            {t(locale, "guide.keyTakeaways")}
+          </h2>
           <ul class="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ink-secondary">
             {guide.takeaways.map((item) => <li>{item}</li>)}
           </ul>
@@ -105,7 +113,7 @@ const jsonLd = {
         {
           guide.sections.length > 1 && (
             <nav class="panel" aria-label="On this page" data-toc>
-              <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">On this page</h2>
+              <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">{t(locale, "guide.onThisPage")}</h2>
               <ul class="mt-3 space-y-1 border-l border-line">
                 {guide.sections.map((section, index) => (
                   <li>
@@ -125,19 +133,22 @@ const jsonLd = {
         {
           relatedTools.length > 0 && (
             <div class="panel">
-              <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">Tools mentioned</h2>
+              <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">{t(locale, "guide.toolsMentioned")}</h2>
               <ul class="mt-3 space-y-1">
-                {relatedTools.map((tool) => (
-                  <li>
-                    <a
-                      href={tool.route}
-                      class="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
-                    >
-                      {tool.name}
-                      <span aria-hidden="true">→</span>
-                    </a>
-                  </li>
-                ))}
+                {relatedTools.map((tool) => {
+                  const copy = localizedTool(locale, tool.slug);
+                  return (
+                    <li>
+                      <a
+                        href={localePath(locale, tool.route)}
+                        class="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
+                      >
+                        {copy?.name ?? tool.name}
+                        <span aria-hidden="true">→</span>
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )
@@ -145,21 +156,27 @@ const jsonLd = {
         {
           otherGuides.length > 0 && (
             <div class="panel">
-              <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">More guides</h2>
+              <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">{t(locale, "guide.moreGuides")}</h2>
               <ul class="mt-3 space-y-1">
-                {otherGuides.map((item) => (
-                  <li>
-                    <a
-                      href={`/guides/${item.slug}/`}
-                      class="block rounded-md px-2 py-1.5 text-sm leading-snug text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
-                    >
-                      {item.title}
-                    </a>
-                  </li>
-                ))}
+                {otherGuides.map((item) => {
+                  const copy = localizedGuide(locale, item);
+                  return (
+                    <li>
+                      <a
+                        href={href(`/guides/${item.slug}/`)}
+                        class="block rounded-md px-2 py-1.5 text-sm leading-snug text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
+                      >
+                        {copy.title}
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
-              <a href="/guides/" class="mt-2 inline-block px-2 text-xs font-medium text-accent-strong underline-offset-4 hover:underline">
-                All guides
+              <a
+                href={href("/guides/")}
+                class="mt-2 inline-block px-2 text-xs font-medium text-accent-strong underline-offset-4 hover:underline"
+              >
+                {t(locale, "guide.allGuides")}
               </a>
             </div>
           )
@@ -172,10 +189,10 @@ const jsonLd = {
         <section class="mt-14 border-t border-line pt-8" aria-labelledby="guide-tools-heading">
           <div class="flex items-end justify-between gap-4">
             <h2 id="guide-tools-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
-              Try it with a tool
+              {t(locale, "guide.tryWithTool")}
             </h2>
-            <a href="/tools/" class="text-sm font-medium text-ink-secondary transition-colors hover:text-ink">
-              All tools
+            <a href={href("/tools/")} class="text-sm font-medium text-ink-secondary transition-colors hover:text-ink">
+              {t(locale, "tool.allTools")}
             </a>
           </div>
           <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -42,6 +42,79 @@ check("hi category page built", hiCat.includes('<html lang="hi">'));
 const hiGuide = read("hi/guides/ist-vs-utc-indian-standard-time/index.html");
 check("hi guide page built", hiGuide.includes('<html lang="hi">'));
 
+// ---------------------------------------------------------------------------
+// Phase 2: localized *content* (tool bodies, categories, guides, static pages)
+// ---------------------------------------------------------------------------
+
+// Hindi tool body (timers-clocks overlay)
+const hiAlarm = read("hi/alarm-clock/index.html");
+check("hi tool seoTitle localized", hiAlarm.includes("ऑनलाइन अलार्म क्लॉक"));
+check("hi tool intro localized", hiAlarm.includes("लाइव काउंटडाउन"));
+check("hi tool faq localized", hiAlarm.includes("क्या अलार्म टैब बंद करने पर भी चलेगा"));
+check("hi tool h1 not English", !hiAlarm.includes(">Alarm Clock<"));
+
+// Spanish tool body (personal-time overlay)
+const esWeekly = read("es/weekly-planner/index.html");
+check("es tool seoTitle localized", esWeekly.includes("Planificador semanal"));
+check("es tool intro localized", esWeekly.includes("bloques de tiempo"));
+check("es tool faq localized", esWeekly.includes("¿Cómo se manejan los solapamientos"));
+check("es tool h1 not English", !esWeekly.includes(">Weekly Planner<"));
+
+// Spanish tool body from a second category (developer-tools overlay)
+const esUnix = read("es/unix-timestamp-converter/index.html");
+check("es developer tool localized", esUnix.includes("Convierte entre timestamps Unix"));
+
+// Hindi category page (content overlay via categories.ts)
+const hiWorldTime = read("hi/categories/world-time/index.html");
+check("hi category h1 localized", hiWorldTime.includes("वर्ल्ड टाइम और टाइमज़ोन"));
+check("hi category h1 not English", !hiWorldTime.includes("World Time &amp; Timezones"));
+
+// Guides hub (strings overlay)
+const hiGuidesHub = read("hi/guides/index.html");
+check("hi guides hub h1", hiGuidesHub.includes("समय, आसान शब्दों में"));
+const esGuidesHub = read("es/guides/index.html");
+check("es guides hub h1", esGuidesHub.includes("El tiempo, explicado"));
+
+// Guide detail body (guides.ts overlay) — localized title must replace the English h1;
+// the English title may still appear inside search-index haystacks (cross-language matching).
+check("hi guide body localized", hiGuide.includes("IST बनाम UTC: भारतीय मानक समय को समझना"));
+check("hi guide h1 not English", !/<h1[^>]*>\s*Understanding Indian Standard Time\s*<\/h1>/.test(hiGuide));
+check("hi guide takeaways localized", hiGuide.includes("मुख्य बातें"));
+const esGuide = read("es/guides/unix-timestamps-explained/index.html");
+check(
+  "es guide body localized",
+  esGuide.includes("Marcas de tiempo Unix explicadas (segundos, milisegundos y zonas horarias)"),
+);
+check(
+  "es guide h1 not English",
+  !/<h1[^>]*>\s*Unix Timestamps Explained[^<]*<\/h1>/.test(esGuide),
+);
+check("es guide takeaways localized", esGuide.includes("Ideas clave"));
+
+// Static legal pages (strings overlay)
+const hiPrivacy = read("hi/privacy/index.html");
+check("hi privacy localized", hiPrivacy.includes("गोपनीयता नीति"));
+check("hi privacy not English", !hiPrivacy.includes(">Privacy Policy<"));
+const esTerms = read("es/terms/index.html");
+check("es terms localized", !esTerms.includes(">Terms of Use<"));
+const hiContact = read("hi/contact/index.html");
+check("hi contact localized", !hiContact.includes(">Get in touch<"));
+const esAbout = read("es/about/index.html");
+check("es about localized", !esAbout.includes("The tools shouldn't be."));
+
+// Audience collection pages (strings overlay)
+const esFreelancers = read("es/tools/for-freelancers/index.html");
+check("es collection localized", esFreelancers.includes("Herramientas para freelancers"));
+check("es collection eyebrow", esFreelancers.includes("Colecciones"));
+const hiStudents = read("hi/tools/for-students/index.html");
+check("hi collection localized", hiStudents.includes("छात्रों के लिए टूल्स"));
+check("hi collection not English", !hiStudents.includes(">Tools for Students<"));
+
+// 404 page builds with the English strings (static404.html, always locale en)
+const notFound = read("404.html");
+check("404 built", notFound.includes("This page slipped out of time."));
+check("404 view count dynamic", notFound.includes("View all 82"));
+
 let failed = 0;
 for (const [ok, name, detail] of checks) {
   if (!ok) {

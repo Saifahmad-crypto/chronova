@@ -4,6 +4,7 @@ import { categories } from "@/data/categories";
 import { guides } from "@/data/guides";
 import { localeFromPath, localePath, type Locale } from "@/i18n/config";
 import { localizedTool } from "@/i18n/tools";
+import { localizedCategory, localizedGuide } from "@/i18n/content";
 import { t } from "@/i18n/strings";
 
 interface Props {
@@ -91,16 +92,19 @@ const linkLabel = (link: NavLink): string => {
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">{t(locale, "footer.browseByCategory")}</h2>
         <ul class="mt-4 flex flex-wrap gap-x-4 gap-y-2">
           {
-            categories.map((category) => (
-              <li>
-                <a
-                  href={localePath(locale, `/categories/${category.slug}/`)}
-                  class="text-sm text-ink-secondary transition-colors hover:text-ink"
-                >
-                  {category.name}
-                </a>
-              </li>
-            ))
+            categories.map((raw) => {
+              const category = localizedCategory(locale, raw);
+              return (
+                <li>
+                  <a
+                    href={localePath(locale, `/categories/${category.slug}/`)}
+                    class="text-sm text-ink-secondary transition-colors hover:text-ink"
+                  >
+                    {category.name}
+                  </a>
+                </li>
+              );
+            })
           }
         </ul>
       </nav>
@@ -109,16 +113,19 @@ const linkLabel = (link: NavLink): string => {
         <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">{t(locale, "footer.guides")}</h2>
         <ul class="mt-4 space-y-2">
           {
-            guides.slice(0, 5).map((guide) => (
-              <li>
-                <a
-                  href={localePath(locale, `/guides/${guide.slug}/`)}
-                  class="text-sm text-ink-secondary transition-colors hover:text-ink"
-                >
-                  {guide.title}
-                </a>
-              </li>
-            ))
+            guides.slice(0, 5).map((raw) => {
+              const guide = localizedGuide(locale, raw);
+              return (
+                <li>
+                  <a
+                    href={localePath(locale, `/guides/${guide.slug}/`)}
+                    class="text-sm text-ink-secondary transition-colors hover:text-ink"
+                  >
+                    {guide.title}
+                  </a>
+                </li>
+              );
+            })
           }
           <li>
             <a

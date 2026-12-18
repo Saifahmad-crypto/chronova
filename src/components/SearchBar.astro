@@ -4,6 +4,7 @@ import { tools } from "@/data/tools";
 import { categories } from "@/data/categories";
 import { localeFromPath, localePath, type Locale } from "@/i18n/config";
 import { localizedTool } from "@/i18n/tools";
+import { localizedCategory } from "@/i18n/content";
 import { t } from "@/i18n/strings";
 
 interface Props {
@@ -23,7 +24,9 @@ const {
 
 const locale: Locale = localeFromPath(Astro.url.pathname);
 
-const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
+const categoryNames = new Map(
+  categories.map((category) => [category.slug, localizedCategory(locale, category).name]),
+);
 
 const index = tools.map((tool) => {
   const copy = localizedTool(locale, tool.slug);

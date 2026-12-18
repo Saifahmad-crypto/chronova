@@ -5,12 +5,15 @@ import { categories } from "@/data/categories";
 import { guides } from "@/data/guides";
 import { localeFromPath, localePath, type Locale } from "@/i18n/config";
 import { localizedTool } from "@/i18n/tools";
+import { localizedCategory, localizedGuide } from "@/i18n/content";
 import { t } from "@/i18n/strings";
 
 const locale: Locale = localeFromPath(Astro.url.pathname);
 const href = (bare: string) => localePath(locale, bare);
 
-const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
+const categoryNames = new Map(
+  categories.map((category) => [category.slug, localizedCategory(locale, category).name]),
+);
 
 const index = [
   ...tools.map((tool) => {
@@ -31,14 +34,20 @@ const index = [
     };
   }),
   // Guides are searchable alongside tools; the palette links straight to them.
-  ...guides.map((guide) => ({
-    href: href(`/guides/${guide.slug}/`),
-    name: guide.title,
-    summary: guide.description.length > 130 ? `${guide.description.slice(0, 127)}…` : guide.description,
-    category: t(locale, "palette.guideCategory"),
-    haystack: [guide.title, guide.description, "guide how to explained"].join(" ").toLowerCase(),
-    featured: false,
-  })),
+  ...guides.map((raw) => {
+    const guide = localizedGuide(locale, raw);
+    return {
+      href: href(`/guides/${guide.slug}/`),
+      name: guide.title,
+      summary: guide.description.length > 130 ? `${guide.description.slice(0, 127)}…` : guide.description,
+      category: t(locale, "palette.guideCategory"),
+      // English title/description stay in the haystack for cross-language matches.
+      haystack: [guide.title, guide.description, raw.title, raw.description, "guide how to explained"]
+        .join(" ")
+        .toLowerCase(),
+      featured: false,
+    };
+  }),
 ];
 
 // Client script strings + locale (bundled scripts can't read Astro.url).

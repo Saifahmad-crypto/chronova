@@ -4,45 +4,47 @@ import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import SocialLinks from "@/components/SocialLinks.astro";
 import { creator } from "@/data/creator";
 import { Mail, MessageCircle, Bug, Lightbulb } from "@lucide/astro";
+import { localeFromPath, type Locale } from "@/i18n/config";
+import { t } from "@/i18n/strings";
+
+const locale: Locale = localeFromPath(Astro.url.pathname);
 
 const reasonCards = [
   {
     icon: Bug,
-    title: "Report a bug",
-    body: "Something not calculating correctly or a button not responding? Tell me what happened and I'll fix it.",
+    title: t(locale, "contact.reason1Title"),
+    body: t(locale, "contact.reason1Body"),
   },
   {
     icon: Lightbulb,
-    title: "Suggest a tool",
-    body: "Have an idea for a time or date utility that would make your day easier? I'd love to hear it.",
+    title: t(locale, "contact.reason2Title"),
+    body: t(locale, "contact.reason2Body"),
   },
   {
     icon: MessageCircle,
-    title: "General questions",
-    body: "Feedback, collaboration, or anything else — email is the fastest way to reach me.",
+    title: t(locale, "contact.reason3Title"),
+    body: t(locale, "contact.reason3Body"),
   },
 ];
 ---
 
 <BaseLayout
-  title="Contact"
-  description="Get in touch with Saif Ahmad, the creator of Chronova, by email or social media for bug reports, tool ideas, and questions."
+  title={t(locale, "contact.title")}
+  description={t(locale, "contact.metaDesc")}
 >
   <div class="container-narrow pt-10 sm:pt-14">
-    <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Contact" }]} />
+    <Breadcrumbs items={[{ label: t(locale, "crumb.home"), href: "/" }, { label: t(locale, "nav.contact") }]} />
 
     <div class="mt-6">
       <p class="eyebrow">
         <span class="h-px w-5 bg-accent-line" aria-hidden="true"></span>
-        Contact
+        {t(locale, "contact.eyebrow")}
       </p>
       <h1 class="mt-3 text-balance text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-[40px] sm:leading-[1.1]">
-        Get in touch
+        {t(locale, "contact.h1")}
       </h1>
       <p class="mt-4 max-w-xl text-pretty text-[17px] leading-relaxed text-ink-secondary">
-        Chronova is built and maintained by {creator.name}. Whether you spotted a bug, have
-        an idea for a new tool, or just want to say hello — drop me an email and I'll get
-        back to you.
+        {t(locale, "contact.intro", { name: creator.name })}
       </p>
     </div>
 
@@ -57,7 +59,7 @@ const reasonCards = [
           </span>
           <div class="min-w-0">
             <h2 id="email-heading" class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-              Email
+              {t(locale, "contact.emailHeading")}
             </h2>
             <a
               href={`mailto:${creator.email}`}
@@ -69,18 +71,17 @@ const reasonCards = [
         </div>
         <a href={`mailto:${creator.email}`} class="btn-primary inline-flex shrink-0 items-center gap-2">
           <Mail class="size-4" aria-hidden="true" />
-          Send email
+          {t(locale, "contact.sendEmail")}
         </a>
       </div>
       <p class="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-ink-muted">
-        I usually reply within 1–2 working days. No contact form, no data collection — your
-        message goes straight to my inbox.
+        {t(locale, "contact.emailNote")}
       </p>
     </section>
 
     <section class="mt-10" aria-labelledby="reasons-heading">
       <h2 id="reasons-heading" class="text-sm font-semibold uppercase tracking-[0.12em] text-ink-muted">
-        What to reach out about
+        {t(locale, "contact.reasonsHeading")}
       </h2>
       <div class="mt-4 grid gap-4 sm:grid-cols-3">
         {
@@ -103,14 +104,13 @@ const reasonCards = [
     <section class="card mt-10 p-6 sm:p-7" aria-labelledby="socials-heading">
       <p class="eyebrow">
         <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
-        Elsewhere
+        {t(locale, "contact.elsewhereEyebrow")}
       </p>
       <h2 id="socials-heading" class="mt-2.5 text-lg font-semibold tracking-[-0.015em] text-ink">
-        Find {creator.name} online
+        {t(locale, "contact.findOnline", { name: creator.name })}
       </h2>
       <p class="mt-2 max-w-xl text-sm leading-relaxed text-ink-secondary">
-        Prefer social media or want to see what I'm working on? Connect with me on any of
-        these platforms.
+        {t(locale, "contact.socialBody")}
       </p>
       <SocialLinks class="mt-4" />
     </section>

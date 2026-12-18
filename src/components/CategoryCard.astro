@@ -3,15 +3,23 @@ import { ArrowUpRight } from "@lucide/astro";
 import { getIcon } from "@/lib/icons";
 import { toolsInCategory } from "@/data/tools";
 import type { Category } from "@/data/categories";
+import { localeFromPath, localePath } from "@/i18n/config";
+import { localizedCategory } from "@/i18n/content";
+import { t } from "@/i18n/strings";
 
 interface Props {
   category: Category;
 }
 
-const { category } = Astro.props;
+const locale = localeFromPath(Astro.url.pathname);
+const { category: rawCategory } = Astro.props;
+const category = localizedCategory(locale, rawCategory);
 const Icon = getIcon(category.icon);
 const count = toolsInCategory(category.slug).length;
-const countLabel = count === 0 ? "Coming soon" : `${count} ${count === 1 ? "tool" : "tools"}`;
+const countLabel =
+  count === 0
+    ? t(locale, "cat.comingSoon")
+    : t(locale, "tool.toolsInCategory", { count });
 ---
 
 <article class="card-interactive group relative flex h-full flex-col p-5">
@@ -29,7 +37,7 @@ const countLabel = count === 0 ? "Coming soon" : `${count} ${count === 1 ? "tool
 
   <h3 class="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-ink">
     <a
-      href={`/categories/${category.slug}/`}
+      href={localePath(locale, `/categories/${category.slug}/`)}
       class="after:absolute after:inset-0 focus-visible:outline-none"
     >
       {category.name}

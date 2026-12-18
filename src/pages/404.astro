@@ -3,57 +3,67 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import SearchBar from "@/components/SearchBar.astro";
 import { tools } from "@/data/tools";
 import { categories } from "@/data/categories";
+import { localeFromPath, localePath, type Locale } from "@/i18n/config";
+import { localizedTool } from "@/i18n/tools";
+import { localizedCategory } from "@/i18n/content";
+import { t } from "@/i18n/strings";
 
-const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
+const locale: Locale = localeFromPath(Astro.url.pathname);
+const href = (bare: string) => localePath(locale, bare);
+
+const categoryNames = new Map(
+  categories.map((category) => [category.slug, localizedCategory(locale, category).name]),
+);
 const popular = tools.filter((tool) => tool.featured).slice(0, 6);
-const recentIndex = tools.map((tool) => ({
-  href: tool.route,
-  name: tool.name,
-  summary: tool.summary,
-  category: categoryNames.get(tool.category) ?? "Tool",
-}));
+const recentIndex = tools.map((tool) => {
+  const copy = localizedTool(locale, tool.slug);
+  return {
+    href: href(tool.route),
+    name: copy?.name ?? tool.name,
+    summary: copy?.summary ?? tool.summary,
+    category: categoryNames.get(tool.category) ?? t(locale, "palette.toolCategory"),
+  };
+});
 ---
 
 <BaseLayout
-  title="Page not found"
-  description="The page you were looking for doesn't exist."
+  title={t(locale, "notfound.title")}
+  description={t(locale, "notfound.metaDesc")}
   noindex
 >
   <section class="container-page flex flex-col items-center py-20 text-center sm:py-28">
     <p class="eyebrow justify-center">
       <span class="h-px w-5 bg-accent-line" aria-hidden="true"></span>
-      Error 404
+      {t(locale, "notfound.eyebrow")}
     </p>
     <h1 class="mt-4 text-4xl font-semibold tracking-[-0.04em] text-ink sm:text-5xl">
-      This page slipped out of time.
+      {t(locale, "notfound.h1")}
     </h1>
     <p class="mt-4 max-w-md text-pretty text-[15px] leading-relaxed text-ink-secondary">
-      The page you're looking for doesn't exist or may have moved. Search for a tool, or jump
-      straight to one below.
+      {t(locale, "notfound.sub")}
     </p>
 
     <div class="mt-8 w-full max-w-lg text-left">
       <SearchBar
         id="not-found-search"
         size="lg"
-        placeholder="Search tools — world clock, timer, age calculator..."
+        placeholder={t(locale, "notfound.searchPlaceholder")}
       />
       <p class="mt-2 text-center text-xs text-ink-muted">
-        Or press <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd> anywhere to open the command
-        palette.
+        {t(locale, "notfound.orPress")} <kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd> {t(locale, "notfound.paletteRest")}
       </p>
     </div>
 
     <div class="mt-8 flex flex-wrap justify-center gap-3">
-      <a href="/" class="btn-primary">Back to home</a>
-      <a href="/tools/" class="btn-secondary">Browse all tools</a>
+      <a href={href("/")} class="btn-primary">{t(locale, "notfound.backHome")}</a>
+      <a href={href("/tools/")} class="btn-secondary">{t(locale, "home.browseAll")}</a>
     </div>
   </section>
 
   <section class="container-page pb-6" data-recent-section hidden aria-labelledby="notfound-recent">
     <div class="mx-auto max-w-4xl">
       <h2 id="notfound-recent" class="text-base font-semibold tracking-[-0.01em] text-ink">
-        Recently used tools
+        {t(locale, "notfound.recentHeading")}
       </h2>
       <div class="mt-3 grid gap-3 sm:grid-cols-2" data-recent-list></div>
       <script type="application/json" data-recent-index set:html={JSON.stringify(recentIndex)}></script>
@@ -64,30 +74,33 @@ const recentIndex = tools.map((tool) => ({
     <div class="mx-auto max-w-4xl">
       <div class="flex items-end justify-between gap-4">
         <h2 id="notfound-popular" class="text-base font-semibold tracking-[-0.01em] text-ink">
-          Popular tools
+          {t(locale, "palette.popular")}
         </h2>
-        <a href="/tools/" class="text-sm font-medium text-ink-secondary transition-colors hover:text-ink">
-          View all 50
+        <a href={href("/tools/")} class="text-sm font-medium text-ink-secondary transition-colors hover:text-ink">
+          {t(locale, "notfound.viewAll", { count: tools.length })}
         </a>
       </div>
       <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {
-          popular.map((tool) => (
-            <a
-              href={tool.route}
-              class="card-interactive group flex flex-col p-4 focus-visible:outline-none"
-            >
-              <span class="text-sm font-semibold text-ink group-hover:text-accent-strong">
-                {tool.name}
-              </span>
-              <span class="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
-                {tool.summary}
-              </span>
-              <span class="mt-3 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">
-                {categoryNames.get(tool.category) ?? "Tool"}
-              </span>
-            </a>
-          ))
+          popular.map((raw) => {
+            const tool = localizedTool(locale, raw.slug) ?? raw;
+            return (
+              <a
+                href={href(raw.route)}
+                class="card-interactive group flex flex-col p-4 focus-visible:outline-none"
+              >
+                <span class="text-sm font-semibold text-ink group-hover:text-accent-strong">
+                  {tool.name}
+                </span>
+                <span class="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
+                  {tool.summary}
+                </span>
+                <span class="mt-3 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">
+                  {categoryNames.get(raw.category) ?? t(locale, "palette.toolCategory")}
+                </span>
+              </a>
+            );
+          })
         }
       </div>
     </div>

@@ -3,6 +3,10 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import ToolCard from "@/components/ToolCard.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import { getTool } from "@/data/tools";
+import { localeFromPath, type Locale } from "@/i18n/config";
+import { t } from "@/i18n/strings";
+
+const locale: Locale = localeFromPath(Astro.url.pathname);
 
 const collectionSlug = "for-freelancers";
 const toolSlugs = [
@@ -16,8 +20,8 @@ const toolSlugs = [
 const collectionTools = toolSlugs.map((slug) => getTool(slug)).filter(
   (tool): tool is NonNullable<typeof tool> => Boolean(tool),
 );
-const title = "Tools for Freelancers";
-const description = "Track billable hours, invoice-ready meeting costs, project dates, and age milestones — all private, local, and free.";
+const title = t(locale, "collection.freelancersTitle");
+const description = t(locale, "collection.freelancersDesc");
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -32,15 +36,15 @@ const jsonLd = {
 <BaseLayout title={title} description={description} path="/tools/for-freelancers/" jsonLd={jsonLd}>
   <div class="container-page pt-10 sm:pt-14">
     <Breadcrumbs items={[
-      { label: "Home", href: "/" },
-      { label: "Tools", href: "/tools" },
+      { label: t(locale, "crumb.home"), href: "/" },
+      { label: t(locale, "crumb.tools"), href: "/tools" },
       { label: title },
     ]} />
 
     <div class="mt-6 max-w-2xl">
       <p class="eyebrow">
         <span class="h-px w-5 bg-accent-line" aria-hidden="true"></span>
-        Collections
+        {t(locale, "collection.eyebrow")}
       </p>
       <h1 class="mt-3 text-balance text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
         {title}
@@ -61,7 +65,7 @@ const jsonLd = {
         }
       </div>
       <p class="mt-6 text-xs text-ink-muted">
-        All calculations run in your browser. Nothing is saved unless you choose to, and nothing leaves your device.
+        {t(locale, "collection.footnote")}
       </p>
     </section>
   </div>

@@ -10,13 +10,16 @@ import { site } from "@/data/site";
 import { categories } from "@/data/categories";
 import { tools } from "@/data/tools";
 import { localeFromPath, type Locale } from "@/i18n/config";
+import { localizedCategory } from "@/i18n/content";
 import { t } from "@/i18n/strings";
 
 const locale: Locale = localeFromPath(Astro.url.pathname);
 
 const popularTools = tools.filter((tool) => tool.featured).slice(0, 6);
 
-const categoryShort = new Map(categories.map((category) => [category.slug, category.shortName]));
+const categoryShort = new Map(
+  categories.map((category) => [category.slug, localizedCategory(locale, category).shortName]),
+);
 const recentIndex = tools.map((tool) => ({
   href: tool.route,
   name: tool.name,

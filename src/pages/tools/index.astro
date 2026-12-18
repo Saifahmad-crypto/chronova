@@ -7,11 +7,13 @@ import { tools } from "@/data/tools";
 import { categories } from "@/data/categories";
 import { localeFromPath, localePath, type Locale } from "@/i18n/config";
 import { localizedTool } from "@/i18n/tools";
+import { localizedCategory } from "@/i18n/content";
 import { t } from "@/i18n/strings";
 
 const locale: Locale = localeFromPath(Astro.url.pathname);
 const categoryCount = new Set(tools.map((tool) => tool.category)).size;
-const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
+const localizedCategories = categories.map((category) => localizedCategory(locale, category));
+const categoryNames = new Map(localizedCategories.map((category) => [category.slug, category.name]));
 
 const sortedTools = [...tools].sort((a, b) => {
   const featuredDelta = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
@@ -19,7 +21,7 @@ const sortedTools = [...tools].sort((a, b) => {
   return a.name.localeCompare(b.name);
 });
 
-const usedCategories = categories
+const usedCategories = localizedCategories
   .map((category) => ({
     ...category,
     count: tools.filter((tool) => tool.category === category.slug).length,

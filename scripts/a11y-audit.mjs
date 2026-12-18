@@ -36,6 +36,9 @@ const axeSource = readFileSync(AXE_PATH, "utf8");
 const chromePath = findChrome();
 const browser = await chromium.launch(chromePath ? { executablePath: chromePath, headless: true } : { headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+// Honor reduced motion so scroll-reveal elements are fully visible before axe
+// scans them (avoids contrast false positives mid fade-in).
+await page.emulateMedia({ reducedMotion: "reduce" });
 
 // Discover every internal route from the tools index and homepage.
 const routes = new Set([
