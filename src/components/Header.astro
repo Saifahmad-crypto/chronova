@@ -286,6 +286,7 @@ function isActive(href: string): boolean {
     serializeBackup,
   } from "../lib/backup";
   import { downloadTextFile } from "../lib/ics";
+  import { trapFocus } from "../lib/focus-trap";
   import { showToast } from "../lib/tool-ui";
 
   const initHeader = () => {
@@ -352,7 +353,15 @@ function isActive(href: string): boolean {
       closeIcon?.classList.add("hidden");
     };
 
+    let releasePrefsTrap: (() => void) | null = null;
+    keys.signal.addEventListener("abort", () => {
+      releasePrefsTrap?.();
+      releasePrefsTrap = null;
+    });
+
     const closePrefs = () => {
+      releasePrefsTrap?.();
+      releasePrefsTrap = null;
       setExpanded(prefsPanel, false);
       prefsToggle?.setAttribute("aria-expanded", "false");
     };
@@ -380,6 +389,14 @@ function isActive(href: string): boolean {
       closeMenu();
       setExpanded(prefsPanel, true);
       prefsToggle.setAttribute("aria-expanded", "true");
+      if (prefsPanel) {
+        releasePrefsTrap = trapFocus(prefsPanel);
+        // Move focus into the panel so keyboard users start inside it.
+        const firstFocusable = prefsPanel.querySelector<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+        );
+        (firstFocusable ?? prefsPanel).focus();
+      }
     });
 
     header.querySelector("[data-prefs-close]")?.addEventListener("click", () => {

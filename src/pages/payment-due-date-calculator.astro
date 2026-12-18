@@ -1,0 +1,155 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="payment-due-date-calculator"
+  seoTitle="Payment Due Date Calculator — Net 15, Net 30, Net 60 Terms"
+  seoDescription="Calculate invoice due dates from net payment terms with optional weekend and holiday rolling. See calendar days, due date and adjusted due date."
+  intro="Work out when an invoice is due from its issue date and payment terms — Net 10, 15, 30, 45, 60 or 90. Optionally skip weekends and holidays so the due date rolls to the next business day."
+  howTo={[
+    "Enter the invoice or due-from date.",
+    "Pick the payment terms (Net 30 is standard).",
+    "Choose whether to roll the date past weekends and holidays.",
+    "Read the due date and the adjusted due date.",
+  ]}
+  faqs={[
+    {
+      question: "What does Net 30 mean?",
+      answer: "Net 30 means payment is due 30 calendar days after the invoice date. Net 15 and Net 60 work the same way with 15 and 60 days.",
+    },
+    {
+      question: "What does 'roll forward' do?",
+      answer: "If the raw due date lands on a weekend or a listed holiday, the due date moves forward to the next business day.",
+    },
+    {
+      question: "Can I add my own holidays?",
+      answer: "Yes — paste dates as YYYY-MM-DD, one per line, and they'll be treated as non-business days.",
+    },
+  ]}
+  related={["business-days-calculator", "add-days", "date-calculator"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div>
+        <label for="dd-invoice" class="field-label">Invoice date</label>
+        <input id="dd-invoice" type="date" class="input" />
+      </div>
+      <div>
+        <label for="dd-terms" class="field-label">Payment terms</label>
+        <select id="dd-terms" class="input">
+          <option value="10">Net 10</option>
+          <option value="15">Net 15</option>
+          <option value="30" selected>Net 30</option>
+          <option value="45">Net 45</option>
+          <option value="60">Net 60</option>
+          <option value="90">Net 90</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </div>
+      <div id="dd-custom-wrap" class="hidden">
+        <label for="dd-custom" class="field-label">Custom days</label>
+        <input id="dd-custom" type="number" class="input tabular-nums" min="1" max="365" value="45" />
+      </div>
+    </div>
+
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      <label class="flex cursor-pointer items-center gap-2 text-sm text-ink">
+        <input id="dd-weekends" type="checkbox" class="size-4 accent-[var(--color-accent)]" checked />
+        Skip weekends when landing on the due date
+      </label>
+      <label class="flex cursor-pointer items-center gap-2 text-sm text-ink">
+        <input id="dd-roll" type="checkbox" class="size-4 accent-[var(--color-accent)]" checked />
+        Roll forward to the next business day
+      </label>
+    </div>
+
+    <div class="mt-4">
+      <label for="dd-holidays" class="field-label">Holidays (optional, one YYYY-MM-DD per line)</label>
+      <textarea id="dd-holidays" class="input min-h-24 font-mono text-xs" placeholder="2026-12-25&#10;2027-01-01"></textarea>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Result">
+    <div class="result-box">
+      <p class="result-label">Due date</p>
+      <p id="dd-out" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl">--</p>
+      <p id="dd-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
+      <div class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <p class="result-label">Raw due date</p>
+          <p id="dd-raw" class="mt-1 text-sm font-medium text-ink tabular-nums"></p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">Calendar days</p>
+          <p id="dd-days" class="mt-1 text-sm font-medium text-ink tabular-nums"></p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">Rolled?</p>
+          <p id="dd-rolled" class="mt-1 text-sm font-medium text-ink tabular-nums"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { computeDueDate, type DueDateOptions } from "../lib/due-date";
+  import { formatCivilDate, parseISODate } from "../lib/date-math";
+  import { byId, localISODate, setText } from "../lib/tool-ui";
+
+  const invoiceInput = byId<HTMLInputElement>("dd-invoice");
+  const termsSelect = byId<HTMLSelectElement>("dd-terms");
+  const customWrap = byId("dd-custom-wrap");
+  const customInput = byId<HTMLInputElement>("dd-custom");
+  const weekendsInput = byId<HTMLInputElement>("dd-weekends");
+  const rollInput = byId<HTMLInputElement>("dd-roll");
+  const holidaysInput = byId<HTMLTextAreaElement>("dd-holidays");
+
+  function readHolidays(): string[] {
+    return (holidaysInput?.value ?? "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => /^\d{4}-\d{2}-\d{2}$/.test(line));
+  }
+
+  function calculate() {
+    const invoice = parseISODate(invoiceInput?.value ?? "");
+    if (!invoice) return;
+
+    const rawTerms = termsSelect?.value ?? "30";
+    const terms =
+      rawTerms === "custom" ? Math.max(1, Math.min(365, Number(customInput?.value ?? 30))) : Number(rawTerms);
+
+    const options: DueDateOptions = {
+      skipWeekends: weekendsInput?.checked ?? true,
+      rollForward: rollInput?.checked ?? true,
+      holidays: readHolidays(),
+    };
+
+    const result = computeDueDate(invoice, terms, options);
+    const fmt = (parts: Parameters<typeof formatCivilDate>[0]) =>
+      formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+    setText(byId("dd-out"), fmt(result.effective));
+    setText(
+      byId("dd-lead"),
+      `Net ${terms} from ${fmt(invoice)} — payment is due ${fmt(result.effective)}${result.rolled ? " (rolled to the next business day)" : ""}.`,
+    );
+    setText(byId("dd-raw"), fmt(result.due));
+    setText(byId("dd-days"), `${result.calendarDays} days`);
+    setText(byId("dd-rolled"), result.rolled ? "Yes" : "No");
+  }
+
+  termsSelect?.addEventListener("change", () => {
+    if (customWrap) customWrap.hidden = termsSelect?.value !== "custom";
+    calculate();
+  });
+  [invoiceInput, customInput, weekendsInput, rollInput, holidaysInput].forEach((el) => {
+    el?.addEventListener("input", calculate);
+    el?.addEventListener("change", calculate);
+  });
+
+  if (invoiceInput && !invoiceInput.value) invoiceInput.value = localISODate();
+  calculate();
+</script>

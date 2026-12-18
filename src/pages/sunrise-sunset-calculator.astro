@@ -1,0 +1,149 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { cities } from "@/lib/cities";
+
+const sunCities = cities.filter((c) => typeof c.lat === "number" && typeof c.lon === "number");
+---
+
+<ToolLayout
+  slug="sunrise-sunset-calculator"
+  seoTitle="Sunrise & Sunset Calculator — Sun Times for Any City"
+  seoDescription="Find sunrise, sunset, day length and civil twilight for any city and date. Fully offline NOAA calculation, accurate to about a minute."
+  intro="Get sunrise, sunset and day length for any city on any date — plus the times the sun crosses the horizon, calculated offline with the NOAA sunrise equation. Great for photography, runs and scheduling outdoor time."
+  howTo={[
+    "Pick a city from the list.",
+    "Choose a date — it defaults to today.",
+    "Read sunrise, sunset and day length in the city's local time.",
+  ]}
+  faqs={[
+    {
+      question: "How accurate are these times?",
+      answer:
+        "The NOAA approximation is accurate to roughly a minute for most populated latitudes. Atmospheric conditions can shift the visible sunrise slightly.",
+    },
+    {
+      question: "Why does the sun not rise in winter?",
+      answer:
+        "Near the poles the sun can stay below the horizon all day (polar night) or above it all day (midnight sun). The result labels these cases explicitly.",
+    },
+    {
+      question: "Does this need an internet connection?",
+      answer: "No — the calculation runs entirely in your browser using the city's coordinates.",
+    },
+  ]}
+  related={["day-night-clock", "world-clock", "sunrise-sunset-calculator"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="ss-city" class="field-label">City</label>
+        <select id="ss-city" class="input">
+          {sunCities.map((city) => (
+            <option value={city.id}>
+              {city.city}, {city.country}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label for="ss-date" class="field-label">Date</label>
+        <input id="ss-date" type="date" class="input" />
+      </div>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Result">
+    <div class="result-box">
+      <p class="result-label">Sun times</p>
+      <p id="ss-city-label" class="mt-2 text-[15px] text-ink-secondary"></p>
+      <div class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="result-stat">
+          <p class="result-label">Sunrise</p>
+          <p id="ss-sunrise" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--:--</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">Sunset</p>
+          <p id="ss-sunset" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--:--</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">Day length</p>
+          <p id="ss-length" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--</p>
+        </div>
+      </div>
+      <p id="ss-note" class="mt-4 text-sm text-ink-secondary" hidden></p>
+      <p id="ss-window" class="mt-3 text-sm text-ink-secondary"></p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { cities } from "../lib/cities";
+  import { dayLengthMinutes, getSunTimesUtc, utcMinutesToDate } from "../lib/sun";
+  import { byId, localISODate, setText } from "../lib/tool-ui";
+
+  const citySelect = byId<HTMLSelectElement>("ss-city");
+  const dateInput = byId<HTMLInputElement>("ss-date");
+  const cityLabel = byId("ss-city-label");
+  const sunriseEl = byId("ss-sunrise");
+  const sunsetEl = byId("ss-sunset");
+  const lengthEl = byId("ss-length");
+  const noteEl = byId("ss-note");
+  const windowEl = byId("ss-window");
+
+  function formatInZone(date: Date, timeZone: string): string {
+    return new Intl.DateTimeFormat([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone,
+    }).format(date);
+  }
+
+  function calculate() {
+    const city = cities.find((c) => c.id === citySelect?.value);
+    if (!city || typeof city.lat !== "number" || typeof city.lon !== "number" || !dateInput?.value) return;
+
+    const [year, month, day] = dateInput.value.split("-").map(Number);
+    const times = getSunTimesUtc(year, month, day, city.lat, city.lon);
+
+    setText(cityLabel, `${city.city}, ${city.country} — ${dateInput.value}`);
+
+    if (times.kind !== "normal" || times.sunriseUtcMinutes === null || times.sunsetUtcMinutes === null) {
+      setText(sunriseEl, "—");
+      setText(sunsetEl, "—");
+      setText(lengthEl, "—");
+      if (noteEl) {
+        noteEl.hidden = false;
+        noteEl.textContent =
+          times.kind === "polar-day"
+            ? "Midnight sun — the sun stays above the horizon all day."
+            : "Polar night — the sun stays below the horizon all day.";
+      }
+      if (windowEl) windowEl.textContent = "";
+      return;
+    }
+
+    if (noteEl) noteEl.hidden = true;
+    const sunrise = utcMinutesToDate(year, month, day, times.sunriseUtcMinutes);
+    const sunset = utcMinutesToDate(year, month, day, times.sunsetUtcMinutes);
+    setText(sunriseEl, formatInZone(sunrise, city.timeZone));
+    setText(sunsetEl, formatInZone(sunset, city.timeZone));
+
+    const minutes = dayLengthMinutes(times);
+    if (minutes !== null) {
+      setText(lengthEl, `${Math.floor(minutes / 60)}h ${minutes % 60}m`);
+    }
+
+    // Golden hour: first & last hour of daylight.
+    const goldenStart = new Date(sunrise.getTime() + 60 * 60_000);
+    const goldenEnd = new Date(sunset.getTime() - 60 * 60_000);
+    if (windowEl) {
+      windowEl.textContent = `Golden hour: ${formatInZone(goldenStart, city.timeZone)}–${formatInZone(goldenEnd, city.timeZone)} local (approx.)`;
+    }
+  }
+
+  citySelect?.addEventListener("change", calculate);
+  dateInput?.addEventListener("change", calculate);
+  if (dateInput && !dateInput.value) dateInput.value = localISODate();
+  calculate();
+</script>

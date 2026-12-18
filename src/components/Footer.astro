@@ -1,7 +1,15 @@
 ---
 import { site, footerColumns } from "@/data/site";
+import { categories } from "@/data/categories";
+import { guides } from "@/data/guides";
 
 const year = new Date().getFullYear();
+
+const collections = [
+  { label: "For freelancers", href: "/tools/for-freelancers/" },
+  { label: "For remote teams", href: "/tools/for-remote-teams/" },
+  { label: "For students", href: "/tools/for-students/" },
+];
 ---
 
 <footer class="mt-24 border-t border-line bg-surface">
@@ -45,6 +53,65 @@ const year = new Date().getFullYear();
           </nav>
         ))
       }
+    </div>
+
+    <!-- Mega links: every category, the guide library, and curated collections -->
+    <div class="mt-12 grid gap-8 border-t border-line pt-8 md:grid-cols-3">
+      <nav aria-label="Categories">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Browse by category</h2>
+        <ul class="mt-4 flex flex-wrap gap-x-4 gap-y-2">
+          {
+            categories.map((category) => (
+              <li>
+                <a
+                  href={`/categories/${category.slug}/`}
+                  class="text-sm text-ink-secondary transition-colors hover:text-ink"
+                >
+                  {category.name}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+
+      <nav aria-label="Guides">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Guides</h2>
+        <ul class="mt-4 space-y-2">
+          {
+            guides.slice(0, 5).map((guide) => (
+              <li>
+                <a
+                  href={`/guides/${guide.slug}/`}
+                  class="text-sm text-ink-secondary transition-colors hover:text-ink"
+                >
+                  {guide.title}
+                </a>
+              </li>
+            ))
+          }
+          <li>
+            <a href="/guides/" class="text-sm font-medium text-accent-strong underline-offset-4 hover:underline">
+              All guides →
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <nav aria-label="Collections">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Collections</h2>
+        <ul class="mt-4 space-y-2">
+          {
+            collections.map((item) => (
+              <li>
+                <a href={item.href} class="text-sm text-ink-secondary transition-colors hover:text-ink">
+                  {item.label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
     </div>
 
     <div class="mt-12 flex flex-col gap-3 border-t border-line pt-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">

@@ -2,7 +2,7 @@
 
 **Time, made simple.** A premium, minimal Time & Date Toolkit built with Astro, Tailwind CSS 4, and TypeScript.
 
-Chronova ships **60 working time and date tools** across 7 categories — each on its own route with live calculation, validation, empty/error states, copyable results, a tailored FAQ, and related-tool links. Everything runs in the browser: no backend, no database, no accounts, no API calls.
+Chronova ships **72 working time and date tools** across 7 categories — each on its own route with live calculation, validation, empty/error states, copyable results, a tailored FAQ, and related-tool links. Everything runs in the browser: no backend, no database, no accounts, no API calls.
 
 ## Tech Stack
 
@@ -41,27 +41,28 @@ Canonical URLs, Open Graph URLs, `robots.txt`, and the sitemap all derive from t
 
 ## Features
 
-- **60 offline tools** — world clocks, timezones, date calculators, calendars, holidays, timers, timestamps, productivity and personal-time helpers.
+- **72 offline tools** — world clocks, timezones, date calculators, calendars, holidays, timers, timestamps, productivity and personal-time helpers.
 - **Pinned tools** — pin up to 12 tools from any tool page; pinned tools appear on the homepage and sync across tabs.
 - **Smart persistence** — Timer, Stopwatch, Countdown, Meeting Planner, Pomodoro, Timesheet and Time Card restore state from `localStorage`; Timer keeps up to six custom presets.
 - **Local notifications** — optional browser notifications for date reminders, countdown completion and Pomodoro phases, requested only when you click to enable them.
 - **Shareable meeting links** — Meeting Planner puts non-default zones, date and hours in the URL with a Copy link button.
-- **Command palette** — `Ctrl/⌘ + K` searches tools and runs actions (theme, preferences, copy page link, clear recents, install app).
+- **Command palette** — `Ctrl/⌘ + K` searches tools and runs actions (theme, preferences, copy page link, clear recents, install app); the empty state shows your recent and most-used tools first.
+- **Most-used tools** — the homepage tracks local usage stats and surfaces your frequent tools with a one-click reset.
 - **Installable PWA** — service worker with a warmed offline cache, install prompt in preferences, and an update toast with a Reload action.
-- **Guides** — eight plain-English explainers at `/guides/` covering IST vs UTC, ISO weeks, DST, Unix timestamps, working days, cross-timezone scheduling, 12h/24h time and Pomodoro.
+- **Guides** — twelve plain-English explainers at `/guides/` with a sticky "On this page" scrollspy, covering IST vs UTC, ISO weeks, DST, Unix timestamps, working days, cross-timezone scheduling, 12h/24h time, Pomodoro and more.
 - **Themes** — light, dark and system modes with subtle, reduced-motion-aware transitions.
 
 ## Tools by category
 
 | Category | Count | Includes |
 | --- | --- | --- |
-| World Time | 9 | World Clock, Timezone Converter, Time Difference, Meeting Planner, UTC Converter |
-| Date Calculators | 13 | Days Between Dates, Age Calculator, Date Calculator, Business Days, Date Duration, Age Difference |
+| World Time | 10 | World Clock, Timezone Converter, Time Difference, Meeting Planner, UTC Converter, Sunrise & Sunset |
+| Date Calculators | 16 | Days Between Dates, Age Calculator, Date Calculator, Business Days, Payment Due Date, Random Date, Recurring Date |
 | Calendar & Holidays | 8 | Monthly/Yearly Calendar, Week Number, Holiday finders, Indian festivals |
-| Timers & Clocks | 4 | Pomodoro Timer, Timer, Stopwatch, Countdown |
+| Timers & Clocks | 5 | Pomodoro Timer, Timer, Stopwatch, Countdown, Interval Timer |
 | Developer Tools | 8 | Unix Timestamp Converter, ISO 8601, Cron Expression Explainer, time format |
-| Meeting & Scheduling | 7 | Meeting Time Converter, Meeting Cost, Weekly Timesheet, Time Card |
-| Personal Time | 11 | Date Reminder, Sleep Calculator, Pregnancy Due Date, Caffeine Half-Life, Time Until |
+| Meeting & Scheduling | 10 | Meeting Time Converter, Meeting Cost, Weekly Timesheet, Time Card, Bell Schedule, Decimal Hours |
+| Personal Time | 15 | Date Reminder, Sleep Calculator, Pregnancy Due Date, Caffeine Half-Life, Retirement, Daily Planner, Work Hours |
 
 See `src/data/tools.ts` for the full registry.
 
@@ -84,6 +85,9 @@ See `src/data/tools.ts` for the full registry.
 .github/workflows/ci.yml  CI: astro check, build and calculation tests
 scripts/
   verify-calc.ts          Calculation checks for shared date/time/math libraries
+  gen-og.ts               Regenerates per-tool Open Graph images (headless Chrome)
+templates/
+  og.html                 OG image template used by gen-og.ts
 src/
   components/
     Header.astro          Site header: nav, theme, preferences, mobile menu
@@ -102,7 +106,7 @@ src/
   data/
     site.ts               Brand, nav, footer data
     categories.ts         7 tool categories
-    tools.ts              60 tools: slug, name, summary, route, category, icon, keywords
+    tools.ts              72 tools: slug, name, summary, route, category, icon, keywords
     guides.ts             Guide articles content
   layouts/
     BaseLayout.astro      HTML shell, SEO meta, PWA + service worker wiring
@@ -183,3 +187,4 @@ Nothing you type is sent anywhere. The only storage used is `localStorage` for p
 2. Each tool is a top-level page `src/pages/<slug>.astro` that wraps its UI in `ToolLayout` with unique `seoTitle`, `seoDescription`, intro, how-to steps, FAQs, and related slugs.
 3. Put reusable math in `src/lib/` (`date-math.ts`, `timezone.ts`) and add matching checks to `scripts/verify-calc.ts`. Keep logic separate from DOM code; tool page scripts handle UI state and call the shared helpers.
 4. Once a route goes live, add it to a warm-cache list in `public/sw.js` and bump the cache name when cached assets change.
+5. Run `node scripts/gen-og.ts` to generate the tool's Open Graph image; `ToolLayout` picks up `/og/tools/<slug>.png` automatically when the file exists.

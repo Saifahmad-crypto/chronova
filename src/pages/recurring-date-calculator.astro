@@ -1,0 +1,173 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { NTH_OPTIONS, WEEKDAY_NAMES } from "@/lib/recurring-date";
+---
+
+<ToolLayout
+  slug="recurring-date-calculator"
+  seoTitle="Recurring Date Calculator — 2nd Tuesday, Last Friday of the Month"
+  seoDescription="Find the 1st, 2nd, 3rd, 4th or last weekday of any month, and list every occurrence across a date range."
+  intro="Answer questions like 'when is the second Tuesday of next month?' or 'the last Friday of every month'. Pick a weekday and position, and get the exact dates — plus a list of every occurrence in a range."
+  howTo={[
+    "Choose the weekday (Monday, Tuesday…).",
+    "Choose the position — 1st, 2nd, 3rd, 4th or last.",
+    "Set the month (or a date range) to search in.",
+    "Read the date, or the full list of occurrences.",
+  ]}
+  faqs={[
+    {
+      question: "What if the 4th doesn't exist?",
+      answer: "Months can have only four of some weekdays. When the position doesn't exist in that month, the result says so instead of guessing.",
+    },
+    {
+      question: "Is 'last' the same as the 5th?",
+      answer: "No — 'last' means the final occurrence in the month, whether that's the 4th or the 5th.",
+    },
+    {
+      question: "Can I list occurrences over a year?",
+      answer: "Yes — set the range start and end dates to get every matching date, ready to copy.",
+    },
+  ]}
+  related={["day-of-week", "week-number", "monthly-calendar"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <label for="rd-weekday" class="field-label">Weekday</label>
+        <select id="rd-weekday" class="input">
+          {WEEKDAY_NAMES.map((name, index) => (
+            <option value={index} selected={index === 2}>{name}</option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label for="rd-nth" class="field-label">Position</label>
+        <select id="rd-nth" class="input">
+          {NTH_OPTIONS.map((opt) => (
+            <option value={opt.value}>{opt.label}</option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label for="rd-month" class="field-label">Month</label>
+        <input id="rd-month" type="month" class="input" />
+      </div>
+      <div class="flex items-end">
+        <button type="button" id="rd-find" class="btn-primary w-full">Find date</button>
+      </div>
+    </div>
+
+    <div class="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3">
+      <div>
+        <label for="rd-range-start" class="field-label">Range start</label>
+        <input id="rd-range-start" type="date" class="input" />
+      </div>
+      <div>
+        <label for="rd-range-end" class="field-label">Range end</label>
+        <input id="rd-range-end" type="date" class="input" />
+      </div>
+      <div class="flex items-end">
+        <button type="button" id="rd-list" class="btn-secondary w-full">List occurrences</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Result">
+    <div class="result-box">
+      <p class="result-label">Matching date</p>
+      <p id="rd-out" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">--</p>
+      <p id="rd-lead" class="mt-2 text-[15px] text-ink-secondary"></p>
+    </div>
+    <div id="rd-list-wrap" class="result-box mt-4" hidden>
+      <p class="result-label">Occurrences in range</p>
+      <ul id="rd-list-items" class="mt-2 grid gap-1.5 text-sm text-ink-secondary sm:grid-cols-2 lg:grid-cols-3"></ul>
+      <p id="rd-list-count" class="mt-3 text-xs text-ink-muted"></p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { NTH_OPTIONS, WEEKDAY_NAMES, nthWeekdayOfMonth, occurrencesInRange, type Nth } from "../lib/recurring-date";
+  import { formatCivilDate, parseISODate, toISO } from "../lib/date-math";
+  import { byId, localISODate, setText } from "../lib/tool-ui";
+
+  const weekdaySelect = byId<HTMLSelectElement>("rd-weekday");
+  const nthSelect = byId<HTMLSelectElement>("rd-nth");
+  const monthInput = byId<HTMLInputElement>("rd-month");
+  const findBtn = byId<HTMLButtonElement>("rd-find");
+  const listBtn = byId<HTMLButtonElement>("rd-list");
+  const rangeStart = byId<HTMLInputElement>("rd-range-start");
+  const rangeEnd = byId<HTMLInputElement>("rd-range-end");
+  const listWrap = byId("rd-list-wrap");
+  const listItems = byId("rd-list-items");
+
+  function currentNth(): Nth {
+    const value = nthSelect?.value as Nth;
+    return NTH_OPTIONS.some((o) => o.value === value) ? value : "first";
+  }
+
+  function findSingle() {
+    const [year, month] = (monthInput?.value ?? "").split("-").map(Number);
+    if (!year || !month) return;
+    const weekday = Number(weekdaySelect?.value ?? 0);
+    const nth = currentNth();
+    const found = nthWeekdayOfMonth(year, month, weekday, nth);
+
+    const nthLabel = NTH_OPTIONS.find((o) => o.value === nth)?.label ?? "";
+    const weekdayLabel = WEEKDAY_NAMES[weekday];
+    if (!found) {
+      setText(byId("rd-out"), "Doesn't exist");
+      setText(byId("rd-lead"), `There is no ${nthLabel} ${weekdayLabel} in that month.`);
+      return;
+    }
+    setText(byId("rd-out"), formatCivilDate(found, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
+    const monthLabel = new Date(Date.UTC(found.year, found.month - 1, 1)).toLocaleString([], {
+      month: "long",
+      year: "numeric",
+    });
+    setText(byId("rd-lead"), `The ${nthLabel} ${weekdayLabel} of ${monthLabel}.`);
+  }
+
+  function listRange() {
+    const start = parseISODate(rangeStart?.value ?? "");
+    const end = parseISODate(rangeEnd?.value ?? "");
+    if (!start || !end || listWrap === null) return;
+    const weekday = Number(weekdaySelect?.value ?? 0);
+    const nth = currentNth();
+    const found = occurrencesInRange(start, end, weekday, nth);
+
+    if (listItems) {
+      listItems.replaceChildren();
+      for (const date of found) {
+        const li = document.createElement("li");
+        li.className = "tabular-nums";
+        li.textContent = formatCivilDate(date, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        listItems.append(li);
+      }
+      if (found.length === 0) {
+        const li = document.createElement("li");
+        li.textContent = "No occurrences in that range.";
+        listItems.append(li);
+      }
+    }
+    setText(byId("rd-list-count"), `${found.length} occurrence${found.length === 1 ? "" : "s"} · ${toISO(start)} → ${toISO(end)}`);
+    listWrap.hidden = false;
+  }
+
+  findBtn?.addEventListener("click", findSingle);
+  listBtn?.addEventListener("click", listRange);
+  [weekdaySelect, nthSelect, monthInput].forEach((el) => el?.addEventListener("change", findSingle));
+
+  // Defaults: this month + a one-year range.
+  if (monthInput && !monthInput.value) {
+    const now = new Date();
+    monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  }
+  if (rangeStart && !rangeStart.value) rangeStart.value = localISODate();
+  if (rangeEnd && !rangeEnd.value) {
+    const end = new Date();
+    end.setFullYear(end.getFullYear() + 1);
+    rangeEnd.value = localISODate(end);
+  }
+  findSingle();
+</script>

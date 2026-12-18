@@ -47,3 +47,14 @@ export function clearRecentHrefs(): void {
   }
   window.dispatchEvent(new CustomEvent<string[]>(RECENTS_EVENT, { detail: [] }));
 }
+
+/** Restores a previously captured list (used by undo). */
+export function setRecentHrefs(hrefs: string[]): void {
+  const next = hrefs.map(normalizePath).slice(0, MAX_RECENTS);
+  try {
+    localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
+  } catch {
+    return;
+  }
+  window.dispatchEvent(new CustomEvent<string[]>(RECENTS_EVENT, { detail: next }));
+}

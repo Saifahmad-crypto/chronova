@@ -1,0 +1,127 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="work-hours-converter"
+  seoTitle="Work Hours Converter — Weekly to Monthly & Yearly Hours"
+  seoDescription="Convert weekly work hours into daily, monthly and yearly equivalents, with FTE percentage and optional yearly pay estimate."
+  intro="Turn a weekly work pattern into the numbers you actually need — hours per day, per month and per year, your full-time-equivalent percentage, and an optional yearly pay estimate from an hourly rate."
+  howTo={[
+    "Enter the hours you work per week.",
+    "Adjust the weeks per year if you don't work 52.",
+    "Optionally add an hourly rate for a yearly pay estimate.",
+    "Read the daily, monthly and yearly equivalents below.",
+  ]}
+  faqs={[
+    {
+      question: "How is FTE calculated?",
+      answer: "Your weekly hours divided by a standard 40-hour week, as a percentage. 20 hours per week = 50% FTE. The standard is adjustable in the calculation.",
+    },
+    {
+      question: "Why 52 weeks per year?",
+      answer: "That's a full year with no unpaid weeks. If you have unpaid leave, reduce the number to match your actual working weeks.",
+    },
+    {
+      question: "How are monthly hours estimated?",
+      answer: "Yearly hours divided by 12 — a simple average, not a per-month calendar count.",
+    },
+  ]}
+  related={["timesheet-calculator", "decimal-hours-converter", "working-hours-calculator"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <label for="wh-weekly" class="field-label">Hours per week</label>
+        <input id="wh-weekly" type="number" class="input tabular-nums" min="0" max="168" step="0.5" value="40" />
+      </div>
+      <div>
+        <label for="wh-weeks" class="field-label">Weeks per year</label>
+        <input id="wh-weeks" type="number" class="input tabular-nums" min="1" max="53" value="52" />
+      </div>
+      <div>
+        <label for="wh-standard" class="field-label">Standard full-time week</label>
+        <input id="wh-standard" type="number" class="input tabular-nums" min="1" max="80" value="40" />
+      </div>
+      <div>
+        <label for="wh-rate" class="field-label">Hourly rate (optional)</label>
+        <input id="wh-rate" type="number" class="input tabular-nums" min="0" step="0.5" placeholder="0" />
+      </div>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Result">
+    <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="result-stat">
+        <dt class="result-label">Per day (avg)</dt>
+        <dd id="wh-daily" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--</dd>
+      </div>
+      <div class="result-stat">
+        <dt class="result-label">Per month</dt>
+        <dd id="wh-monthly" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--</dd>
+      </div>
+      <div class="result-stat">
+        <dt class="result-label">Per year</dt>
+        <dd id="wh-yearly" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--</dd>
+      </div>
+      <div class="result-stat">
+        <dt class="result-label">FTE</dt>
+        <dd id="wh-fte" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--</dd>
+      </div>
+    </dl>
+    <div class="result-box mt-4">
+      <p class="result-label">Summary</p>
+      <p id="wh-lead" class="mt-2 text-[15px] leading-relaxed text-ink-secondary">Adjust the inputs to see your conversion.</p>
+      <p id="wh-pay" class="mt-2 text-[15px] font-medium text-ink" hidden></p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { convertWorkHours, decimalToHhMm } from "../lib/work-hours";
+  import { byId, setText } from "../lib/tool-ui";
+
+  const weeklyInput = byId<HTMLInputElement>("wh-weekly");
+  const weeksInput = byId<HTMLInputElement>("wh-weeks");
+  const standardInput = byId<HTMLInputElement>("wh-standard");
+  const rateInput = byId<HTMLInputElement>("wh-rate");
+
+  function calculate() {
+    const weekly = Number(weeklyInput?.value);
+    const weeks = Number(weeksInput?.value);
+    const standard = Number(standardInput?.value);
+    const rate = Number(rateInput?.value);
+
+    const result = convertWorkHours({
+      weeklyHours: weekly,
+      weeksPerYear: weeks,
+      standardWeekHours: standard,
+      hourlyRate: rate > 0 ? rate : undefined,
+    });
+
+    if (!result) {
+      setText(byId("wh-lead"), "Enter valid hours to see the conversion.");
+      return;
+    }
+
+    setText(byId("wh-daily"), `${decimalToHhMm(result.dailyHours)} h`);
+    setText(byId("wh-monthly"), `${Math.round(result.monthlyHours).toLocaleString()} h`);
+    setText(byId("wh-yearly"), `${Math.round(result.yearlyHours).toLocaleString()} h`);
+    setText(byId("wh-fte"), `${Math.round(result.ftePercent)}%`);
+    setText(
+      byId("wh-lead"),
+      `${decimalToHhMm(weekly)} hours a week × ${weeks} weeks = ${Math.round(result.yearlyHours).toLocaleString()} hours a year — about ${decimalToHhMm(result.dailyHours)} hours a working day.`,
+    );
+
+    const payEl = byId("wh-pay");
+    if (payEl) {
+      payEl.hidden = result.yearlyPay === null;
+      if (result.yearlyPay !== null) {
+        payEl.textContent = `Estimated yearly pay: ${result.yearlyPay.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+      }
+    }
+  }
+
+  [weeklyInput, weeksInput, standardInput, rateInput].forEach((input) => input?.addEventListener("input", calculate));
+  calculate();
+</script>

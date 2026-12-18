@@ -851,4 +851,251 @@ check("tool usage recording and ordering", () => {
   assert.equal(getToolUsage().length, 0);
 });
 
+// ---------------------------------------------------------------- interval timer
+import {
+  INTERVAL_PRESETS,
+  buildSegments,
+  roundOfSegment,
+  segmentAt,
+  totalSeconds,
+} from "../src/lib/interval-timer.ts";
+
+check("interval-timer builds work/rest segments", () => {
+  const segments = buildSegments({ workSec: 30, restSec: 30, rounds: 4, prepSec: 10 });
+  // prep + 4 work + 3 rest
+  assert.equal(segments.length, 8);
+  assert.equal(segments[0].kind, "prep");
+  assert.equal(segments[1].kind, "work");
+  assert.equal(totalSeconds(segments), 10 + 4 * 30 + 3 * 30);
+});
+
+check("interval-timer segmentAt and round tracking", () => {
+  const segments = buildSegments({ workSec: 20, restSec: 10, rounds: 2 });
+  assert.equal(segmentAt(segments, 0)?.kind, "work");
+  assert.equal(segmentAt(segments, 19)?.kind, "work");
+  assert.equal(segmentAt(segments, 25)?.kind, "rest");
+  assert.equal(segmentAt(segments, 40)?.kind, "work"); // round 2 (20+10+20=50s total)
+  assert.equal(segmentAt(segments, 50), null); // finished
+  assert.equal(roundOfSegment(segments, 0), 1);
+  assert.equal(roundOfSegment(segments, 2), 2);
+});
+
+check("interval-timer presets all produce segments", () => {
+  for (const preset of INTERVAL_PRESETS) {
+    const segments = buildSegments(preset.config);
+    assert.ok(segments.length >= preset.config.rounds);
+    assert.ok(totalSeconds(segments) > 0);
+  }
+});
+
+// ---------------------------------------------------------------- retirement
+import { retirementDate } from "../src/lib/retirement.ts";
+
+check("retirement date reaches target age", () => {
+  const result = retirementDate({ year: 1990, month: 6, day: 15 }, 65, { year: 2026, month: 1, day: 1 });
+  assert.ok(result);
+  assert.equal(result!.date.year, 2055);
+  assert.equal(result!.date.month, 6);
+  assert.equal(result!.date.day, 15);
+  assert.equal(result!.ageNow, 35);
+  assert.equal(result!.yearsRemaining, 30);
+  assert.ok(result!.daysRemaining > 10000);
+});
+
+check("retirement returns null when already past target age", () => {
+  const result = retirementDate({ year: 1950, month: 1, day: 1 }, 65, { year: 2026, month: 1, day: 1 });
+  assert.equal(result, null);
+  assert.equal(retirementDate({ year: 1990, month: 1, day: 1 }, 0, { year: 2026, month: 1, day: 1 }), null);
+});
+
+// ---------------------------------------------------------------- due dates
+import { computeDueDate, isBusinessDay, nextBusinessDay } from "../src/lib/due-date.ts";
+
+check("due date Net 30 lands 30 days later", () => {
+  const result = computeDueDate({ year: 2026, month: 1, day: 15 }, 30, {});
+  assert.equal(result.due.year, 2026);
+  assert.equal(result.due.month, 2);
+  assert.equal(result.due.day, 14);
+  assert.equal(result.rolled, false);
+  assert.equal(result.calendarDays, 30);
+});
+
+check("due date rolls off weekends when asked", () => {
+  // 2026-01-15 + 1 day = Friday 16 Jan; + 4 days = Sunday 18 Jan? Use a Sunday target:
+  const result = computeDueDate({ year: 2026, month: 1, day: 18 }, 7, { skipWeekends: true, rollForward: true });
+  // 18 Jan 2026 is a Sunday; +7 = Sunday 25 Jan → rolls to Monday 26 Jan.
+  assert.equal(result.rolled, true);
+  assert.equal(result.effective.month, 1);
+  assert.equal(result.effective.day, 26);
+});
+
+check("due date skips listed holidays", () => {
+  const holidays = ["2026-02-16"]; // Monday holiday
+  const result = computeDueDate({ year: 2026, month: 1, day: 31 }, 16, {
+    skipWeekends: true,
+    rollForward: true,
+    holidays,
+  });
+  assert.equal(isBusinessDay({ year: 2026, month: 2, day: 16 }, { holidays }), false);
+  const rolled = nextBusinessDay({ year: 2026, month: 2, day: 16 }, { holidays, skipWeekends: true });
+  assert.equal(rolled.day, 17);
+  assert.ok(result.effective.day >= 17);
+});
+
+// ---------------------------------------------------------------- random dates
+import { combineDateTime, randomDateBetween, randomInt, randomTimeOfDay } from "../src/lib/random-date.ts";
+
+check("random date stays inside the range (seeded)", () => {
+  let seed = 42;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 50; i += 1) {
+    const date = randomDateBetween("2026-01-01", "2026-12-31", rng);
+    assert.ok(date);
+    assert.equal(date!.year, 2026);
+    assert.ok(date!.month >= 1 && date!.month <= 12);
+    assert.ok(date!.day >= 1 && date!.day <= 31);
+  }
+});
+
+check("random date rejects inverted ranges", () => {
+  assert.equal(randomDateBetween("2026-12-31", "2026-01-01"), null);
+  assert.equal(randomDateBetween("not-a-date", "2026-01-01"), null);
+  assert.equal(randomInt(5, 5, () => 0.99), 5);
+  const time = randomTimeOfDay(() => 0);
+  assert.equal(time.hour, 0);
+  assert.equal(time.minute, 0);
+  assert.equal(
+    combineDateTime({ year: 2026, month: 3, day: 5 }, { hour: 9, minute: 7, second: 0 }),
+    "2026-03-05T09:07:00",
+  );
+});
+
+// ---------------------------------------------------------------- work hours
+import { convertWorkHours, decimalToHhMm, hhMmToDecimal } from "../src/lib/work-hours.ts";
+
+check("work hours conversion", () => {
+  const result = convertWorkHours({ weeklyHours: 40, weeksPerYear: 52, standardWeekHours: 40, hourlyRate: 25 });
+  assert.ok(result);
+  assert.equal(result!.dailyHours, 8);
+  assert.equal(result!.yearlyHours, 2080);
+  assert.ok(Math.abs(result!.monthlyHours - 2080 / 12) < 0.001);
+  assert.equal(result!.ftePercent, 100);
+  assert.equal(result!.yearlyPay, 52000);
+
+  const partTime = convertWorkHours({ weeklyHours: 20, standardWeekHours: 40 });
+  assert.equal(partTime!.ftePercent, 50);
+
+  assert.equal(convertWorkHours({ weeklyHours: -5 }), null);
+});
+
+check("decimal hours ↔ H:MM", () => {
+  assert.equal(decimalToHhMm(7.5), "7:30");
+  assert.equal(decimalToHhMm(7.99), "7:59");
+  assert.equal(decimalToHhMm(0), "0:00");
+  assert.equal(hhMmToDecimal("7:30"), 7.5);
+  assert.equal(hhMmToDecimal("1:05"), 1 + 5 / 60);
+  assert.equal(hhMmToDecimal("8"), 8);
+  assert.equal(hhMmToDecimal("bogus"), null);
+});
+
+// ---------------------------------------------------------------- bell schedule
+import { bellSummary, buildBellSchedule, clockLabel } from "../src/lib/bell-schedule.ts";
+
+check("bell schedule builds periods with breaks and lunch", () => {
+  const schedule = buildBellSchedule({
+    dayStartMin: 8 * 60,
+    periods: 4,
+    periodMin: 45,
+    breakMin: 10,
+    lunchAfterPeriods: 2,
+    lunchMin: 40,
+  });
+  // 4 periods + 2 breaks (after 1 and after lunch) + lunch = 4 + 1 lunch + 2 breaks? Let's assert kinds:
+  const kinds = schedule.map((s) => s.kind);
+  assert.equal(kinds.filter((k) => k === "period").length, 4);
+  assert.equal(kinds.filter((k) => k === "lunch").length, 1);
+  assert.ok(kinds.filter((k) => k === "break").length >= 1);
+
+  const summary = bellSummary(schedule);
+  assert.equal(summary.teachingMinutes, 4 * 45);
+  assert.equal(summary.dayEndMin, schedule[schedule.length - 1].endMin);
+  assert.ok(summary.breakMinutes >= 50);
+});
+
+check("clockLabel formats minutes", () => {
+  assert.equal(clockLabel(8 * 60), "08:00");
+  assert.equal(clockLabel(13 * 60 + 5), "13:05");
+  assert.equal(clockLabel(0), "00:00");
+});
+
+// ---------------------------------------------------------------- recurring dates
+import { nthWeekdayOfMonth, occurrencesInRange, weekdaysInRange } from "../src/lib/recurring-date.ts";
+
+check("nth weekday of month", () => {
+  // 2nd Tuesday of January 2026: 13 Jan 2026.
+  assert.deepEqual(nthWeekdayOfMonth(2026, 1, 2, "second"), { year: 2026, month: 1, day: 13 });
+  // First Monday of March 2026: 2 Mar 2026.
+  assert.deepEqual(nthWeekdayOfMonth(2026, 3, 1, "first"), { year: 2026, month: 3, day: 2 });
+  // Last Friday of February 2026: 27 Feb 2026.
+  assert.deepEqual(nthWeekdayOfMonth(2026, 2, 5, "last"), { year: 2026, month: 2, day: 27 });
+  // 4th Monday of Feb 2026: 2, 9, 16, 23 Feb.
+  assert.deepEqual(nthWeekdayOfMonth(2026, 2, 1, "fourth"), { year: 2026, month: 2, day: 23 });
+});
+
+check("occurrences in range", () => {
+  const found = occurrencesInRange({ year: 2026, month: 1, day: 1 }, { year: 2026, month: 6, day: 30 }, 2, "second");
+  assert.equal(found.length, 6);
+  assert.equal(found[0].month, 1);
+  assert.equal(found[5].month, 6);
+
+  const mondays = weekdaysInRange({ year: 2026, month: 1, day: 1 }, { year: 2026, month: 1, day: 31 }, 1);
+  assert.equal(mondays.length, 4); // Jan 2026 starts Thursday → 4 Mondays
+});
+
+// ---------------------------------------------------------------- time blocks
+import { blocksOverlap, coveredMinutes, findOverlaps, formatMinuteClock, parseClock } from "../src/lib/time-blocks.ts";
+
+check("time block overlap detection", () => {
+  const a = { id: "1", title: "A", startMin: 540, endMin: 630 };
+  const b = { id: "2", title: "B", startMin: 600, endMin: 690 };
+  const c = { id: "3", title: "C", startMin: 690, endMin: 780 };
+  assert.equal(blocksOverlap(a, b), true);
+  assert.equal(blocksOverlap(a, c), false);
+  assert.equal(blocksOverlap(b, c), false); // touching, not overlapping
+  assert.equal(findOverlaps([a, b, c]).length, 1);
+});
+
+check("covered minutes merges overlaps", () => {
+  const a = { id: "1", title: "A", startMin: 540, endMin: 630 };
+  const b = { id: "2", title: "B", startMin: 600, endMin: 690 };
+  assert.equal(coveredMinutes([a, b]), 150); // 540–690, not 180
+  assert.equal(coveredMinutes([]), 0);
+});
+
+check("clock parse and format", () => {
+  assert.equal(parseClock("09:30"), 570);
+  assert.equal(parseClock("23:59"), 1439);
+  assert.equal(parseClock("24:00"), null);
+  assert.equal(parseClock("9:5"), null);
+  assert.equal(formatMinuteClock(570), "09:30");
+  assert.equal(formatMinuteClock(0), "00:00");
+});
+
+// ---------------------------------------------------------------- decimal hours
+import { payForHours, sumDecimalHours, toDecimal, toHhMm } from "../src/lib/decimal-hours.ts";
+
+check("decimal hours conversions and totals", () => {
+  assert.equal(toHhMm(7.5), "7:30");
+  assert.equal(toHhMm(7.99), "7:59");
+  assert.equal(toDecimal("4:15"), 4.25);
+  assert.equal(toDecimal("8.5"), 8.5);
+  assert.equal(toDecimal(""), null);
+  assert.equal(sumDecimalHours(["7:30", "8:15", "bad", "6:45"]), 7.5 + 8.25 + 6.75);
+  assert.equal(payForHours(7.5, 20), 150);
+  assert.equal(payForHours(7.555, 20), 151.1);
+});
+
 console.log(`All ${passed} calculation checks passed.`);

@@ -1,0 +1,130 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="decimal-hours-converter"
+  seoTitle="Decimal Hours Converter — Hours to Decimal & H:MM"
+  seoDescription="Convert decimal hours to H:MM and back, total up timecard entries, and estimate pay. Built for payroll, timesheets and freelancing."
+  intro="Convert decimal hours (7.5) to hours:minutes (7:30) and back, total a column of timecard entries, and estimate pay from an hourly rate. Made for payroll, timesheets and freelance invoicing."
+  howTo={[
+    "Enter decimal hours or H:MM to convert one value.",
+    "Or paste several entries to total them up.",
+    "Add an hourly rate to estimate pay for the total.",
+  ]}
+  faqs={[
+    {
+      question: "Why do payrolls use decimal hours?",
+      answer: "Payroll systems multiply hours × rate, so 7:30 must become 7.5. Entering '7.5' in a H:MM field is the classic mistake this tool prevents.",
+    },
+    {
+      question: "How do I enter negative or overtime values?",
+      answer: "Use a leading minus sign (-1:30) — totals handle negatives correctly for corrections.",
+    },
+    {
+      question: "Is rounding exact?",
+      answer: "Minutes convert to hundredths of an hour and pay is rounded to two decimals at the end.",
+    },
+  ]}
+  related={["timesheet-calculator", "time-card-calculator", "work-hours-converter"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="dh-input" class="field-label">Decimal hours ↔ H:MM</label>
+        <input id="dh-input" type="text" class="input font-mono" placeholder="7.5 or 7:30" inputmode="decimal" />
+      </div>
+      <div class="flex items-end">
+        <button type="button" id="dh-convert" class="btn-primary w-full">Convert</button>
+      </div>
+    </div>
+    <div class="result-box mt-4">
+      <p class="result-label">Conversion</p>
+      <p id="dh-out" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-4xl">--</p>
+      <p id="dh-lead" class="mt-2 text-sm text-ink-secondary">Enter 7.5 or 7:30 above.</p>
+    </div>
+  </div>
+
+  <section class="mt-6 panel" aria-label="Timecard total">
+    <label for="dh-entries" class="field-label">Timecard entries (one per line: 7:30, 8.25, 4:15…)</label>
+    <textarea id="dh-entries" class="input min-h-32 font-mono text-sm" placeholder="7:30&#10;8:15&#10;6:45"></textarea>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="dh-rate" class="field-label">Hourly rate (optional)</label>
+        <input id="dh-rate" type="number" class="input tabular-nums" min="0" step="0.5" placeholder="0" />
+      </div>
+      <div class="flex items-end">
+        <button type="button" id="dh-total" class="btn-secondary w-full">Total entries</button>
+      </div>
+    </div>
+    <div class="mt-4 grid gap-3 sm:grid-cols-3">
+      <div class="result-stat">
+        <p class="result-label">Decimal total</p>
+        <p id="dh-sum-decimal" class="mt-1 text-xl font-semibold text-ink tabular-nums">--</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">H:MM total</p>
+        <p id="dh-sum-hhmm" class="mt-1 text-xl font-semibold text-ink tabular-nums">--</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Pay</p>
+        <p id="dh-sum-pay" class="mt-1 text-xl font-semibold text-ink tabular-nums">--</p>
+      </div>
+    </div>
+    <p id="dh-skipped" class="mt-3 text-xs text-ink-muted" hidden></p>
+  </section>
+</ToolLayout>
+
+<script>
+  import { payForHours, sumDecimalHours, toDecimal, toHhMm } from "../lib/decimal-hours";
+  import { byId, setText } from "../lib/tool-ui";
+
+  const input = byId<HTMLInputElement>("dh-input");
+  const convertBtn = byId<HTMLButtonElement>("dh-convert");
+  const entries = byId<HTMLTextAreaElement>("dh-entries");
+  const rateInput = byId<HTMLInputElement>("dh-rate");
+  const totalBtn = byId<HTMLButtonElement>("dh-total");
+
+  function convert() {
+    const value = toDecimal(input?.value ?? "");
+    if (value === null) {
+      setText(byId("dh-out"), "—");
+      setText(byId("dh-lead"), "Enter decimal hours (7.5) or H:MM (7:30).");
+      return;
+    }
+    setText(byId("dh-out"), `${toHhMm(value)}  =  ${Math.round(value * 100) / 100}`);
+    setText(byId("dh-lead"), `${value} decimal hours equals ${toHhMm(value)} (hours:minutes).`);
+  }
+
+  function total() {
+    const lines = (entries?.value ?? "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const parsed = lines.map((line) => ({ line, value: toDecimal(line) }));
+    const valid = parsed.filter((p): p is { line: string; value: number } => p.value !== null);
+    const skipped = parsed.length - valid.length;
+
+    const sum = sumDecimalHours(lines);
+    setText(byId("dh-sum-decimal"), `${Math.round(sum * 100) / 100} h`);
+    setText(byId("dh-sum-hhmm"), toHhMm(sum));
+
+    const rate = Number(rateInput?.value ?? 0);
+    setText(byId("dh-sum-pay"), rate > 0 ? payForHours(sum, rate).toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—");
+
+    const skippedEl = byId("dh-skipped");
+    if (skippedEl) {
+      skippedEl.hidden = skipped === 0;
+      skippedEl.textContent = skipped > 0 ? `${skipped} entr${skipped === 1 ? "y" : "ies"} skipped — use H:MM or decimal format.` : "";
+    }
+  }
+
+  convertBtn?.addEventListener("click", convert);
+  input?.addEventListener("keydown", (event) => {
+    if ((event as KeyboardEvent).key === "Enter") convert();
+  });
+  input?.addEventListener("input", convert);
+  totalBtn?.addEventListener("click", total);
+  entries?.addEventListener("input", total);
+  rateInput?.addEventListener("input", total);
+</script>

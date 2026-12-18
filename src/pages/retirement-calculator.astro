@@ -1,0 +1,147 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="retirement-calculator"
+  seoTitle="Retirement Date Calculator — When Can I Retire?"
+  seoDescription="Enter your date of birth and target retirement age to get the exact retirement date with a countdown in years, months, days and weeks."
+  intro="Find the exact date you reach your target retirement age. Enter your date of birth and the age you want to retire at — you'll get the date, plus a countdown in years, months, days and weeks. Everything runs locally."
+  howTo={[
+    "Enter your date of birth.",
+    "Set your target retirement age (e.g. 65).",
+    "Read the retirement date and the countdown below.",
+  ]}
+  faqs={[
+    {
+      question: "Is the retirement age the same everywhere?",
+      answer:
+        "No — pension ages differ by country and scheme (60, 62, 65, 67…). Use whatever age applies to your plan; this tool simply computes when you reach it.",
+    },
+    {
+      question: "Does this account for my exact birthday?",
+      answer: "Yes — the date is your birthday plus the target age, including leap-day handling for 29 February birthdays.",
+    },
+    {
+      question: "Is this financial advice?",
+      answer: "No. It's a date calculator only — it doesn't model savings, inflation or pension rules.",
+    },
+  ]}
+  related={["age-calculator", "birthday-countdown", "time-until"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div>
+        <label for="rc-birth" class="field-label">Date of birth</label>
+        <input id="rc-birth" type="date" class="input" min="1900-01-01" />
+      </div>
+      <div>
+        <label for="rc-age" class="field-label">Retirement age</label>
+        <input id="rc-age" type="number" class="input tabular-nums" min="40" max="80" value="65" />
+      </div>
+      <div>
+        <label for="rc-today" class="field-label">Today</label>
+        <input id="rc-today" type="date" class="input" />
+      </div>
+    </div>
+    <p id="rc-error" class="field-error" role="alert" hidden></p>
+  </div>
+
+  <section class="mt-5" aria-live="polite" aria-label="Result">
+    <div id="rc-empty" class="result-box">
+      <p class="result-label">Retirement date</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter your date of birth to see when you reach your target age.</p>
+    </div>
+    <div id="rc-valid" hidden>
+      <div class="result-box">
+        <p class="result-label">Retirement date</p>
+        <p id="rc-date" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl">--</p>
+        <p id="rc-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
+      </div>
+      <dl class="mt-4 grid gap-3 sm:grid-cols-4">
+        <div class="result-stat">
+          <dt class="result-label">Years left</dt>
+          <dd id="rc-years" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Months + days</dt>
+          <dd id="rc-months" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Total days</dt>
+          <dd id="rc-days" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+        <div class="result-stat">
+          <dt class="result-label">Weeks left</dt>
+          <dd id="rc-weeks" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { retirementDate } from "../lib/retirement";
+  import { formatCivilDate, parseISODate, type DateParts } from "../lib/date-math";
+  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+
+  const birthInput = byId<HTMLInputElement>("rc-birth");
+  const ageInput = byId<HTMLInputElement>("rc-age");
+  const todayInput = byId<HTMLInputElement>("rc-today");
+  const errorEl = byId("rc-error");
+  const empty = byId("rc-empty");
+  const valid = byId("rc-valid");
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function calculate() {
+    if (!birthInput || !ageInput) return;
+    setError(null);
+    setInvalid(birthInput, false);
+
+    const birth = parseISODate(birthInput.value);
+    const today = parseISODate(todayInput?.value || localISODate());
+    const targetAge = Number(ageInput.value);
+
+    if (!birth || !today || !Number.isFinite(targetAge)) {
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+
+    const result = retirementDate(birth, targetAge, today);
+    if (!result) {
+      setInvalid(birthInput, true);
+      setError(targetAge <= 0 || targetAge > 120 ? "Enter an age between 40 and 80." : "You've already reached that age — pick a higher target.");
+      if (empty) empty.hidden = false;
+      if (valid) valid.hidden = true;
+      return;
+    }
+
+    const dateText = formatCivilDate(result.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    setText(byId("rc-date"), dateText);
+    setText(
+      byId("rc-lead"),
+      `You reach age ${targetAge} on ${dateText} — that's ${result.yearsRemaining} year${result.yearsRemaining === 1 ? "" : "s"} away.`,
+    );
+    setText(byId("rc-years"), String(result.yearsRemaining));
+    setText(byId("rc-months"), `${result.monthsRemaining} mo ${result.daysPart} d`);
+    setText(byId("rc-days"), result.daysRemaining.toLocaleString());
+    setText(byId("rc-weeks"), result.weeksRemaining.toLocaleString());
+
+    if (empty) empty.hidden = true;
+    if (valid) valid.hidden = false;
+  }
+
+  birthInput?.addEventListener("input", calculate);
+  ageInput?.addEventListener("input", calculate);
+  todayInput?.addEventListener("change", calculate);
+
+  if (birthInput && !birthInput.value) birthInput.value = "1990-01-01";
+  if (todayInput && !todayInput.value) todayInput.value = localISODate();
+  calculate();
+</script>

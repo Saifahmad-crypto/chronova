@@ -1,0 +1,158 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="bell-schedule-generator"
+  seoTitle="Bell Schedule Generator — School & College Timetable"
+  seoDescription="Build a bell schedule with periods, breaks and lunch. Set the start time, period length and breaks, then print the timetable."
+  intro="Build a class bell schedule in seconds — set the day start, period length, breaks and lunch, then read the timetable with exact start and end times. Print it straight from the browser."
+  howTo={[
+    "Set the first bell time and how many periods you have.",
+    "Choose period length and the length of each break.",
+    "Add a lunch break after a chosen period (optional).",
+    "Print the timetable with the Print button.",
+  ]}
+  faqs={[
+    {
+      question: "Can I rename the periods?",
+      answer: "Yes — period names are editable in the name fields next to each period length setting.",
+    },
+    {
+      question: "Does the schedule handle lunch differently from breaks?",
+      answer: "Yes — lunch appears as its own row with its own length, placed after the period you choose.",
+    },
+    {
+      question: "Can I print it?",
+      answer: "Yes — the Print view button opens your browser's print dialog with a clean timetable layout.",
+    },
+  ]}
+  related={["shift-planner", "daily-planner", "timesheet-calculator"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <label for="bs-start" class="field-label">First bell</label>
+        <input id="bs-start" type="time" class="input" value="08:00" />
+      </div>
+      <div>
+        <label for="bs-periods" class="field-label">Periods</label>
+        <input id="bs-periods" type="number" class="input tabular-nums" min="1" max="10" value="6" />
+      </div>
+      <div>
+        <label for="bs-length" class="field-label">Period length (min)</label>
+        <input id="bs-length" type="number" class="input tabular-nums" min="10" max="180" value="45" />
+      </div>
+      <div>
+        <label for="bs-break" class="field-label">Break after each (min)</label>
+        <input id="bs-break" type="number" class="input tabular-nums" min="0" max="60" value="10" />
+      </div>
+      <div>
+        <label for="bs-lunch-after" class="field-label">Lunch after period</label>
+        <select id="bs-lunch-after" class="input">
+          <option value="0">No lunch</option>
+          <option value="2">After period 2</option>
+          <option value="3" selected>After period 3</option>
+          <option value="4">After period 4</option>
+        </select>
+      </div>
+      <div>
+        <label for="bs-lunch-length" class="field-label">Lunch length (min)</label>
+        <input id="bs-lunch-length" type="number" class="input tabular-nums" min="10" max="120" value="40" />
+      </div>
+      <div class="sm:col-span-2 flex items-end gap-2">
+        <button type="button" id="bs-print" class="btn-secondary flex-1">Print view</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-label="Generated schedule">
+    <div class="overflow-x-auto rounded-card border border-line bg-surface">
+      <table class="w-full border-collapse text-sm text-left">
+        <thead>
+          <tr class="border-b border-line">
+            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Time</th>
+            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Item</th>
+            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Duration</th>
+          </tr>
+        </thead>
+        <tbody id="bs-body" class="divide-y divide-line/50"></tbody>
+      </table>
+    </div>
+    <p id="bs-summary" class="mt-3 text-sm text-ink-secondary"></p>
+  </section>
+</ToolLayout>
+
+<script>
+  import { bellSummary, buildBellSchedule, clockLabel, type BellPeriod } from "../lib/bell-schedule";
+  import { byId, qs, setText } from "../lib/tool-ui";
+
+  const startInput = byId<HTMLInputElement>("bs-start");
+  const periodsInput = byId<HTMLInputElement>("bs-periods");
+  const lengthInput = byId<HTMLInputElement>("bs-length");
+  const breakInput = byId<HTMLInputElement>("bs-break");
+  const lunchAfterSelect = byId<HTMLSelectElement>("bs-lunch-after");
+  const lunchLengthInput = byId<HTMLInputElement>("bs-lunch-length");
+  const body = byId("bs-body");
+
+  function toMinutes(value: string): number {
+    const [h, m] = value.split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
+  }
+
+  function render() {
+    if (!body) return;
+    const dayStartMin = toMinutes(startInput?.value ?? "08:00");
+    const periods = Math.max(1, Math.min(10, Number(periodsInput?.value ?? 6)));
+    const periodMin = Math.max(10, Math.min(180, Number(lengthInput?.value ?? 45)));
+    const breakMin = Math.max(0, Math.min(60, Number(breakInput?.value ?? 10)));
+    const lunchAfter = Number(lunchAfterSelect?.value ?? 0);
+    const lunchMin = Math.max(10, Math.min(120, Number(lunchLengthInput?.value ?? 40)));
+
+    const schedule: BellPeriod[] = buildBellSchedule({
+      dayStartMin,
+      periods,
+      periodMin,
+      breakMin,
+      lunchAfterPeriods: lunchAfter,
+      lunchMin,
+    });
+
+    body.replaceChildren();
+    for (const item of schedule) {
+      const row = document.createElement("tr");
+      row.className = item.kind === "period" ? "" : "bg-surface-subtle/60";
+
+      const time = document.createElement("td");
+      time.className = "px-4 py-3 font-mono text-ink tabular-nums whitespace-nowrap";
+      time.textContent = `${clockLabel(item.startMin)} – ${clockLabel(item.endMin)}`;
+
+      const name = document.createElement("td");
+      name.className = `px-4 py-3 ${item.kind === "period" ? "font-medium text-ink" : "text-ink-muted"}`;
+      name.textContent = item.name;
+
+      const duration = document.createElement("td");
+      duration.className = "px-4 py-3 text-ink-secondary tabular-nums";
+      duration.textContent = `${item.endMin - item.startMin} min`;
+
+      row.append(time, name, duration);
+      body.append(row);
+    }
+
+    const summary = bellSummary(schedule);
+    setText(
+      byId("bs-summary"),
+      `${periods} periods · ${Math.floor(summary.teachingMinutes / 60)}h ${summary.teachingMinutes % 60}m teaching · ` +
+        `${summary.breakMinutes} min breaks · day ends ${clockLabel(summary.dayEndMin)}.`,
+    );
+  }
+
+  [startInput, periodsInput, lengthInput, breakInput, lunchAfterSelect, lunchLengthInput].forEach((el) => {
+    el?.addEventListener("input", render);
+    el?.addEventListener("change", render);
+  });
+
+  qs<HTMLButtonElement>("#bs-print")?.addEventListener("click", () => window.print());
+
+  render();
+</script>

@@ -65,7 +65,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
     <div class="panel">
       <div class="flex items-baseline justify-between gap-3">
         <h2 id="sw-laps-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">Laps</h2>
-        <span id="sw-laps-count" class="text-xs text-ink-muted"></span>
+        <div class="flex items-center gap-3">
+          <span id="sw-laps-count" class="text-xs text-ink-muted"></span>
+          <button type="button" id="sw-export" class="btn-ghost text-xs">Export CSV</button>
+        </div>
       </div>
       <div class="mt-3 max-h-80 overflow-y-auto">
         <table class="w-full text-sm">
@@ -84,7 +87,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
 </ToolLayout>
 
 <script>
-  import { basePageTitle, formatStopwatch, pageSignal } from "../lib/tool-ui";
+  import { basePageTitle, formatStopwatch, pageSignal, showToast } from "../lib/tool-ui";
+  import { downloadCsv } from "../lib/export";
   import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
 
   const STATE_KEY = "chronova.stopwatch.state";
@@ -269,6 +273,17 @@ import ToolLayout from "@/components/ToolLayout.astro";
   });
   lapBtn?.addEventListener("click", recordLap);
   resetBtn?.addEventListener("click", reset);
+
+  const exportBtn = document.getElementById("sw-export") as HTMLButtonElement | null;
+  exportBtn?.addEventListener("click", () => {
+    if (laps.length === 0) return;
+    const rows: (string | number)[][] = [
+      ["Lap", "Lap time", "Total time"],
+      ...laps.map((lap) => [lap.index, formatStopwatch(lap.lapMs), formatStopwatch(lap.totalMs)]),
+    ];
+    const filename = downloadCsv("stopwatch-laps", rows);
+    showToast(`Exported ${filename}`, "success");
+  });
 
   document.addEventListener(
     "visibilitychange",

@@ -1,0 +1,217 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="daily-planner"
+  seoTitle="Daily Planner — Time Blocking Schedule Builder"
+  seoDescription="Plan your day in time blocks. Add, edit and remove blocks with overlap detection and a live total of planned time. Saved in your browser."
+  intro="Plan your day as a list of time blocks — meetings, deep work, breaks. Blocks are validated for overlaps, total planned time updates live, and your plan is saved in this browser only."
+  howTo={[
+    "Add a block: give it a name, start and end time.",
+    "Watch for the overlap warning if two blocks collide.",
+    "Check the total planned time in the summary.",
+    "Your plan saves automatically — come back anytime.",
+  ]}
+  faqs={[
+    {
+      question: "Is my plan uploaded anywhere?",
+      answer: "No — blocks are stored in this browser's localStorage and never leave your device.",
+    },
+    {
+      question: "What happens if blocks overlap?",
+      answer: "Overlaps are allowed but flagged in amber so you can spot double-bookings before they happen.",
+    },
+    {
+      question: "Does the planner persist across days?",
+      answer: "It saves the current plan; clear it whenever you want to start a fresh day.",
+    },
+  ]}
+  related={["bell-schedule-generator", "shift-planner", "pomodoro-timer"]}
+>
+  <div class="panel">
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto] lg:items-end">
+      <div>
+        <label for="dp-title" class="field-label">Block name</label>
+        <input id="dp-title" type="text" class="input" placeholder="Deep work" maxlength="60" />
+      </div>
+      <div>
+        <label for="dp-start" class="field-label">Start</label>
+        <input id="dp-start" type="time" class="input" value="09:00" />
+      </div>
+      <div>
+        <label for="dp-end" class="field-label">End</label>
+        <input id="dp-end" type="time" class="input" value="10:30" />
+      </div>
+      <button type="button" id="dp-add" class="btn-primary">Add block</button>
+    </div>
+    <p id="dp-error" class="field-error" role="alert" hidden></p>
+
+    <div class="mt-4 flex flex-wrap items-center gap-3">
+      <button type="button" id="dp-clear" class="btn-ghost text-xs">Clear day</button>
+      <p id="dp-stats" class="text-sm text-ink-muted tabular-nums"></p>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-label="Planned blocks">
+    <p id="dp-overlap" class="mb-3 rounded-control border border-amber-400/60 bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status" hidden></p>
+    <div id="dp-empty" class="result-box">
+      <p class="result-label">Your day</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No blocks yet — add your first one above.</p>
+    </div>
+    <ol id="dp-list" class="space-y-2"></ol>
+  </section>
+</ToolLayout>
+
+<script>
+  import { coveredMinutes, findOverlaps, formatMinuteClock, parseClock, sortBlocks, type TimeBlock } from "../lib/time-blocks";
+  import { loadToolState, saveToolState } from "../lib/prefs";
+  import { byId, setText, showToast } from "../lib/tool-ui";
+
+  const STORAGE_KEY = "chronova-daily-planner";
+  const titleInput = byId<HTMLInputElement>("dp-title");
+  const startInput = byId<HTMLInputElement>("dp-start");
+  const endInput = byId<HTMLInputElement>("dp-end");
+  const addBtn = byId<HTMLButtonElement>("dp-add");
+  const clearBtn = byId<HTMLButtonElement>("dp-clear");
+  const errorEl = byId("dp-error");
+  const emptyEl = byId("dp-empty");
+  const listEl = byId("dp-list");
+  const statsEl = byId("dp-stats");
+  const overlapEl = byId("dp-overlap");
+
+  let blocks: TimeBlock[] = loadToolState<TimeBlock[]>(STORAGE_KEY) ?? [];
+  let nextId = Date.now();
+
+  function persist() {
+    saveToolState(STORAGE_KEY, blocks);
+  }
+
+  function setError(message: string | null) {
+    if (!errorEl) return;
+    errorEl.textContent = message ?? "";
+    errorEl.hidden = !message;
+  }
+
+  function render() {
+    if (!listEl) return;
+    const sorted = sortBlocks(blocks);
+    listEl.replaceChildren();
+
+    for (const block of sorted) {
+      const li = document.createElement("li");
+      li.className = "flex items-center gap-3 rounded-control border border-line bg-surface px-4 py-3";
+
+      const time = document.createElement("span");
+      time.className = "font-mono text-sm text-ink tabular-nums whitespace-nowrap";
+      time.textContent = `${formatMinuteClock(block.startMin)} – ${formatMinuteClock(block.endMin)}`;
+
+      const title = document.createElement("span");
+      title.className = "flex-1 text-sm font-medium text-ink";
+      title.textContent = block.title;
+
+      const duration = document.createElement("span");
+      duration.className = "text-xs text-ink-muted tabular-nums";
+      duration.textContent = `${block.endMin - block.startMin} min`;
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn-ghost text-xs";
+      remove.setAttribute("aria-label", `Remove block ${block.title}`);
+      remove.textContent = "Remove";
+      remove.addEventListener("click", () => {
+        const index = blocks.findIndex((b) => b.id === block.id);
+        if (index === -1) return;
+        const [removed] = blocks.splice(index, 1);
+        persist();
+        render();
+        showToast("Block removed", "default", {
+          duration: 5000,
+          actionLabel: "Undo",
+          onAction: () => {
+            blocks.splice(Math.min(index, blocks.length), 0, removed);
+            persist();
+            render();
+          },
+        });
+      });
+
+      li.append(time, title, duration, remove);
+      listEl.append(li);
+    }
+
+    if (emptyEl) emptyEl.hidden = blocks.length > 0;
+
+    const covered = coveredMinutes(blocks);
+    setText(
+      statsEl,
+      blocks.length > 0
+        ? `${blocks.length} block${blocks.length === 1 ? "" : "s"} · ${Math.floor(covered / 60)}h ${covered % 60}m planned · ${1440 - covered}m free`
+        : "",
+    );
+
+    const overlaps = findOverlaps(blocks);
+    if (overlapEl) {
+      overlapEl.hidden = overlaps.length === 0;
+      if (overlaps.length > 0) {
+        overlapEl.textContent = `${overlaps.length} overlapping block pair${overlaps.length === 1 ? "" : "s"}: ${overlaps
+          .map(([a, b]) => `${a.title} ↔ ${b.title}`)
+          .join(", ")}`;
+      }
+    }
+  }
+
+  function addBlock() {
+    const start = parseClock(startInput?.value ?? "");
+    const end = parseClock(endInput?.value ?? "");
+    const title = (titleInput?.value ?? "").trim();
+
+    if (!title) {
+      setError("Give the block a name.");
+      titleInput?.focus();
+      return;
+    }
+    if (start === null || end === null) {
+      setError("Pick a valid start and end time.");
+      return;
+    }
+    if (end <= start) {
+      setError("The end time must be after the start time.");
+      return;
+    }
+    setError(null);
+
+    blocks.push({ id: String(nextId++), title, startMin: start, endMin: end });
+    persist();
+    render();
+    if (titleInput) titleInput.value = "";
+    showToast("Block added", "success");
+  }
+
+  addBtn?.addEventListener("click", addBlock);
+  [titleInput, startInput, endInput].forEach((el) =>
+    el?.addEventListener("keydown", (event) => {
+      if ((event as KeyboardEvent).key === "Enter") addBlock();
+    }),
+  );
+
+  clearBtn?.addEventListener("click", () => {
+    if (blocks.length === 0) return;
+    const backup = [...blocks];
+    if (!confirm("Clear all blocks for today?")) return;
+    blocks = [];
+    persist();
+    render();
+    showToast("Day cleared", "default", {
+      duration: 6000,
+      actionLabel: "Undo",
+      onAction: () => {
+        blocks = backup;
+        persist();
+        render();
+      },
+    });
+  });
+
+  render();
+</script>

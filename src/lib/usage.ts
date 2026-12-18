@@ -74,3 +74,14 @@ export function clearToolUsage(): void {
     /* ignore */
   }
 }
+
+/** Restores a previously captured stats list (used by undo). */
+export function restoreToolUsage(entries: ToolUsageEntry[]): void {
+  const data: Record<string, ToolUsageEntry> = {};
+  for (const entry of entries) {
+    if (entry && typeof entry.slug === "string" && typeof entry.count === "number") {
+      data[entry.slug] = entry;
+    }
+  }
+  writeAll(data);
+}

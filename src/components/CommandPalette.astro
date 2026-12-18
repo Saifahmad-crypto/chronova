@@ -77,6 +77,7 @@ const index = tools.map((tool) => ({
 
 <script>
   import { clearRecentHrefs, getRecentHrefs, normalizePath, recordRecentHref } from "../lib/recents";
+  import { getToolUsage } from "../lib/usage";
   import { copyText, showToast } from "../lib/tool-ui";
 
   type PaletteEntry = {
@@ -247,16 +248,21 @@ const index = tools.map((tool) => ({
         .map((action) => ({ kind: "action" as const, action }));
     };
 
-    const computeMatches = (query: string): { results: PaletteItem[]; recentMode: boolean } => {
+    const computeMatches = (query: string): { results: PaletteItem[]; emptyHeading: string } => {
       if (!query) {
         const recents = getRecentHrefs()
           .map((href) => byHref.get(normalizePath(href)))
           .filter((entry): entry is PaletteEntry => Boolean(entry));
-        const toolItems: PaletteItem[] = (recents.length > 0
-          ? recents
-          : entries.filter((entry) => entry.featured).slice(0, 6)
-        ).map((entry) => ({ kind: "tool" as const, entry }));
-        return { results: [...toolItems, ...actionItems("")], recentMode: recents.length > 0 };
+        const seen = new Set(recents.map((entry) => entry.href));
+        // Most-used tools (local usage stats) fill in after recents.
+        const frequent = getToolUsage()
+          .map((stat) => byHref.get(normalizePath(`/${stat.slug}/`)))
+          .filter((entry): entry is PaletteEntry => Boolean(entry) && !seen.has(entry!.href))
+          .slice(0, 6);
+        const base = recents.length > 0 ? recents : frequent.length > 0 ? frequent : entries.filter((entry) => entry.featured).slice(0, 6);
+        const emptyHeading = recents.length > 0 ? "Recent tools" : frequent.length > 0 ? "Frequent tools" : "Popular tools";
+        const toolItems: PaletteItem[] = base.map((entry) => ({ kind: "tool" as const, entry }));
+        return { results: [...toolItems, ...actionItems("")], emptyHeading };
       }
 
       const tokens = query.split(/\s+/).filter(Boolean);
@@ -274,22 +280,18 @@ const index = tools.map((tool) => ({
         .sort((a, b) => a.score - b.score);
 
       const toolItems: PaletteItem[] = scored.slice(0, 7).map((item) => ({ kind: "tool" as const, entry: item.entry }));
-      return { results: [...toolItems, ...actionItems(query).slice(0, 4)], recentMode: false };
+      return { results: [...toolItems, ...actionItems(query).slice(0, 4)], emptyHeading: "Matching tools" };
     };
 
     const render = () => {
       if (!list || !input) return;
       const query = input.value.trim().toLowerCase();
-      const { results, recentMode } = computeMatches(query);
+      const { results, emptyHeading } = computeMatches(query);
       visible = results;
       if (activeIndex >= visible.length) activeIndex = visible.length - 1;
 
       if (heading) {
-        heading.textContent = query
-          ? "Matching tools"
-          : recentMode
-            ? "Recent tools"
-            : "Popular tools";
+        heading.textContent = query ? "Matching tools" : emptyHeading;
       }
 
       list.replaceChildren();

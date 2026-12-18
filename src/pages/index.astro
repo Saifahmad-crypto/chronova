@@ -189,6 +189,24 @@ const whyChronova = [
     <script type="application/json" data-recent-index set:html={JSON.stringify(recentIndex)}></script>
   </section>
 
+  <!-- Most used tools (usage counts from localStorage) -->
+  <section class="container-page pt-12 sm:pt-16" data-usage-section hidden aria-labelledby="usage-tools-heading">
+    <div class="flex items-center justify-between gap-4">
+      <h2 id="usage-tools-heading" class="eyebrow">
+        <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+        Your most used
+      </h2>
+      <button
+        type="button"
+        data-usage-clear
+        class="rounded-md text-xs font-medium text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
+      >
+        Reset stats
+      </button>
+    </div>
+    <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-usage-list></div>
+  </section>
+
   <!-- Categories -->
   <section class="container-page pt-16 sm:pt-24" aria-labelledby="categories-heading">
     <div class="reveal">
@@ -248,10 +266,12 @@ const whyChronova = [
   import {
     clearFavoriteHrefs,
     getFavoriteHrefs,
+    setFavoriteHref,
     FAVORITES_EVENT,
   } from "../lib/favorites";
-  import { clearRecentHrefs, getRecentHrefs, normalizePath, RECENTS_EVENT } from "../lib/recents";
-  import { pageSignal, pad2 } from "../lib/tool-ui";
+  import { clearRecentHrefs, getRecentHrefs, normalizePath, RECENTS_EVENT, setRecentHrefs } from "../lib/recents";
+  import { clearToolUsage, getToolUsage, restoreToolUsage } from "../lib/usage";
+  import { pageSignal, pad2, showToast } from "../lib/tool-ui";
   import { parseISODate } from "../lib/date-math";
 
   type Reminder = { id: string; title: string; date: string; time: string };
@@ -317,7 +337,14 @@ const whyChronova = [
     };
 
     clearBtn?.addEventListener("click", () => {
+      const backup = getRecentHrefs();
+      if (backup.length === 0) return;
       clearRecentHrefs();
+      showToast("Recent tools cleared", "default", {
+        duration: 5000,
+        actionLabel: "Undo",
+        onAction: () => setRecentHrefs(backup),
+      });
     });
 
     const pinnedSection = document.querySelector<HTMLElement>("[data-pinned-section]");
@@ -353,9 +380,70 @@ const whyChronova = [
       });
     };
     const signal = pageSignal();
-    pinnedClear?.addEventListener("click", () => clearFavoriteHrefs());
+    pinnedClear?.addEventListener("click", () => {
+      const backup = getFavoriteHrefs();
+      if (backup.length === 0) return;
+      clearFavoriteHrefs();
+      showToast("Pinned tools cleared", "default", {
+        duration: 5000,
+        actionLabel: "Undo",
+        onAction: () => {
+          for (const href of backup) setFavoriteHref(href, true);
+        },
+      });
+    });
     window.addEventListener(FAVORITES_EVENT, renderPinned, { signal });
     renderPinned();
+
+    // Most-used tools (local usage stats) ------------------------------
+    const usageSection = document.querySelector<HTMLElement>("[data-usage-section]");
+    const usageList = usageSection?.querySelector<HTMLElement>("[data-usage-list]");
+    const usageClear = usageSection?.querySelector<HTMLButtonElement>("[data-usage-clear]");
+    const renderUsage = () => {
+      if (!usageSection || !usageList) return;
+      const rows: { count: number; entry: RecentEntry }[] = getToolUsage()
+        .slice(0, 6)
+        .map((stat) => ({ count: stat.count, entry: byHref.get(normalizePath(`/${stat.slug}/`)) }))
+        .filter((item): item is { count: number; entry: RecentEntry } => Boolean(item.entry));
+      usageSection.hidden = rows.length === 0;
+      usageList.replaceChildren();
+      rows.forEach(({ count, entry }, position) => {
+        const link = document.createElement("a");
+        link.href = entry.href;
+        link.className =
+          "card-interactive anim-fade-up group flex items-center gap-3 p-3.5 focus-visible:outline-none";
+        link.style.animationDelay = `${position * 45}ms`;
+        link.innerHTML = `
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-accent-line bg-accent-soft text-xs font-bold text-accent-strong tabular-nums" aria-hidden="true"></span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-medium text-ink"></span>
+            <span class="mt-0.5 block truncate text-xs text-ink-muted"></span>
+          </span>
+          <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-line-strong transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:text-accent" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        `;
+        const badge = link.querySelector<HTMLElement>("[aria-hidden='true']");
+        if (badge) badge.textContent = String(count);
+        const labels = link.querySelectorAll<HTMLElement>("span.block");
+        if (labels[0]) labels[0].textContent = entry.name;
+        if (labels[1]) labels[1].textContent = `${count} open${count === 1 ? "" : "s"} · ${entry.category}`;
+        usageList.appendChild(link);
+      });
+    };
+    usageClear?.addEventListener("click", () => {
+      const backup = getToolUsage();
+      if (backup.length === 0) return;
+      clearToolUsage();
+      renderUsage();
+      showToast("Usage stats reset", "default", {
+        duration: 5000,
+        actionLabel: "Undo",
+        onAction: () => {
+          restoreToolUsage(backup);
+          renderUsage();
+        },
+      });
+    });
+    renderUsage();
 
     window.addEventListener(RECENTS_EVENT, render, { signal });
     render();
