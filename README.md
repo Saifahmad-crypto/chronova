@@ -2,7 +2,7 @@
 
 **Time, made simple.** A premium, minimal Time & Date Toolkit built with Astro, Tailwind CSS 4, and TypeScript.
 
-Chronova ships **72 working time and date tools** across 7 categories — each on its own route with live calculation, validation, empty/error states, copyable results, a tailored FAQ, and related-tool links. Everything runs in the browser: no backend, no database, no accounts, no API calls.
+Chronova ships **82 working time and date tools** across 7 categories — each on its own route with live calculation, validation, empty/error states, copyable results, a tailored FAQ, and related-tool links. Everything runs in the browser: no backend, no database, no accounts, no API calls.
 
 ## Tech Stack
 
@@ -41,7 +41,7 @@ Canonical URLs, Open Graph URLs, `robots.txt`, and the sitemap all derive from t
 
 ## Features
 
-- **72 offline tools** — world clocks, timezones, date calculators, calendars, holidays, timers, timestamps, productivity and personal-time helpers.
+- **82 offline tools** — world clocks, timezones, date calculators, calendars, holidays, timers, timestamps, productivity and personal-time helpers.
 - **Pinned tools** — pin up to 12 tools from any tool page; pinned tools appear on the homepage and sync across tabs.
 - **Smart persistence** — Timer, Stopwatch, Countdown, Meeting Planner, Pomodoro, Timesheet and Time Card restore state from `localStorage`; Timer keeps up to six custom presets.
 - **Local notifications** — optional browser notifications for date reminders, countdown completion and Pomodoro phases, requested only when you click to enable them.
@@ -50,6 +50,7 @@ Canonical URLs, Open Graph URLs, `robots.txt`, and the sitemap all derive from t
 - **Most-used tools** — the homepage tracks local usage stats and surfaces your frequent tools with a one-click reset.
 - **Installable PWA** — service worker with a warmed offline cache, install prompt in preferences, and an update toast with a Reload action.
 - **Guides** — twelve plain-English explainers at `/guides/` with a sticky "On this page" scrollspy, covering IST vs UTC, ISO weeks, DST, Unix timestamps, working days, cross-timezone scheduling, 12h/24h time, Pomodoro and more.
+- **Hindi & Spanish (i18n pilot)** — site chrome, navigation, search and tool names/summaries in Hindi (`/hi/`) and Spanish (`/es/`) via the header language switcher; every page ships `hreflang` alternates. Tool body copy stays English until the content-translation phase.
 - **Themes** — light, dark and system modes with subtle, reduced-motion-aware transitions.
 
 ## Tools by category
@@ -106,8 +107,12 @@ src/
   data/
     site.ts               Brand, nav, footer data
     categories.ts         7 tool categories
-    tools.ts              72 tools: slug, name, summary, route, category, icon, keywords
+    tools.ts              82 tools: slug, name, summary, route, category, icon, keywords
     guides.ts             Guide articles content
+  i18n/
+    config.ts             Locales (en/hi/es), localePath/stripLocale helpers
+    strings.ts            Shared UI strings per locale + t() interpolation
+    tools.ts              Localized tool names/summaries overlay
   layouts/
     BaseLayout.astro      HTML shell, SEO meta, PWA + service worker wiring
   lib/

@@ -7,6 +7,7 @@ import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
 import CommandPalette from "@/components/CommandPalette.astro";
 import { site } from "@/data/site";
+import { locales, localeFromPath, localePath, stripLocale, localeHrefLang } from "@/i18n/config";
 // Preload the Latin font subset — content-hash matches the CSS @font-face URL,
 // so the browser fetches it in parallel with the stylesheet.
 import interLatinWoff2 from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
@@ -33,15 +34,25 @@ const {
 } = Astro.props;
 
 const origin = (Astro.site ?? new URL(site.url)).origin;
-const canonical = new URL(path, origin);
+// Locale comes from the actual URL; the `path` prop may be an unprefixed
+// canonical (e.g. ToolLayout passes tool.route), so re-apply the prefix.
+const locale = localeFromPath(Astro.url.pathname);
+const barePath = stripLocale(path);
+const canonicalPath = localePath(locale, barePath);
+const canonical = new URL(canonicalPath, origin);
 const fullTitle = title ? `${title} — ${site.name}` : `${site.name} — ${site.tagline}`;
 const ogType = title ? "website" : "website";
 const ogImage = new URL(image ?? "/og-image.png", origin).href;
 const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+// hreflang alternates — every pilot locale has a page at the same bare path.
+const alternates = locales.map((code) => ({
+  code,
+  href: new URL(localePath(code, barePath), origin).href,
+}));
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -128,6 +139,17 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical.href} />
+    {
+      !noindex &&
+        alternates.map((alternate) => (
+          <link rel="alternate" hreflang={localeHrefLang[alternate.code]} href={alternate.href} />
+        ))
+    }
+    {
+      !noindex && (
+        <link rel="alternate" hreflang="x-default" href={new URL(barePath, origin).href} />
+      )
+    }
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
@@ -175,11 +197,11 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
     >
       Skip to main content
     </a>
-    <Header />
+    <Header locale={locale} />
     <main id="main-content" class="flex-1">
       <slot />
     </main>
-    <Footer />
+    <Footer locale={locale} />
     <button
       type="button"
       data-back-to-top

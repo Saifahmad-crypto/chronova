@@ -1,4 +1,6 @@
 ---
+import { localeFromPath, localePath } from "@/i18n/config";
+
 interface Crumb {
   label: string;
   href?: string;
@@ -9,6 +11,10 @@ interface Props {
 }
 
 const { items } = Astro.props;
+// Prefix every crumb link with the active locale so breadcrumbs never
+// bounce a reader back to the English site.
+const locale = localeFromPath(Astro.url.pathname);
+const withLocale = (href: string) => localePath(locale, href);
 ---
 
 <nav aria-label="Breadcrumb" class="text-xs text-ink-muted">
@@ -22,7 +28,7 @@ const { items } = Astro.props;
             </span>
           )}
           {item.href ? (
-            <a href={item.href} class="transition-colors hover:text-ink">
+            <a href={withLocale(item.href)} class="transition-colors hover:text-ink">
               {item.label}
             </a>
           ) : (

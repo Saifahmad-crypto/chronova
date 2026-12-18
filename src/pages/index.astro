@@ -9,6 +9,10 @@ import { ShieldCheck, Zap, Layers } from "@lucide/astro";
 import { site } from "@/data/site";
 import { categories } from "@/data/categories";
 import { tools } from "@/data/tools";
+import { localeFromPath, type Locale } from "@/i18n/config";
+import { t } from "@/i18n/strings";
+
+const locale: Locale = localeFromPath(Astro.url.pathname);
 
 const popularTools = tools.filter((tool) => tool.featured).slice(0, 6);
 
@@ -26,24 +30,24 @@ const jsonLd = {
   name: site.name,
   url: site.url,
   description: site.description,
-  inLanguage: "en",
+  inLanguage: locale,
 };
 
 const whyChronova = [
   {
     icon: Zap,
-    title: "Instant by design",
-    body: "Every tool opens straight to the point. No setup, no accounts, no detours between you and the answer.",
+    title: t(locale, "home.why1Title"),
+    body: t(locale, "home.why1Body"),
   },
   {
     icon: ShieldCheck,
-    title: "Private by default",
-    body: "Clocks and calculations run entirely in your browser. Your location and inputs never leave your device.",
+    title: t(locale, "home.why2Title"),
+    body: t(locale, "home.why2Body"),
   },
   {
     icon: Layers,
-    title: "One clear standard",
-    body: "A single, considered interface across every tool — so each new utility already feels familiar.",
+    title: t(locale, "home.why3Title"),
+    body: t(locale, "home.why3Body"),
   },
 ];
 ---
@@ -60,28 +64,27 @@ const whyChronova = [
       <div>
         <p class="eyebrow enter">
           <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
-          Time &amp; date toolkit
+          {t(locale, "home.eyebrow")}
         </p>
 
         <h1 class="enter mt-5 text-balance text-[2.75rem] font-semibold leading-[1.03] tracking-[-0.045em] text-ink sm:text-6xl lg:text-[4.25rem]" style="--enter-delay: 60ms">
-          Time, made simple.
+          {t(locale, "home.title")}
         </h1>
 
         <p class="enter mt-5 max-w-xl text-pretty text-base leading-relaxed text-ink-secondary sm:text-lg" style="--enter-delay: 130ms">
-          World clocks, date calculators, timers, and developer utilities — carefully
-          designed, instantly useful, and free of clutter.
+          {t(locale, "home.heroBody")}
         </p>
 
         <div class="enter mt-8 max-w-xl" style="--enter-delay: 200ms">
-          <SearchBar id="home-search" size="lg" placeholder="Search time and date tools..." />
+          <SearchBar id="home-search" size="lg" placeholder={t(locale, "home.searchPlaceholder")} />
         </div>
 
         <p class="enter mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted" style="--enter-delay: 260ms">
-          <span>No sign-up</span>
+          <span>{t(locale, "home.noSignup")}</span>
           <span aria-hidden="true" class="text-ink-muted">·</span>
-          <span>Runs in your browser</span>
+          <span>{t(locale, "home.inBrowser")}</span>
           <span aria-hidden="true" class="text-ink-muted">·</span>
-          <span>Free to use</span>
+          <span>{t(locale, "home.free")}</span>
         </p>
       </div>
 
@@ -96,11 +99,11 @@ const whyChronova = [
     <div class="reveal">
       <SectionHeading
         id="popular-tools-heading"
-        eyebrow="Popular tools"
-        title="The essentials, ready when you need them"
-        description="The tools people reach for most — each one focused, quick, and easy to read at a glance."
+        eyebrow={t(locale, "home.popularEyebrow")}
+        title={t(locale, "home.popularTitle")}
+        description={t(locale, "home.popularDesc")}
         href="/tools"
-        linkLabel="View all tools"
+        linkLabel={t(locale, "home.viewAll")}
       />
     </div>
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -119,35 +122,35 @@ const whyChronova = [
     <div class="reveal">
       <SectionHeading
         id="your-day-heading"
-        eyebrow="Your day"
-        title="A glance at today"
-        description="Local time, saved reminders, active countdowns, and your pinned tools — all read from this browser, never uploaded."
+        eyebrow={t(locale, "home.yourDayEyebrow")}
+        title={t(locale, "home.yourDayTitle")}
+        description={t(locale, "home.yourDayDesc")}
         href="/"
-        linkLabel="View today"
+        linkLabel={t(locale, "home.viewToday")}
       />
     </div>
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div class="card p-5 sm:p-6">
-        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Local time</p>
+        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">{t(locale, "home.localTime")}</p>
         <p id="yd-now" class="mt-1.5 text-[2rem] font-semibold tabular-nums text-ink sm:text-[2.25rem]">--:--:--</p>
-        <p id="yd-zone" class="mt-1 text-sm text-ink-secondary">Detecting timezone…</p>
-        <p id="yd-working" class="mt-3 text-xs leading-relaxed text-ink-secondary"></p>
+        <p id="yd-zone" class="mt-1 text-sm text-ink-secondary">{t(locale, "home.detectingTimezone")}</p>
+        <p id="yd-working" class="mt-3 text-xs leading-relaxed text-ink-secondary" data-in-template={t(locale, "home.workingIn")} data-out-template={t(locale, "home.workingOut")}></p>
       </div>
 
       <div class="card p-5 sm:p-6 flex flex-col gap-3">
-        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Today's reminders</p>
-        <div id="yd-reminders" class="min-h-[3.5rem] flex flex-col gap-2 text-sm leading-relaxed">
-          <p class="text-xs text-ink-muted">Loading…</p>
+        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">{t(locale, "home.reminders")}</p>
+        <div id="yd-reminders" class="min-h-[3.5rem] flex flex-col gap-2 text-sm leading-relaxed" data-more-template={t(locale, "home.moreReminders")}>
+          <p class="text-xs text-ink-muted">{t(locale, "home.loading")}</p>
         </div>
-        <p id="yd-reminders-empty" class="mt-2 text-xs text-ink-muted hidden">No reminders for today.</p>
+        <p id="yd-reminders-empty" class="mt-2 text-xs text-ink-muted hidden">{t(locale, "home.noReminders")}</p>
       </div>
 
       <div class="card p-5 sm:p-6 flex flex-col gap-3">
-        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Active countdown</p>
-        <div id="yd-countdown" class="min-h-[3.5rem] flex flex-col gap-2 text-sm leading-relaxed">
-          <p class="text-xs text-ink-muted">No active countdown.</p>
+        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">{t(locale, "home.countdown")}</p>
+        <div id="yd-countdown" class="min-h-[3.5rem] flex flex-col gap-2 text-sm leading-relaxed" data-none-template={t(locale, "home.noCountdown")}>
+          <p class="text-xs text-ink-muted">{t(locale, "home.noCountdown")}</p>
         </div>
-        <a id="yd-countdown-link" href="/countdown/" class="mt-auto inline-block rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-accent-strong transition-colors hover:bg-accent-soft">Open countdown</a>
+        <a id="yd-countdown-link" href="/countdown/" class="mt-auto inline-block rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-accent-strong transition-colors hover:bg-accent-soft">{t(locale, "home.openCountdown")}</a>
       </div>
     </div>
   </section>
@@ -157,14 +160,14 @@ const whyChronova = [
     <div class="flex items-center justify-between gap-4">
       <h2 id="pinned-tools-heading" class="eyebrow">
         <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
-        Pinned tools
+        {t(locale, "home.pinned")}
       </h2>
       <button
         type="button"
         data-pinned-clear
         class="rounded-md text-xs font-medium text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
       >
-        Clear
+        {t(locale, "home.clear")}
       </button>
     </div>
     <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-pinned-list></div>
@@ -175,14 +178,14 @@ const whyChronova = [
     <div class="flex items-center justify-between gap-4">
       <h2 id="recent-tools-heading" class="eyebrow">
         <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
-        Recently used
+        {t(locale, "home.recent")}
       </h2>
       <button
         type="button"
         data-recent-clear
         class="rounded-md text-xs font-medium text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
       >
-        Clear
+        {t(locale, "home.clear")}
       </button>
     </div>
     <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-recent-list></div>
@@ -190,18 +193,18 @@ const whyChronova = [
   </section>
 
   <!-- Most used tools (usage counts from localStorage) -->
-  <section class="container-page pt-12 sm:pt-16" data-usage-section hidden aria-labelledby="usage-tools-heading">
+  <section class="container-page pt-12 sm:pt-16" data-usage-section hidden aria-labelledby="usage-tools-heading" data-opens-template={t(locale, "home.opens")}>
     <div class="flex items-center justify-between gap-4">
       <h2 id="usage-tools-heading" class="eyebrow">
         <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
-        Your most used
+        {t(locale, "home.mostUsed")}
       </h2>
       <button
         type="button"
         data-usage-clear
         class="rounded-md text-xs font-medium text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
       >
-        Reset stats
+        {t(locale, "home.resetStats")}
       </button>
     </div>
     <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-usage-list></div>
@@ -212,11 +215,11 @@ const whyChronova = [
     <div class="reveal">
       <SectionHeading
         id="categories-heading"
-        eyebrow="Browse by category"
-        title="Find the right tool for the moment"
-        description="Seven clear families of time utilities, organised so you never have to dig."
+        eyebrow={t(locale, "home.catEyebrow")}
+        title={t(locale, "home.catTitle")}
+        description={t(locale, "home.catDesc")}
         href="/categories"
-        linkLabel="All categories"
+        linkLabel={t(locale, "home.allCategories")}
       />
     </div>
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -235,9 +238,9 @@ const whyChronova = [
     <div class="reveal">
       <SectionHeading
         id="why-chronova-heading"
-        eyebrow="Why Chronova"
-        title="A calmer way to work with time"
-        description="Most date tools make a simple question feel complicated. Chronova is built on the opposite idea."
+        eyebrow={t(locale, "home.whyEyebrow")}
+        title={t(locale, "home.whyTitle")}
+        description={t(locale, "home.whyDesc")}
         align="center"
       />
     </div>
@@ -425,7 +428,10 @@ const whyChronova = [
         if (badge) badge.textContent = String(count);
         const labels = link.querySelectorAll<HTMLElement>("span.block");
         if (labels[0]) labels[0].textContent = entry.name;
-        if (labels[1]) labels[1].textContent = `${count} open${count === 1 ? "" : "s"} · ${entry.category}`;
+        if (labels[1]) {
+          const tpl = usageSection?.dataset.opensTemplate ?? "{count} opens · {category}";
+          labels[1].textContent = tpl.replace("{count}", String(count)).replace("{category}", entry.category);
+        }
         usageList.appendChild(link);
       });
     };
@@ -499,8 +505,8 @@ const whyChronova = [
       const hour = new Date().getHours();
       const inHours = hour >= 9 && hour < 18;
       workingEl.textContent = inHours
-        ? "Working hours (09:00–18:00 local)."
-        : "Outside working hours — a good time for deep work or a break.";
+        ? (workingEl.dataset.inTemplate ?? "Working hours (09:00–18:00 local).")
+        : (workingEl.dataset.outTemplate ?? "Outside working hours — a good time for deep work or a break.");
     };
 
     const renderReminders = () => {
@@ -524,7 +530,8 @@ const whyChronova = [
       if (due.length > 5) {
         const more = document.createElement("p");
         more.className = "text-xs text-ink-muted";
-        more.textContent = `+${due.length - 5} more reminder${due.length > 5 ? "s" : ""} today.`;
+        const template = remindersEl.dataset.moreTemplate ?? "+{count} more reminders today.";
+        more.textContent = template.replace("{count}", String(due.length - 5));
         remindersEl.append(more);
       }
     };
@@ -534,7 +541,7 @@ const whyChronova = [
       try {
         const raw = localStorage.getItem(COUNTDOWN_KEY);
         if (!raw) {
-          countdownEl.innerHTML = '<p class="text-xs text-ink-muted">No active countdown.</p>';
+          countdownEl.innerHTML = `<p class="text-xs text-ink-muted">${countdownEl.dataset.noneTemplate ?? "No active countdown."}</p>`;
           return;
         }
         const parsed: unknown = JSON.parse(raw);
@@ -545,20 +552,20 @@ const whyChronova = [
           typeof (parsed as SavedCountdown).date !== "string" ||
           typeof (parsed as SavedCountdown).time !== "string"
         ) {
-          countdownEl.innerHTML = '<p class="text-xs text-ink-muted">No active countdown.</p>';
+          countdownEl.innerHTML = `<p class="text-xs text-ink-muted">${countdownEl.dataset.noneTemplate ?? "No active countdown."}</p>`;
           return;
         }
         const saved = parsed as SavedCountdown;
         const parts = parseISODate(saved.date);
         if (!parts) {
-          countdownEl.innerHTML = '<p class="text-xs text-ink-muted">No active countdown.</p>';
+          countdownEl.innerHTML = `<p class="text-xs text-ink-muted">${countdownEl.dataset.noneTemplate ?? "No active countdown."}</p>`;
           return;
         }
         const time = saved.time.split(":").map(Number);
         const target = new Date(parts.year, parts.month - 1, parts.day, time[0] ?? 0, time[1] ?? 0, 0);
         const remaining = target.getTime() - Date.now();
         if (remaining <= 0) {
-          countdownEl.innerHTML = '<p class="text-xs text-ink-muted">No active countdown.</p>';
+          countdownEl.innerHTML = `<p class="text-xs text-ink-muted">${countdownEl.dataset.noneTemplate ?? "No active countdown."}</p>`;
           return;
         }
         const totalSeconds = Math.max(0, Math.ceil(remaining / 1000));
@@ -575,7 +582,7 @@ const whyChronova = [
         value.textContent = days > 0 ? `${days}d ${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}` : `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
         countdownEl.append(name, value);
       } catch {
-        countdownEl.innerHTML = '<p class="text-xs text-ink-muted">No active countdown.</p>';
+        countdownEl.innerHTML = `<p class="text-xs text-ink-muted">${countdownEl.dataset.noneTemplate ?? "No active countdown."}</p>`;
       }
     };
 

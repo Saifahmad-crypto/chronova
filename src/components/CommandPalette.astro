@@ -3,28 +3,76 @@ import { Search, CornerDownLeft } from "@lucide/astro";
 import { tools } from "@/data/tools";
 import { categories } from "@/data/categories";
 import { guides } from "@/data/guides";
+import { localeFromPath, localePath, type Locale } from "@/i18n/config";
+import { localizedTool } from "@/i18n/tools";
+import { t } from "@/i18n/strings";
+
+const locale: Locale = localeFromPath(Astro.url.pathname);
+const href = (bare: string) => localePath(locale, bare);
 
 const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
 
 const index = [
-  ...tools.map((tool) => ({
-    href: tool.route,
-    name: tool.name,
-    summary: tool.summary,
-    category: categoryNames.get(tool.category) ?? "Tool",
-    haystack: [tool.name, tool.summary, tool.category, ...tool.keywords].join(" ").toLowerCase(),
-    featured: Boolean(tool.featured),
-  })),
+  ...tools.map((tool) => {
+    const copy = localizedTool(locale, tool.slug);
+    const name = copy?.name ?? tool.name;
+    const summary = copy?.summary ?? tool.summary;
+    return {
+      href: href(tool.route),
+      name,
+      summary,
+      category: categoryNames.get(tool.category) ?? t(locale, "palette.toolCategory"),
+      // Keep the English name/summary in the haystack so cross-language
+      // queries still match on locale pages.
+      haystack: [name, summary, tool.name, tool.summary, tool.category, ...tool.keywords]
+        .join(" ")
+        .toLowerCase(),
+      featured: Boolean(tool.featured),
+    };
+  }),
   // Guides are searchable alongside tools; the palette links straight to them.
   ...guides.map((guide) => ({
-    href: `/guides/${guide.slug}/`,
+    href: href(`/guides/${guide.slug}/`),
     name: guide.title,
     summary: guide.description.length > 130 ? `${guide.description.slice(0, 127)}…` : guide.description,
-    category: "Guide",
+    category: t(locale, "palette.guideCategory"),
     haystack: [guide.title, guide.description, "guide how to explained"].join(" ").toLowerCase(),
     featured: false,
   })),
 ];
+
+// Client script strings + locale (bundled scripts can't read Astro.url).
+const clientStrings = Object.fromEntries(
+  [
+    "palette.recent",
+    "palette.frequent",
+    "palette.popular",
+    "palette.matching",
+    "palette.empty",
+    "palette.navigate",
+    "palette.open",
+    "palette.toolsCount",
+    "palette.actionsCount",
+    "palette.results",
+    "palette.actionCategory",
+    "palette.actTheme",
+    "palette.actThemeSummary",
+    "palette.actSystemTheme",
+    "palette.actSystemThemeSummary",
+    "palette.actPrefs",
+    "palette.actPrefsSummary",
+    "palette.actCopyLink",
+    "palette.actCopyLinkSummary",
+    "palette.actClearRecents",
+    "palette.actClearRecentsSummary",
+    "palette.actInstall",
+    "palette.actInstallSummary",
+    "palette.toastCopied",
+    "palette.toastCopyFail",
+    "palette.toastCleared",
+  ].map((key) => [key, t(locale, key as Parameters<typeof t>[1])]),
+);
+const paletteConfig = JSON.stringify({ locale, strings: clientStrings });
 ---
 
 <div id="command-palette" data-palette-root hidden>
@@ -36,13 +84,13 @@ const index = [
   <div
     role="dialog"
     aria-modal="true"
-    aria-label="Search tools"
+    aria-label={t(locale, "palette.searchLabel")}
     data-palette-panel
     class="fixed left-1/2 top-[12vh] z-[71] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-card border border-line bg-surface shadow-lifted"
   >
     <form class="relative flex items-center border-b border-line" role="search" data-palette-form>
       <Search class="pointer-events-none absolute left-4 size-[18px] text-ink-muted" aria-hidden="true" />
-      <label for="palette-input" class="sr-only">Search tools</label>
+      <label for="palette-input" class="sr-only">{t(locale, "palette.searchLabel")}</label>
       <input
         id="palette-input"
         type="text"
@@ -52,7 +100,7 @@ const index = [
         aria-controls="palette-listbox"
         autocomplete="off"
         spellcheck="false"
-        placeholder="Search tools, or jump to a recent one…"
+        placeholder={t(locale, "palette.placeholder")}
         data-palette-input
         class="h-13 w-full appearance-none bg-transparent pl-11 pr-16 text-[15px] text-ink outline-none placeholder:text-ink-muted"
       />
@@ -66,25 +114,29 @@ const index = [
         class="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted"
         data-palette-heading
       >
-        Recent tools
+        {t(locale, "palette.recent")}
       </p>
-      <ul id="palette-listbox" role="listbox" aria-label="Matching tools" class="space-y-0.5" data-palette-list></ul>
+      <ul id="palette-listbox" role="listbox" aria-label={t(locale, "palette.matching")} class="space-y-0.5" data-palette-list></ul>
       <div data-palette-empty hidden class="px-4 py-8 text-center text-sm text-ink-muted">
-        <p>No tools match that search.</p>
-        <p class="mt-1 text-xs">Try a different word, or browse <a href="/tools/" class="text-accent-strong underline-offset-4 hover:underline">all tools</a>.</p>
+        <p>{t(locale, "palette.empty")}</p>
+        <p class="mt-1 text-xs">
+          {t(locale, "palette.browseStart")}
+          <a href={href("/tools/")} class="text-accent-strong underline-offset-4 hover:underline">{t(locale, "palette.allTools")}</a>.
+        </p>
       </div>
     </div>
 
     <div class="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-[11px] text-ink-muted">
       <span class="hidden items-center gap-1.5 sm:inline-flex">
-        <kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> navigate
-        <kbd class="kbd ml-2"><CornerDownLeft class="size-3" aria-hidden="true" /></kbd> open
+        <kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> {t(locale, "palette.navigate")}
+        <kbd class="kbd ml-2"><CornerDownLeft class="size-3" aria-hidden="true" /></kbd> {t(locale, "palette.open")}
       </span>
       <span class="ml-auto" data-palette-count></span>
     </div>
   </div>
 
   <script type="application/json" data-palette-index set:html={JSON.stringify(index)}></script>
+  <script type="application/json" data-palette-config set:html={paletteConfig}></script>
 </div>
 
 <script>
@@ -112,63 +164,6 @@ const index = [
 
   type PaletteItem = { kind: "tool"; entry: PaletteEntry } | { kind: "action"; action: PaletteAction };
 
-  const actions: PaletteAction[] = [
-    {
-      id: "theme",
-      name: "Switch light / dark theme",
-      summary: "Toggle the site colour theme",
-      category: "Action",
-      keywords: "theme dark light mode appearance color colour",
-      run: () => document.querySelector<HTMLButtonElement>("[data-theme-toggle]")?.click(),
-    },
-    {
-      id: "system-theme",
-      name: "Use system theme",
-      summary: "Follow your device's light or dark setting",
-      category: "Action",
-      keywords: "theme system auto appearance device",
-      run: () => document.querySelector<HTMLButtonElement>("[data-theme-auto]")?.click(),
-    },
-    {
-      id: "prefs",
-      name: "Open preferences",
-      summary: "Time format, week start and date format",
-      category: "Action",
-      keywords: "preferences settings time format week start date format",
-      run: () => document.querySelector<HTMLButtonElement>("[data-prefs-toggle]")?.click(),
-    },
-    {
-      id: "copy-link",
-      name: "Copy page link",
-      summary: "Copy the current page URL to your clipboard",
-      category: "Action",
-      keywords: "copy link share url clipboard current page",
-      run: async () => {
-        const ok = await copyText(window.location.href);
-        showToast(ok ? "Link copied to clipboard" : "Copy failed — try again", ok ? "success" : "default");
-      },
-    },
-    {
-      id: "clear-recents",
-      name: "Clear recent tools",
-      summary: "Reset your locally stored tool history",
-      category: "Action",
-      keywords: "clear reset recents recent history tools",
-      run: () => {
-        clearRecentHrefs();
-        showToast("Recent tools cleared");
-      },
-    },
-    {
-      id: "install",
-      name: "Install Chronova app",
-      summary: "Add Chronova to your device for offline use",
-      category: "Action",
-      keywords: "install app pwa offline add home screen download",
-      run: () => window.dispatchEvent(new Event("chronova:install-app")),
-    },
-  ];
-
   const root = document.querySelector<HTMLElement>("[data-palette-root]");
   const indexEl = root?.querySelector<HTMLScriptElement>("[data-palette-index]");
   let entries: PaletteEntry[] = [];
@@ -178,12 +173,92 @@ const index = [
     entries = [];
   }
 
-  const byHref = new Map(entries.map((entry) => [normalizePath(entry.href), entry]));
+  // Locale + UI strings baked in at build time (bundled scripts can't read Astro.url).
+  type PaletteConfig = { locale: string; strings: Record<string, string> };
+  const configEl = root?.querySelector<HTMLScriptElement>("[data-palette-config]");
+  let config: PaletteConfig = { locale: "en", strings: {} };
+  try {
+    config = JSON.parse(configEl?.textContent ?? "{}") as PaletteConfig;
+  } catch {
+    config = { locale: "en", strings: {} };
+  }
+  const s = (key: string, fallback: string) => config.strings[key] ?? fallback;
+  /** Strip this page's locale prefix so bare routes resolve on locale pages. */
+  const stripLocale = (path: string): string => {
+    const prefix = `/${config.locale}`;
+    if (config.locale === "en" || !path.startsWith(`${prefix}/`) && path !== prefix) return path;
+    const rest = path.slice(prefix.length);
+    return rest.startsWith("/") ? rest || "/" : path;
+  };
+
+  const actions: PaletteAction[] = [
+    {
+      id: "theme",
+      name: s("palette.actTheme", "Switch light / dark theme"),
+      summary: s("palette.actThemeSummary", "Toggle the site colour theme"),
+      category: s("palette.actionCategory", "Action"),
+      keywords: "theme dark light mode appearance color colour",
+      run: () => document.querySelector<HTMLButtonElement>("[data-theme-toggle]")?.click(),
+    },
+    {
+      id: "system-theme",
+      name: s("palette.actSystemTheme", "Use system theme"),
+      summary: s("palette.actSystemThemeSummary", "Follow your device's light or dark setting"),
+      category: s("palette.actionCategory", "Action"),
+      keywords: "theme system auto appearance device",
+      run: () => document.querySelector<HTMLButtonElement>("[data-theme-auto]")?.click(),
+    },
+    {
+      id: "prefs",
+      name: s("palette.actPrefs", "Open preferences"),
+      summary: s("palette.actPrefsSummary", "Time format, week start and date format"),
+      category: s("palette.actionCategory", "Action"),
+      keywords: "preferences settings time format week start date format",
+      run: () => document.querySelector<HTMLButtonElement>("[data-prefs-toggle]")?.click(),
+    },
+    {
+      id: "copy-link",
+      name: s("palette.actCopyLink", "Copy page link"),
+      summary: s("palette.actCopyLinkSummary", "Copy the current page URL to your clipboard"),
+      category: s("palette.actionCategory", "Action"),
+      keywords: "copy link share url clipboard current page",
+      run: async () => {
+        const ok = await copyText(window.location.href);
+        showToast(
+          ok ? s("palette.toastCopied", "Link copied to clipboard") : s("palette.toastCopyFail", "Copy failed — try again"),
+          ok ? "success" : "default",
+        );
+      },
+    },
+    {
+      id: "clear-recents",
+      name: s("palette.actClearRecents", "Clear recent tools"),
+      summary: s("palette.actClearRecentsSummary", "Reset your locally stored tool history"),
+      category: s("palette.actionCategory", "Action"),
+      keywords: "clear reset recents recent history tools",
+      run: () => {
+        clearRecentHrefs();
+        showToast(s("palette.toastCleared", "Recent tools cleared"));
+      },
+    },
+    {
+      id: "install",
+      name: s("palette.actInstall", "Install Chronova app"),
+      summary: s("palette.actInstallSummary", "Add Chronova to your device for offline use"),
+      category: s("palette.actionCategory", "Action"),
+      keywords: "install app pwa offline add home screen download",
+      run: () => window.dispatchEvent(new Event("chronova:install-app")),
+    },
+  ];
+
+  // Bare-route lookup: recents and usage stats are stored unprefixed, so they
+  // resolve on locale pages too (e.g. "/world-clock/" → "/hi/world-clock/").
+  const byBare = new Map(entries.map((entry) => [normalizePath(stripLocale(entry.href)), entry]));
 
   // Remember the tool being viewed (covers direct loads and client navigation).
   const recordCurrent = () => {
-    const entry = byHref.get(normalizePath(location.pathname));
-    if (entry) recordRecentHref(entry.href);
+    const entry = byBare.get(stripLocale(normalizePath(location.pathname)));
+    if (entry) recordRecentHref(stripLocale(entry.href));
   };
   recordCurrent();
   document.addEventListener("astro:page-load", recordCurrent);
@@ -197,8 +272,8 @@ const index = [
       try {
         const url = new URL(link.getAttribute("href") ?? "", location.href);
         if (url.origin !== location.origin) return;
-        const entry = byHref.get(normalizePath(url.pathname));
-        if (entry) recordRecentHref(entry.href);
+        const entry = byBare.get(stripLocale(normalizePath(url.pathname)));
+        if (entry) recordRecentHref(stripLocale(entry.href));
       } catch {
         /* ignore malformed hrefs */
       }
@@ -297,16 +372,21 @@ const index = [
     const computeMatches = (query: string): { results: PaletteItem[]; emptyHeading: string } => {
       if (!query) {
         const recents = getRecentHrefs()
-          .map((href) => byHref.get(normalizePath(href)))
+          .map((href) => byBare.get(normalizePath(href)))
           .filter((entry): entry is PaletteEntry => Boolean(entry));
         const seen = new Set(recents.map((entry) => entry.href));
         // Most-used tools (local usage stats) fill in after recents.
         const frequent = getToolUsage()
-          .map((stat) => byHref.get(normalizePath(`/${stat.slug}/`)))
+          .map((stat) => byBare.get(normalizePath(`/${stat.slug}/`)))
           .filter((entry): entry is PaletteEntry => Boolean(entry) && !seen.has(entry!.href))
           .slice(0, 6);
         const base = recents.length > 0 ? recents : frequent.length > 0 ? frequent : entries.filter((entry) => entry.featured).slice(0, 6);
-        const emptyHeading = recents.length > 0 ? "Recent tools" : frequent.length > 0 ? "Frequent tools" : "Popular tools";
+        const emptyHeading =
+          recents.length > 0
+            ? s("palette.recent", "Recent tools")
+            : frequent.length > 0
+              ? s("palette.frequent", "Frequent tools")
+              : s("palette.popular", "Popular tools");
         const toolItems: PaletteItem[] = base.map((entry) => ({ kind: "tool" as const, entry }));
         return { results: [...toolItems, ...actionItems("")], emptyHeading };
       }
@@ -328,7 +408,7 @@ const index = [
         .sort((a, b) => a.score - b.score);
 
       const toolItems: PaletteItem[] = scored.slice(0, 7).map((item) => ({ kind: "tool" as const, entry: item.entry }));
-      return { results: [...toolItems, ...actionItems(query).slice(0, 4)], emptyHeading: "Matching tools" };
+      return { results: [...toolItems, ...actionItems(query).slice(0, 4)], emptyHeading: s("palette.matching", "Matching tools") };
     };
 
     const render = () => {
@@ -339,7 +419,7 @@ const index = [
       if (activeIndex >= visible.length) activeIndex = visible.length - 1;
 
       if (heading) {
-        heading.textContent = query ? "Matching tools" : emptyHeading;
+        heading.textContent = query ? s("palette.matching", "Matching tools") : emptyHeading;
       }
 
       list.replaceChildren();
@@ -399,8 +479,12 @@ const index = [
         const actionCount = visible.length - toolCount;
         count.textContent = visible.length
           ? [
-              toolCount ? `${toolCount} ${toolCount === 1 ? "tool" : "tools"}` : "",
-              actionCount ? `${actionCount} ${actionCount === 1 ? "action" : "actions"}` : "",
+              toolCount
+                ? s("palette.toolsCount", "{count} tools").replace("{count}", String(toolCount))
+                : "",
+              actionCount
+                ? s("palette.actionsCount", "{count} actions").replace("{count}", String(actionCount))
+                : "",
             ]
               .filter(Boolean)
               .join(" · ")
@@ -408,8 +492,11 @@ const index = [
       }
       if (status) {
         status.textContent = visible.length
-          ? `${visible.length} result${visible.length === 1 ? "" : "s"} available. Use arrow keys to navigate and Enter to open.`
-          : "No tools match that search.";
+          ? s("palette.results", "{count} results available. Use arrow keys to navigate and Enter to open.").replace(
+              "{count}",
+              String(visible.length),
+            )
+          : s("palette.empty", "No tools match that search.");
       }
     };
 

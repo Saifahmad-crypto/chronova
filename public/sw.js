@@ -1,5 +1,5 @@
 /* Chronova offline service worker — caches visited pages and static assets. */
-const CACHE = "chronova-offline-v6";
+const CACHE = "chronova-offline-v7";
 const PRECACHE = [
   "/",
   "/tools/",
@@ -7,6 +7,11 @@ const PRECACHE = [
   "/about/",
   "/contact/",
   "/privacy/",
+  // Locale hubs — Hindi and Spanish chrome works offline straight away.
+  "/hi/",
+  "/es/",
+  "/hi/tools/",
+  "/es/tools/",
   "/site.webmanifest",
   "/icon1.png",
   "/icon-192.png",

@@ -1,0 +1,10 @@
+---
+import Page from "../../categories/[slug].astro";
+import { categories } from "@/data/categories";
+export function getStaticPaths() {
+  return categories.map((category) => ({ params: { slug: category.slug }, props: { category } }));
+}
+const { category } = Astro.props;
+---
+
+<Page category={category} />

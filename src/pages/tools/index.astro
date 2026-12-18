@@ -5,7 +5,11 @@ import ToolCard from "@/components/ToolCard.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import { tools } from "@/data/tools";
 import { categories } from "@/data/categories";
+import { localeFromPath, localePath, type Locale } from "@/i18n/config";
+import { localizedTool } from "@/i18n/tools";
+import { t } from "@/i18n/strings";
 
+const locale: Locale = localeFromPath(Astro.url.pathname);
 const categoryCount = new Set(tools.map((tool) => tool.category)).size;
 const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
 
@@ -22,39 +26,44 @@ const usedCategories = categories
   }))
   .filter((category) => category.count > 0);
 
-const toolItems = sortedTools.map((tool) => ({
-  tool,
-  haystack: [tool.name, tool.summary, tool.category, categoryNames.get(tool.category) ?? "", ...tool.keywords]
-    .join(" ")
-    .toLowerCase(),
-}));
+const toolItems = sortedTools.map((tool) => {
+  const copy = localizedTool(locale, tool.slug);
+  const name = copy?.name ?? tool.name;
+  const summary = copy?.summary ?? tool.summary;
+  return {
+    tool,
+    name,
+    haystack: [name, summary, tool.category, categoryNames.get(tool.category) ?? "", ...tool.keywords]
+      .join(" ")
+      .toLowerCase(),
+  };
+});
+
+const pageTitle = t(locale, "tools.title");
+const pageDescription = t(locale, "tools.subtitle", { count: tools.length, categories: categoryCount });
 ---
 
-<BaseLayout
-  title="All tools"
-  description="Browse every tool in the Chronova time and date toolkit — world clocks, date calculators, timers, meeting planners, and developer utilities."
->
+<BaseLayout title={pageTitle} description={pageDescription}>
   <div class="container-page pt-10 sm:pt-14">
-    <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Tools" }]} />
+    <Breadcrumbs items={[{ label: t(locale, "crumb.home"), href: "/" }, { label: t(locale, "crumb.tools") }]} />
 
     <div class="mt-6 max-w-2xl">
       <p class="eyebrow">
         <span class="h-px w-5 bg-accent-line" aria-hidden="true"></span>
-        Tools
+        {t(locale, "crumb.tools")}
       </p>
       <h1 class="mt-3 text-balance text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
-        All tools
+        {pageTitle}
       </h1>
       <p class="mt-3 text-pretty text-[15px] leading-relaxed text-ink-secondary">
-        The complete Chronova collection, grouped by what you're trying to do. Currently
-        {tools.length} tools across {categoryCount} categories — all local, private, and free to use.
+        {pageDescription}
       </p>
     </div>
 
-    <section class="panel mt-8" aria-label="Filter and sort tools" data-tools-controls>
+    <section class="panel mt-8" aria-label={t(locale, "tools.filterLabel")} data-tools-controls>
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div class="relative flex-1">
-          <label for="tools-filter" class="sr-only">Filter tools</label>
+          <label for="tools-filter" class="sr-only">{t(locale, "tools.filterLabel")}</label>
           <Search
             class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
             aria-hidden="true"
@@ -63,24 +72,24 @@ const toolItems = sortedTools.map((tool) => ({
             id="tools-filter"
             type="search"
             class="input pl-10"
-            placeholder="Filter tools by name or keyword..."
+            placeholder={t(locale, "tools.searchPlaceholder")}
             autocomplete="off"
             spellcheck="false"
             data-tools-filter
           />
         </div>
         <div class="flex items-center gap-2">
-          <label for="tools-sort" class="sr-only">Sort tools</label>
+          <label for="tools-sort" class="sr-only">{t(locale, "tools.sortLabel")}</label>
           <select id="tools-sort" class="input w-auto py-2 text-sm" data-tools-sort>
-            <option value="featured">Featured first</option>
+            <option value="featured">{t(locale, "tools.featuredFirst")}</option>
             <option value="az">A–Z</option>
           </select>
         </div>
       </div>
 
-      <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+      <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label={t(locale, "tools.catFilterLabel")}>
         <button type="button" class="filter-chip" data-tools-cat="all" aria-pressed="true">
-          All tools
+          {t(locale, "tools.allCategories")}
           <span class="tabular-nums">{tools.length}</span>
         </button>
         {
@@ -93,19 +102,25 @@ const toolItems = sortedTools.map((tool) => ({
         }
       </div>
 
-      <p class="mt-3 text-xs text-ink-muted" role="status" aria-live="polite" data-tools-count>
-        Showing {tools.length} of {tools.length} tools
+      <p
+        class="mt-3 text-xs text-ink-muted"
+        role="status"
+        aria-live="polite"
+        data-tools-count
+        data-count-template={t(locale, "tools.showing", { shown: "{shown}", total: "{total}" })}
+      >
+        {t(locale, "tools.showing", { shown: tools.length, total: tools.length })}
       </p>
     </section>
 
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-tools-grid>
       {
-        toolItems.map(({ tool, haystack }) => (
+        toolItems.map(({ tool, name, haystack }) => (
           <div
             data-tool-item
             data-category={tool.category}
             data-featured={tool.featured ? "1" : "0"}
-            data-name={tool.name.toLowerCase()}
+            data-name={name.toLowerCase()}
             data-haystack={haystack}
           >
             <ToolCard tool={tool} />
@@ -115,21 +130,17 @@ const toolItems = sortedTools.map((tool) => ({
     </div>
 
     <div class="card mt-8 p-8 text-center" data-tools-empty hidden>
-      <h2 class="text-base font-semibold text-ink">No tools match those filters</h2>
-      <p class="mt-1 text-sm text-ink-secondary">
-        Try a different keyword or choose another category.
-      </p>
-      <button type="button" class="btn-secondary mt-4" data-tools-clear>Clear filters</button>
+      <h2 class="text-base font-semibold text-ink">{t(locale, "tools.noResults")}</h2>
+      <p class="mt-1 text-sm text-ink-secondary">{t(locale, "tools.emptyHint")}</p>
+      <button type="button" class="btn-secondary mt-4" data-tools-clear>{t(locale, "tools.clear")}</button>
     </div>
 
     <div class="card mt-10 flex flex-col items-start justify-between gap-4 bg-surface-subtle p-6 sm:flex-row sm:items-center">
       <div>
-        <h2 class="text-[15px] font-semibold text-ink">Looking for something else?</h2>
-        <p class="mt-1 text-sm text-ink-secondary">
-          Explore the full category list — new utilities are added to each family over time.
-        </p>
+        <h2 class="text-[15px] font-semibold text-ink">{t(locale, "tools.lookTitle")}</h2>
+        <p class="mt-1 text-sm text-ink-secondary">{t(locale, "tools.lookBody")}</p>
       </div>
-      <a href="/categories" class="btn-secondary shrink-0">Browse categories</a>
+      <a href={localePath(locale, "/categories")} class="btn-secondary shrink-0">{t(locale, "tools.browseCategories")}</a>
     </div>
   </div>
 </BaseLayout>
@@ -194,7 +205,11 @@ const toolItems = sortedTools.map((tool) => ({
       });
 
       if (countEl) {
-        countEl.textContent = `Showing ${visibleCount} of ${items.length} tools`;
+        const template =
+          countEl.dataset.countTemplate ?? "Showing {shown} of {total} tools";
+        countEl.textContent = template
+          .replace("{shown}", String(visibleCount))
+          .replace("{total}", String(items.length));
       }
       if (empty) empty.hidden = visibleCount > 0;
       grid.hidden = visibleCount === 0;

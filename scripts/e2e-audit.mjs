@@ -213,7 +213,7 @@ await page.click("[data-theme-toggle]");
 
 // 8. Service worker file version.
 const sw = await page.evaluate(async () => (await fetch("/sw.js")).text());
-check("sw cache is v6", sw.includes("chronova-offline-v6"));
+check("sw cache is v7", sw.includes("chronova-offline-v7"));
 check("sw precaches shift-planner", sw.includes("/shift-planner/"));
 check("sw precaches fasting-tracker", sw.includes("/fasting-tracker/"));
 

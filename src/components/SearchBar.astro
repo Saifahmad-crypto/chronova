@@ -2,6 +2,9 @@
 import { Search, ArrowRight } from "@lucide/astro";
 import { tools } from "@/data/tools";
 import { categories } from "@/data/categories";
+import { localeFromPath, localePath, type Locale } from "@/i18n/config";
+import { localizedTool } from "@/i18n/tools";
+import { t } from "@/i18n/strings";
 
 interface Props {
   id?: string;
@@ -18,15 +21,32 @@ const {
   query = "",
 } = Astro.props;
 
+const locale: Locale = localeFromPath(Astro.url.pathname);
+
 const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
 
-const index = tools.map((tool) => ({
-  href: tool.route,
-  name: tool.name,
-  summary: tool.summary,
-  category: categoryNames.get(tool.category) ?? "Tool",
-  haystack: [tool.name, tool.summary, tool.category, ...tool.keywords].join(" ").toLowerCase(),
-}));
+const index = tools.map((tool) => {
+  const copy = localizedTool(locale, tool.slug);
+  const name = copy?.name ?? tool.name;
+  const summary = copy?.summary ?? tool.summary;
+  return {
+    href: localePath(locale, tool.route),
+    name,
+    summary,
+    category: categoryNames.get(tool.category) ?? t(locale, "palette.toolCategory"),
+    // English terms stay in the haystack so cross-language queries still match.
+    haystack: [name, summary, tool.name, tool.summary, tool.category, ...tool.keywords]
+      .join(" ")
+      .toLowerCase(),
+  };
+});
+
+// Client-side strings (bundled scripts can't call t()).
+const clientStrings = {
+  "search.recentLabel": t(locale, "search.recentLabel"),
+  "search.results": t(locale, "search.results"),
+  "search.noResults": t(locale, "search.noResults"),
+};
 
 const inputId = `${id}-input`;
 const resultsId = `${id}-results`;
@@ -37,9 +57,11 @@ const listboxId = `${id}-listbox`;
   class="relative"
   data-search-root
   data-search-size={size}
+  data-search-locale={locale}
+  data-search-strings={JSON.stringify(clientStrings)}
 >
   <form class="relative" role="search" data-search-form>
-    <label for={inputId} class="sr-only">Search tools</label>
+    <label for={inputId} class="sr-only">{t(locale, "search.label")}</label>
     <Search
       class:list={[
         "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted",
@@ -75,7 +97,7 @@ const listboxId = `${id}-listbox`;
     <button
       type="submit"
       class="absolute right-2 top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-md bg-ink text-canvas transition-colors hover:bg-ink-secondary"
-      aria-label="Go to first result"
+      aria-label={t(locale, "search.goFirst")}
       data-search-submit
     >
       <ArrowRight class="size-4" aria-hidden="true" />
@@ -89,11 +111,11 @@ const listboxId = `${id}-listbox`;
     class="absolute left-0 right-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-card border border-line bg-surface shadow-lifted"
   >
     <p class="sr-only" role="status" aria-live="polite" data-search-status></p>
-    <ul id={listboxId} role="listbox" aria-label="Matching tools" class="max-h-80 overflow-y-auto py-1.5"></ul>
+    <ul id={listboxId} role="listbox" aria-label={t(locale, "palette.matching")} class="max-h-80 overflow-y-auto py-1.5"></ul>
     <div data-search-empty hidden class="px-4 py-5 text-sm text-ink-muted">
-      <p>No matching tools yet. More are on the way.</p>
-      <a href="/categories" class="mt-2 inline-flex items-center gap-1 text-accent-strong hover:underline">
-        Browse categories
+      <p>{t(locale, "search.empty")}</p>
+      <a href={localePath(locale, "/categories")} class="mt-2 inline-flex items-center gap-1 text-accent-strong hover:underline">
+        {t(locale, "tools.browseCategories")}
         <ArrowRight class="size-3.5" aria-hidden="true" />
       </a>
     </div>
@@ -150,6 +172,23 @@ const listboxId = `${id}-listbox`;
 
     if (!form || !input || !results || !list || !indexEl) return;
 
+    const locale = root.dataset.searchLocale ?? "en";
+    let strings: Record<string, string> = {};
+    try {
+      strings = JSON.parse(root.dataset.searchStrings ?? "{}") as Record<string, string>;
+    } catch {
+      strings = {};
+    }
+    const s = (key: string, fallback: string) => strings[key] ?? fallback;
+    // Recents are stored locale-unprefixed; strip this page's prefix so bare
+    // stored paths still resolve against the locale-prefixed index.
+    const stripLocale = (path: string): string => {
+      const prefix = `/${locale}`;
+      if (locale === "en" || (path !== prefix && !path.startsWith(`${prefix}/`))) return path;
+      const rest = path.slice(prefix.length);
+      return rest.startsWith("/") ? rest || "/" : path;
+    };
+
     let entries: SearchEntry[] = [];
     try {
       entries = JSON.parse(indexEl.textContent ?? "[]") as SearchEntry[];
@@ -205,7 +244,11 @@ const listboxId = `${id}-listbox`;
           </span>
           <span class="min-w-0">
             <span class="block text-sm font-medium text-ink">${highlightName(entry.name, showingRecent ? "" : currentQuery)}</span>
-            <span class="mt-0.5 block truncate text-xs text-ink-muted">${escapeHtml(showingRecent ? `Recent · ${entry.category}` : entry.category)}</span>
+            <span class="mt-0.5 block truncate text-xs text-ink-muted">${escapeHtml(
+              showingRecent
+                ? s("search.recentLabel", "Recent · {category}").replace("{category}", entry.category)
+                : entry.category,
+            )}</span>
           </span>
         `;
         item.appendChild(link);
@@ -224,8 +267,11 @@ const listboxId = `${id}-listbox`;
 
       if (status) {
         status.textContent = matches.length
-          ? `${matches.length} result${matches.length === 1 ? "" : "s"} available. Use arrow keys to navigate.`
-          : "No results found.";
+          ? s("search.results", "{count} results available. Use arrow keys to navigate.").replace(
+              "{count}",
+              String(matches.length),
+            )
+          : s("search.noResults", "No results found.");
       }
     };
 
@@ -235,7 +281,7 @@ const listboxId = `${id}-listbox`;
       if (!query) {
         const recents = getRecentHrefs()
           .map((href) =>
-            entries.find((entry) => normalizePath(entry.href) === normalizePath(href)),
+            entries.find((entry) => stripLocale(normalizePath(entry.href)) === normalizePath(href)),
           )
           .filter((entry): entry is SearchEntry => Boolean(entry));
         if (recents.length > 0) {
@@ -276,7 +322,7 @@ const listboxId = `${id}-listbox`;
       } else if (event.key === "Enter") {
         if (activeIndex >= 0 && matches[activeIndex]) {
           event.preventDefault();
-          recordRecentHref(matches[activeIndex].href);
+          recordRecentHref(stripLocale(matches[activeIndex].href));
           window.location.href = matches[activeIndex].href;
         }
       } else if (event.key === "Escape") {
@@ -289,7 +335,7 @@ const listboxId = `${id}-listbox`;
       event.preventDefault();
       const target = matches[activeIndex] ?? matches[0];
       if (target) {
-        recordRecentHref(target.href);
+        recordRecentHref(stripLocale(target.href));
         window.location.href = target.href;
       }
     });

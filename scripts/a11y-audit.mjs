@@ -38,8 +38,19 @@ const browser = await chromium.launch(chromePath ? { executablePath: chromePath,
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 
 // Discover every internal route from the tools index and homepage.
-const routes = new Set(["/", "/tools/", "/guides/", "/about/", "/contact/", "/privacy/", "/offline/"]);
-for (const seed of ["/", "/tools/", "/guides/"]) {
+const routes = new Set([
+  "/",
+  "/tools/",
+  "/guides/",
+  "/about/",
+  "/contact/",
+  "/privacy/",
+  "/offline/",
+  // Locale hubs — crawling these covers the hi/es chrome and tool pages.
+  "/hi/",
+  "/es/",
+]);
+for (const seed of ["/", "/tools/", "/guides/", "/hi/tools/", "/es/tools/"]) {
   await page.goto(BASE + seed, { waitUntil: "networkidle" });
   const hrefs = await page.$$eval('a[href^="/"]', (links) =>
     [...new Set(links.map((a) => a.getAttribute("href")))].filter((h) => h && h !== "/"),

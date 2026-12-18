@@ -10,6 +10,9 @@ import { getCategory } from "@/data/categories";
 import { getIcon } from "@/lib/icons";
 import { guides } from "@/data/guides";
 import { site } from "@/data/site";
+import { localeFromPath, localePath, type Locale } from "@/i18n/config";
+import { localizedTool } from "@/i18n/tools";
+import { t } from "@/i18n/strings";
 
 export interface FaqItem {
   question: string;
@@ -34,6 +37,14 @@ const { slug, seoTitle, seoDescription, intro, howTo, faqs, related, image } = A
 const tool = getTool(slug);
 if (!tool) throw new Error(`ToolLayout: unknown tool "${slug}"`);
 
+// Locale-aware copy: tool name/summary come from the i18n overlay, section
+// headings from the shared strings. Body copy (intro/howTo/faqs) stays
+// English until the content-translation phase.
+const locale: Locale = localeFromPath(Astro.url.pathname);
+const copy = localizedTool(locale, tool.slug);
+const toolName = copy?.name ?? tool.name;
+const href = (bare: string) => localePath(locale, bare);
+
 // Fall back to the generated per-tool OG image when the page doesn't pass one.
 let ogImage = image;
 if (!ogImage && existsSync(join(process.cwd(), "public", "og", "tools", `${slug}.png`))) {
@@ -43,7 +54,7 @@ const category = getCategory(tool.category);
 const Icon = getIcon(tool.icon);
 
 const origin = (Astro.site ?? new URL(site.url)).origin;
-const url = new URL(tool.route, origin).href;
+const url = new URL(href(tool.route), origin).href;
 
 const picked: Tool[] = [];
 const add = (candidate: Tool | undefined) => {
@@ -63,7 +74,7 @@ const jsonLd = [
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    name: tool.name,
+    name: toolName,
     url,
     description: seoDescription,
     applicationCategory: "UtilitiesApplication",
@@ -86,9 +97,9 @@ const jsonLd = [
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: `${origin}/` },
-      { "@type": "ListItem", position: 2, name: "Tools", item: `${origin}/tools/` },
-      { "@type": "ListItem", position: 3, name: tool.name, item: url },
+      { "@type": "ListItem", position: 1, name: t(locale, "crumb.home"), item: new URL(href("/"), origin).href },
+      { "@type": "ListItem", position: 2, name: t(locale, "crumb.tools"), item: new URL(href("/tools/"), origin).href },
+      { "@type": "ListItem", position: 3, name: toolName, item: url },
     ],
   },
   ...(howTo.length > 0
@@ -96,7 +107,7 @@ const jsonLd = [
         {
           "@context": "https://schema.org",
           "@type": "HowTo",
-          name: `How to use ${tool.name}`,
+          name: t(locale, "tool.howToHeading", { name: toolName }),
           description: seoDescription,
           step: howTo.map((text, index) => ({
             "@type": "HowToStep",
@@ -110,13 +121,13 @@ const jsonLd = [
 ---
 
 <BaseLayout title={seoTitle} description={seoDescription} path={tool.route} image={ogImage} jsonLd={jsonLd}>
-  <span data-tool-usage data-tool-slug={tool.slug} data-tool-name={tool.name} hidden aria-hidden="true"></span>
+  <span data-tool-usage data-tool-slug={tool.slug} data-tool-name={toolName} hidden aria-hidden="true"></span>
   <div class="container-page pt-8 sm:pt-10">
     <Breadcrumbs
       items={[
-        { label: "Home", href: "/" },
-        { label: "Tools", href: "/tools" },
-        { label: tool.name },
+        { label: t(locale, "crumb.home"), href: "/" },
+        { label: t(locale, "crumb.tools"), href: "/tools" },
+        { label: toolName },
       ]}
     />
 
@@ -133,14 +144,14 @@ const jsonLd = [
             {
               category && (
                 <p class="eyebrow">
-                  <a href={`/categories/${category.slug}/`} class="transition-colors hover:text-ink">
+                  <a href={href(`/categories/${category.slug}/`)} class="transition-colors hover:text-ink">
                     {category.name}
                   </a>
                 </p>
               )
             }
             <h1 class="mt-1.5 text-balance text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
-              {tool.name}
+              {toolName}
             </h1>
           </div>
           <button
@@ -149,12 +160,12 @@ const jsonLd = [
             data-href={tool.route}
             aria-pressed="false"
             class="btn-secondary mt-1 shrink-0 gap-1.5 px-3 py-2 text-xs"
-            title="Pin this tool to your home page"
+            title={t(locale, "tool.pinTitle")}
           >
             <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1L3.2 9.4l6.1-.9L12 3z" />
             </svg>
-            <span data-favorite-label>Pin tool</span>
+            <span data-favorite-label>{t(locale, "tool.pinTool")}</span>
           </button>
         </div>
 
@@ -163,9 +174,9 @@ const jsonLd = [
         </p>
 
         <div class="mt-4 flex flex-wrap gap-2">
-          <span class="badge">Free to use</span>
-          <span class="badge">No sign-up</span>
-          <span class="badge">Works in your browser</span>
+          <span class="badge">{t(locale, "tool.free")}</span>
+          <span class="badge">{t(locale, "tool.noSignup")}</span>
+          <span class="badge">{t(locale, "tool.inBrowser")}</span>
         </div>
       </header>
 
@@ -175,13 +186,13 @@ const jsonLd = [
 
       <noscript>
         <div class="mt-6 rounded-card border border-line bg-surface-subtle p-5 text-sm leading-relaxed text-ink-secondary">
-          This tool performs its calculations in your browser and needs JavaScript enabled to run.
+          {t(locale, "tool.noJs")}
         </div>
       </noscript>
 
       <section class="reveal mt-14 border-t border-line pt-8" aria-labelledby="how-to-heading">
         <h2 id="how-to-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
-          How to use the {tool.name}
+          {t(locale, "tool.howToHeading", { name: toolName })}
         </h2>
         <ol class="mt-5 space-y-4">
           {
@@ -202,7 +213,7 @@ const jsonLd = [
 
       <section class="reveal mt-12" aria-labelledby="faq-heading">
         <h2 id="faq-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
-          Frequently asked questions
+          {t(locale, "tool.faqs")}
         </h2>
         <div class="mt-4 divide-y divide-line border-y border-line">
           {
@@ -232,13 +243,13 @@ const jsonLd = [
           return (
             <section class="reveal mt-12" aria-labelledby="guides-heading">
               <h2 id="guides-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
-                Related guides
+                {t(locale, "tool.relatedGuides")}
               </h2>
               <div class="mt-4 divide-y divide-line border-y border-line">
                 {
                   relatedGuides.map((guide) => (
                     <a
-                      href={`/guides/${guide.slug}/`}
+                      href={href(`/guides/${guide.slug}/`)}
                       class="block py-3.5 text-sm font-medium text-ink transition-colors hover:text-accent-strong"
                     >
                       {guide.title}
@@ -255,10 +266,13 @@ const jsonLd = [
       <section class="reveal mt-12" aria-labelledby="related-heading">
         <div class="flex items-end justify-between gap-4">
           <h2 id="related-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
-            Related tools
+            {t(locale, "tool.related")}
           </h2>
-          <a href="/tools" class="text-sm font-medium text-ink-secondary transition-colors hover:text-ink">
-            All tools
+          <a
+            href={href("/tools")}
+            class="text-sm font-medium text-ink-secondary transition-colors hover:text-ink"
+          >
+            {t(locale, "tool.allTools")}
           </a>
         </div>
         <div class="mt-4 grid gap-4 sm:grid-cols-3">

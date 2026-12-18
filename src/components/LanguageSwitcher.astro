@@ -1,0 +1,95 @@
+---
+/**
+ * Header language switcher — links to the same path in each pilot locale.
+ * The current locale is marked; other locales link to their prefixed route.
+ */
+import { Languages } from "@lucide/astro";
+import { locales, localeNames, localeFromPath, localePath, stripLocale, type Locale } from "@/i18n/config";
+import { t } from "@/i18n/strings";
+
+const locale = localeFromPath(Astro.url.pathname);
+// Strip the current locale prefix so every switcher link maps to the same page.
+const barePath = stripLocale(Astro.url.pathname);
+
+const hrefFor = (target: Locale) => localePath(target, barePath === "/" ? "/" : barePath);
+---
+
+<div class="relative" data-lang-switcher>
+  <button
+    type="button"
+    data-lang-toggle
+    class="btn-ghost size-11 p-0 sm:size-9"
+    aria-expanded="false"
+    aria-controls="lang-menu"
+    aria-label={t(locale, "switcher.change")}
+    title={t(locale, "switcher.change")}
+  >
+    <Languages class="size-[18px]" aria-hidden="true" />
+  </button>
+  <ul
+    id="lang-menu"
+    data-lang-menu
+    hidden
+    aria-label={t(locale, "switcher.language")}
+    class="absolute right-0 top-[calc(100%+8px)] z-50 w-40 rounded-card border border-line bg-surface p-1.5 shadow-lifted"
+  >
+    {
+      locales.map((code) => (
+        <li>
+          <a
+            href={hrefFor(code)}
+            hreflang={code}
+            class="flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors duration-150 hover:bg-surface-hover"
+            class:list={[code === locale ? "font-semibold text-accent-strong" : "text-ink-secondary"]}
+            aria-current={code === locale ? "true" : undefined}
+          >
+            {localeNames[code]}
+            {code === locale && (
+              <span class="text-xs text-ink-muted" aria-hidden="true">
+                ✓
+              </span>
+            )}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<script>
+  const initLangSwitcher = () => {
+    const root = document.querySelector<HTMLElement>("[data-lang-switcher]");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    const toggle = root.querySelector<HTMLButtonElement>("[data-lang-toggle]");
+    const menu = root.querySelector<HTMLElement>("[data-lang-menu]");
+
+    const close = () => {
+      if (!menu || !toggle) return;
+      menu.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+    };
+
+    toggle?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (!menu || !toggle) return;
+      const open = menu.hidden;
+      menu.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+    });
+
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (!root.contains(event.target as Node)) close();
+      },
+      { capture: true },
+    );
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") close();
+    });
+  };
+
+  initLangSwitcher();
+  document.addEventListener("astro:page-load", initLangSwitcher);
+</script>

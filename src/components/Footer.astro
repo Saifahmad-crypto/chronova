@@ -1,22 +1,52 @@
 ---
-import { site, footerColumns } from "@/data/site";
+import { site, footerColumns, type NavLink } from "@/data/site";
 import { categories } from "@/data/categories";
 import { guides } from "@/data/guides";
+import { localeFromPath, localePath, type Locale } from "@/i18n/config";
+import { localizedTool } from "@/i18n/tools";
+import { t } from "@/i18n/strings";
 
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = localeFromPath(Astro.url.pathname) } = Astro.props;
 const year = new Date().getFullYear();
 
 const collections = [
-  { label: "For freelancers", href: "/tools/for-freelancers/" },
-  { label: "For remote teams", href: "/tools/for-remote-teams/" },
-  { label: "For students", href: "/tools/for-students/" },
+  { label: t(locale, "footer.forFreelancers"), href: "/tools/for-freelancers/" },
+  { label: t(locale, "footer.forRemoteTeams"), href: "/tools/for-remote-teams/" },
+  { label: t(locale, "footer.forStudents"), href: "/tools/for-students/" },
 ];
+
+const columnTitle: Record<string, "footer.product" | "footer.popular" | "footer.legal"> = {
+  Product: "footer.product",
+  Popular: "footer.popular",
+  Legal: "footer.legal",
+};
+
+/** Translate a footer link label from its target path. */
+const linkLabel = (link: NavLink): string => {
+  const href = link.href;
+  if (href === "/tools") return t(locale, "footer.allTools");
+  if (href === "/categories") return t(locale, "nav.categories");
+  if (href === "/guides") return t(locale, "footer.guides");
+  if (href === "/about") return t(locale, "nav.about");
+  if (href === "/contact") return t(locale, "nav.contact");
+  if (href === "/privacy") return t(locale, "footer.privacy");
+  if (href === "/terms") return t(locale, "footer.terms");
+  // Popular column links straight to tools — use the localized tool name.
+  const slug = href.replace(/^\/|\/$/g, "");
+  const copy = localizedTool(locale, slug);
+  return copy?.name ?? link.label;
+};
 ---
 
 <footer class="mt-24 border-t border-line bg-surface">
   <div class="container-page py-14">
     <div class="grid gap-10 md:grid-cols-[1.4fr_repeat(3,minmax(0,1fr))] md:gap-8">
       <div class="max-w-xs">
-        <a href="/" class="inline-flex items-center gap-2.5 rounded-md" aria-label={`${site.name} home`}>
+        <a href={localePath(locale, "/")} class="inline-flex items-center gap-2.5 rounded-md" aria-label={`${site.name} home`}>
           <img
             src="/icon1.png"
             alt=""
@@ -28,7 +58,7 @@ const collections = [
           <span class="text-[17px] font-semibold tracking-[-0.02em] text-ink">{site.name}</span>
         </a>
         <p class="mt-4 text-sm leading-relaxed text-ink-secondary">
-          {site.tagline} A focused toolkit for time zones, dates, timers, and developer timestamps.
+          {t(locale, "footer.tagline")}
         </p>
       </div>
 
@@ -36,16 +66,16 @@ const collections = [
         footerColumns.map((column) => (
           <nav aria-label={column.title}>
             <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
-              {column.title}
+              {t(locale, columnTitle[column.title] ?? "footer.product")}
             </h2>
             <ul class="mt-4 space-y-2.5">
               {column.links.map((link) => (
                 <li>
                   <a
-                    href={link.href}
+                    href={localePath(locale, link.href)}
                     class="text-sm text-ink-secondary transition-colors hover:text-ink"
                   >
-                    {link.label}
+                    {linkLabel(link)}
                   </a>
                 </li>
               ))}
@@ -58,13 +88,13 @@ const collections = [
     <!-- Mega links: every category, the guide library, and curated collections -->
     <div class="mt-12 grid gap-8 border-t border-line pt-8 md:grid-cols-3">
       <nav aria-label="Categories">
-        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Browse by category</h2>
+        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">{t(locale, "footer.browseByCategory")}</h2>
         <ul class="mt-4 flex flex-wrap gap-x-4 gap-y-2">
           {
             categories.map((category) => (
               <li>
                 <a
-                  href={`/categories/${category.slug}/`}
+                  href={localePath(locale, `/categories/${category.slug}/`)}
                   class="text-sm text-ink-secondary transition-colors hover:text-ink"
                 >
                   {category.name}
@@ -76,13 +106,13 @@ const collections = [
       </nav>
 
       <nav aria-label="Guides">
-        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Guides</h2>
+        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">{t(locale, "footer.guides")}</h2>
         <ul class="mt-4 space-y-2">
           {
             guides.slice(0, 5).map((guide) => (
               <li>
                 <a
-                  href={`/guides/${guide.slug}/`}
+                  href={localePath(locale, `/guides/${guide.slug}/`)}
                   class="text-sm text-ink-secondary transition-colors hover:text-ink"
                 >
                   {guide.title}
@@ -91,20 +121,26 @@ const collections = [
             ))
           }
           <li>
-            <a href="/guides/" class="text-sm font-medium text-accent-strong underline-offset-4 hover:underline">
-              All guides →
+            <a
+              href={localePath(locale, "/guides/")}
+              class="text-sm font-medium text-accent-strong underline-offset-4 hover:underline"
+            >
+              {t(locale, "footer.allGuides")}
             </a>
           </li>
         </ul>
       </nav>
 
       <nav aria-label="Collections">
-        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">Collections</h2>
+        <h2 class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">{t(locale, "footer.collections")}</h2>
         <ul class="mt-4 space-y-2">
           {
             collections.map((item) => (
               <li>
-                <a href={item.href} class="text-sm text-ink-secondary transition-colors hover:text-ink">
+                <a
+                  href={localePath(locale, item.href)}
+                  class="text-sm text-ink-secondary transition-colors hover:text-ink"
+                >
                   {item.label}
                 </a>
               </li>
@@ -115,9 +151,9 @@ const collections = [
     </div>
 
     <div class="mt-12 flex flex-col gap-3 border-t border-line pt-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-      <p>© {year} {site.name}. All rights reserved.</p>
+      <p>© {year} {site.name}. {t(locale, "footer.rights")}</p>
       <p class="inline-flex items-center gap-2">
-        Made for people who keep track of time.
+        {t(locale, "footer.madeFor")}
       </p>
     </div>
   </div>

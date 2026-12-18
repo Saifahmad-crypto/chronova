@@ -1,5 +1,6 @@
 ---
 import { ArrowRight } from "@lucide/astro";
+import { localeFromPath, localePath } from "@/i18n/config";
 
 interface Props {
   eyebrow?: string;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 const { eyebrow, title, description, href, linkLabel = "View all", align = "left", id } = Astro.props;
+const locale = localeFromPath(Astro.url.pathname);
 ---
 
 <div
@@ -38,7 +40,7 @@ const { eyebrow, title, description, href, linkLabel = "View all", align = "left
   {
     href && (
       <a
-        href={href}
+        href={localePath(locale, href)}
         class="group inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-ink-secondary transition-colors hover:text-ink"
       >
         {linkLabel}
