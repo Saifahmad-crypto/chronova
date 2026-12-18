@@ -56,6 +56,21 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
           /* ignore */
         }
         try {
+          // Apply saved appearance prefs (accent, font size, contrast, motion)
+          // before paint so the UI never flashes the wrong look.
+          const raw = localStorage.getItem("chronova-prefs");
+          const prefs = raw ? JSON.parse(raw) : {};
+          const root = document.documentElement;
+          const accent = typeof prefs.accent === "string" ? prefs.accent : "default";
+          const fontSize = prefs.fontSize === "sm" || prefs.fontSize === "lg" ? prefs.fontSize : "md";
+          root.dataset.accent = accent;
+          root.dataset.fontSize = fontSize;
+          root.classList.toggle("contrast-high", prefs.highContrast === true);
+          root.classList.toggle("reduce-motion", prefs.reduceMotion === true);
+        } catch {
+          /* ignore */
+        }
+        try {
           // Only hide scroll-reveal elements once JS has confirmed it can reveal them.
           const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
           if (!reduce && "IntersectionObserver" in window) {
@@ -584,6 +599,57 @@ const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 
       initScrollProgress();
       initSound();
+
+      // Onboarding — a one-time welcome card on first visit (localStorage only).
+      const initOnboarding = () => {
+        const ONBOARDED_KEY = "chronova-onboarded";
+        let seen = false;
+        try {
+          seen = localStorage.getItem(ONBOARDED_KEY) === "1";
+        } catch {
+          return;
+        }
+        if (seen) return;
+
+        const card = document.createElement("div");
+        card.setAttribute("role", "dialog");
+        card.setAttribute("aria-label", "Welcome to Chronova");
+        card.className =
+          "pointer-events-auto fixed inset-x-4 bottom-4 z-[70] mx-auto max-w-md rounded-card border border-line bg-surface p-4 shadow-lifted sm:inset-x-auto sm:right-6";
+        card.innerHTML = `
+          <p class="eyebrow mb-1.5">Welcome to Chronova</p>
+          <p class="text-sm leading-relaxed text-ink-secondary">
+            60+ free time &amp; date tools — timers, planners, converters and more.
+            Everything runs in your browser; nothing is ever uploaded. Press
+            <kbd class="rounded-control border border-line px-1.5 py-0.5 text-[11px] font-medium text-ink">?</kbd>
+            anytime for keyboard shortcuts.
+          </p>
+          <div class="mt-3 flex gap-2">
+            <button type="button" data-onboard-start class="btn-primary px-4 py-2 text-xs">Start exploring</button>
+            <button type="button" data-onboard-dismiss class="btn-ghost px-4 py-2 text-xs">Maybe later</button>
+          </div>
+        `;
+        document.body.append(card);
+
+        const dismiss = () => {
+          try {
+            localStorage.setItem(ONBOARDED_KEY, "1");
+          } catch {
+            /* ignore */
+          }
+          card.remove();
+        };
+        card.querySelector("[data-onboard-start]")?.addEventListener("click", dismiss);
+        card.querySelector("[data-onboard-dismiss]")?.addEventListener("click", dismiss);
+        window.addEventListener(
+          "keydown",
+          (event) => {
+            if (event.key === "Escape") dismiss();
+          },
+          { once: true },
+        );
+      };
+      initOnboarding();
     </script>
   </body>
 </html>

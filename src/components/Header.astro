@@ -1,6 +1,7 @@
 ---
 import { Search, Menu, X, Sun, Moon, Monitor, SlidersHorizontal } from "@lucide/astro";
 import { primaryNav, site } from "@/data/site";
+import { ACCENT_PRESETS } from "@/lib/prefs";
 
 const pathname = Astro.url.pathname;
 
@@ -177,6 +178,55 @@ function isActive(href: string): boolean {
         </select>
       </div>
 
+      <div>
+        <p class="field-label mb-2">Accent color</p>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Accent color">
+          {Object.entries(ACCENT_PRESETS).map(([key, preset]) => (
+            <button
+              type="button"
+              data-pref-accent={key}
+              aria-pressed={key === "default" ? "true" : "false"}
+              aria-label={`${preset.label} accent`}
+              title={preset.label}
+              class="size-8 rounded-full border-2 border-line transition-transform duration-150 hover:scale-110 focus-ring"
+              style={`background: ${preset.swatch}`}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p class="field-label mb-2">Font size</p>
+        <div class="segmented" role="group" aria-label="Font size">
+          <button type="button" data-pref-font="sm" aria-pressed="false">Small</button>
+          <button type="button" data-pref-font="md" aria-pressed="true">Default</button>
+          <button type="button" data-pref-font="lg" aria-pressed="false">Large</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <label class="flex cursor-pointer items-center justify-between gap-3 rounded-control border border-line px-3 py-2">
+          <span class="text-sm text-ink">High contrast</span>
+          <input type="checkbox" data-pref-contrast class="size-4 accent-[var(--color-accent)]" />
+        </label>
+        <label class="flex cursor-pointer items-center justify-between gap-3 rounded-control border border-line px-3 py-2">
+          <span class="text-sm text-ink">Reduce motion</span>
+          <input type="checkbox" data-pref-motion class="size-4 accent-[var(--color-accent)]" />
+        </label>
+      </div>
+
+      <div class="border-t border-line pt-4">
+        <div class="flex items-center justify-between gap-2">
+          <p class="field-label">Tool usage</p>
+          <button type="button" data-usage-clear class="text-xs text-ink-muted underline-offset-2 hover:text-ink hover:underline">
+            Reset
+          </button>
+        </div>
+        <ul data-usage-list class="mt-2 space-y-1.5">
+          <li class="text-xs text-ink-muted">No usage data yet — tools you open will show up here.</li>
+        </ul>
+      </div>
+
       <div class="border-t border-line pt-4">
         <p class="field-label mb-2">Backup &amp; restore</p>
         <div class="flex flex-wrap gap-2">
@@ -226,7 +276,8 @@ function isActive(href: string): boolean {
 </header>
 
 <script>
-  import { getPrefs, onPrefsChange, savePrefs, type SitePrefs } from "../lib/prefs";
+  import { applyAppearance, getPrefs, onPrefsChange, savePrefs, ACCENT_PRESETS, type SitePrefs } from "../lib/prefs";
+  import { clearToolUsage, getToolUsage } from "../lib/usage";
   import {
     applyBackup,
     collectBackup,
@@ -437,6 +488,10 @@ function isActive(href: string): boolean {
     const timeButtons = header.querySelectorAll<HTMLButtonElement>("[data-pref-time]");
     const weekButtons = header.querySelectorAll<HTMLButtonElement>("[data-pref-week]");
     const dateSelect = header.querySelector<HTMLSelectElement>("[data-pref-date]");
+    const accentButtons = header.querySelectorAll<HTMLButtonElement>("[data-pref-accent]");
+    const fontButtons = header.querySelectorAll<HTMLButtonElement>("[data-pref-font]");
+    const contrastInput = header.querySelector<HTMLInputElement>("[data-pref-contrast]");
+    const motionInput = header.querySelector<HTMLInputElement>("[data-pref-motion]");
 
     const syncPrefs = (prefs: SitePrefs) => {
       timeButtons.forEach((button) => {
@@ -446,6 +501,15 @@ function isActive(href: string): boolean {
         button.setAttribute("aria-pressed", String(button.dataset.prefWeek === prefs.weekStart));
       });
       if (dateSelect) dateSelect.value = prefs.dateFormat;
+      accentButtons.forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.prefAccent === prefs.accent));
+      });
+      fontButtons.forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.prefFont === prefs.fontSize));
+      });
+      if (contrastInput) contrastInput.checked = prefs.highContrast;
+      if (motionInput) motionInput.checked = prefs.reduceMotion;
+      applyAppearance(prefs);
     };
 
     syncPrefs(getPrefs());
@@ -466,6 +530,78 @@ function isActive(href: string): boolean {
     dateSelect?.addEventListener("change", () => {
       const value = dateSelect.value;
       savePrefs({ dateFormat: value === "dmy" || value === "ymd" ? value : "mdy" });
+    });
+
+    accentButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const accent = button.dataset.prefAccent;
+        const valid = accent && accent in ACCENT_PRESETS ? accent : "default";
+        savePrefs({ accent: valid as SitePrefs["accent"] });
+      });
+    });
+
+    fontButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const size = button.dataset.prefFont;
+        savePrefs({ fontSize: size === "sm" || size === "lg" ? size : "md" });
+      });
+    });
+
+    contrastInput?.addEventListener("change", () => {
+      savePrefs({ highContrast: contrastInput.checked });
+    });
+
+    motionInput?.addEventListener("change", () => {
+      savePrefs({ reduceMotion: motionInput.checked });
+    });
+
+    // Tool usage stats ----------------------------------------------------
+    const usageList = header.querySelector<HTMLElement>("[data-usage-list]");
+    const usageClear = header.querySelector<HTMLButtonElement>("[data-usage-clear]");
+
+    const renderUsage = () => {
+      if (!usageList) return;
+      const stats = getToolUsage();
+      const top = stats.slice(0, 5);
+      usageList.replaceChildren();
+      if (top.length === 0) {
+        const li = document.createElement("li");
+        li.className = "text-xs text-ink-muted";
+        li.textContent = "No usage data yet — tools you open will show up here.";
+        usageList.append(li);
+        return;
+      }
+      const max = top[0].count;
+      for (const stat of top) {
+        const li = document.createElement("li");
+        li.className = "flex items-center gap-2 text-xs";
+
+        const name = document.createElement("span");
+        name.className = "w-36 shrink-0 truncate text-ink-secondary";
+        name.textContent = stat.name;
+        name.title = stat.name;
+
+        const track = document.createElement("span");
+        track.className = "h-1.5 flex-1 overflow-hidden rounded-full bg-surface-hover";
+        const fill = document.createElement("span");
+        fill.className = "block h-full rounded-full bg-accent";
+        fill.style.width = `${Math.max(6, Math.round((stat.count / max) * 100))}%`;
+        track.append(fill);
+
+        const count = document.createElement("span");
+        count.className = "w-6 shrink-0 text-right tabular-nums text-ink-muted";
+        count.textContent = String(stat.count);
+
+        li.append(name, track, count);
+        usageList.append(li);
+      }
+    };
+
+    renderUsage();
+    usageClear?.addEventListener("click", () => {
+      clearToolUsage();
+      renderUsage();
+      showToast("Usage stats cleared");
     });
 
     // Backup & restore ----------------------------------------------------

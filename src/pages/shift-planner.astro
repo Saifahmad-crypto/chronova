@@ -1,0 +1,371 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import {
+  generateShifts,
+  groupByDate,
+  SHIFT_TYPES,
+  DEFAULT_EMPLOYEES,
+  type ShiftType,
+  type Employee,
+} from "@/lib/shift-planner";
+
+const rotationOptions = Object.entries(SHIFT_TYPES).map(([key]) => key);
+
+const patternOptions = [
+  { label: "4 on · 3 off", value: "4-on-3-off" },
+  { label: "5 on · 2 off", value: "5-on-2-off" },
+  { label: "Panama (2-2-3)", value: "panama" },
+  { label: "Dupanto", value: "dupanto" },
+  { label: "Custom pattern", value: "custom" },
+];
+
+---
+
+<ToolLayout
+  slug="shift-planner"
+  seoTitle="Shift Planner — Weekly Team Rotation Schedule"
+  seoDescription="Plan weekly shift rotations for your team. Supports morning, evening, night and off shifts with repeating patterns. Works offline in your browser."
+  intro="Build a weekly shift roster for your team. Pick a pattern (4-on-3-off, 5-on-2-off, Panama, Dupanto) or design a custom one, assign employees, and see the full week laid out day by day. Everything runs locally in your browser."
+  howTo={[
+    "Choose a rotation pattern or design your own custom shift sequence.",
+    "Add your team members — each gets a color and a start-day offset.",
+    "Set the number of weeks to generate and the start date.",
+    "Review the calendar grid to see who works which shift each day.",
+  ]}
+  faqs={[
+    {
+      question: "Can I customize the shift pattern?",
+      answer:
+        "Yes. Pick “Custom pattern” and select the shift type for each of the 7 days. The pattern repeats week after week across your chosen date range.",
+    },
+    {
+      question: "How does the offset work?",
+      answer:
+        "Each employee’s offset shifts their pattern forward by that many days. Use it so teammates don’t all start the same shift on the same day.",
+    },
+    {
+      question: "Is my data saved?",
+      answer:
+        "No — the shift planner doesn’t save to localStorage yet. Export or screenshot the roster if you need to keep it.",
+    },
+  ]}
+  related={["working-hours-calculator", "meeting-planner", "time-card-calculator"]}
+  image="/og/tools/shift-planner.png"
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div>
+        <label for="sp-start" class="field-label">Start date</label>
+        <input id="sp-start" type="date" class="input" />
+      </div>
+      <div>
+        <label for="sp-weeks" class="field-label">Weeks to generate</label>
+        <select id="sp-weeks" class="input">
+          <option value="1">1 week</option>
+          <option value="2" selected>2 weeks</option>
+          <option value="4">4 weeks</option>
+        </select>
+      </div>
+      <div>
+        <label for="sp-pattern" class="field-label">Rotation pattern</label>
+        <select id="sp-pattern" class="input">
+          {patternOptions.map((opt) => (
+            <option value={opt.value}>{opt.label}</option>
+          ))}
+        </select>
+      </div>
+    </div>
+
+    <div id="sp-custom-pattern" class="mt-4 grid gap-2 sm:grid-cols-7 border-t border-line pt-4 hidden">
+      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+        <div class="flex flex-col items-center gap-1">
+          <label class="text-xs font-medium text-ink-muted">{day}</label>
+          <select class="input w-full text-xs" aria-label={`${day} shift type`}>
+            {Object.entries(SHIFT_TYPES).map(([key, info]) => (
+              <option value={key}>{info.label}</option>
+            ))}
+          </select>
+        </div>
+      ))}
+    </div>
+
+    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {DEFAULT_EMPLOYEES.map((emp) => (
+        <div class="flex flex-col gap-1">
+          <label for={`sp-emp-${emp.id}`} class="text-xs font-medium text-ink-muted">{emp.name}</label>
+          <select id={`sp-emp-${emp.id}`} class="input w-full text-xs">
+            {rotationOptions.map((rot) => (
+              <option value={rot} selected={rot === rotationOptions[(emp.id === "emp-2" ? 2 : emp.id === "emp-3" ? 4 : 0) % rotationOptions.length]}>
+                {SHIFT_TYPES[rot as ShiftType].label}
+              </option>
+            ))}
+          </select>
+          <label for={`sp-offset-${emp.id}`} class="text-[10px] text-ink-muted">Offset (days)</label>
+          <input
+            id={`sp-offset-${emp.id}`}
+            type="number"
+            class="input w-full text-xs"
+            min="0"
+            max="6"
+            value={emp.id === "emp-2" ? "2" : emp.id === "emp-3" ? "4" : "0"}
+          />
+        </div>
+      ))}
+    </div>
+
+    <div class="mt-4 flex items-center gap-2">
+      <button type="button" id="sp-generate" class="btn-primary">Generate roster</button>
+      <button type="button" id="sp-reset" class="btn-ghost">Reset</button>
+    </div>
+  </div>
+
+  <section id="sp-output" class="mt-6" hidden>
+    <div class="flex items-center justify-between gap-4 mb-4">
+      <h2 class="text-lg font-semibold tracking-[-0.01em] text-ink">Team roster</h2>
+      <div class="flex items-center gap-2">
+        <button type="button" id="sp-csv" class="btn-ghost text-xs">Export CSV</button>
+        <button type="button" id="sp-print" class="btn-ghost text-xs">Print view</button>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full border-collapse text-sm text-left">
+        <thead>
+          <tr class="border-b border-line">
+            <th class="px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted sticky left-0 bg-surface z-10">
+              Employee
+            </th>
+            {/* Days populated by JS */}
+          </tr>
+        </thead>
+        <tbody id="sp-table-body" class="divide-y divide-line/50"></tbody>
+      </table>
+    </div>
+
+    <div id="sp-summary" class="mt-4 grid gap-3 sm:grid-cols-4 hidden"></div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { generateShifts, groupByDate, SHIFT_TYPES, DEFAULT_EMPLOYEES, type ShiftType } from "../lib/shift-planner";
+  import { showToast } from "../lib/tool-ui";
+  import { downloadCsv, type CsvRow } from "../lib/export";
+
+  const startInput = document.getElementById("sp-start") as HTMLInputElement | null;
+  const weeksSelect = document.getElementById("sp-weeks") as HTMLSelectElement | null;
+  const patternSelect = document.getElementById("sp-pattern") as HTMLSelectElement | null;
+  const customPatternDiv = document.getElementById("sp-custom-pattern") as HTMLElement | null;
+  const generateBtn = document.getElementById("sp-generate") as HTMLButtonElement | null;
+  const resetBtn = document.getElementById("sp-reset") as HTMLButtonElement | null;
+  const output = document.getElementById("sp-output") as HTMLElement | null;
+  const tableBody = document.getElementById("sp-table-body") as HTMLElement | null;
+  const summaryDiv = document.getElementById("sp-summary") as HTMLElement | null;
+
+  const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  function getEmployeeOffsets(): Record<string, number> {
+    const offsets: Record<string, number> = {};
+    DEFAULT_EMPLOYEES.forEach((emp) => {
+      const input = document.getElementById(`sp-offset-${emp.id}`) as HTMLInputElement | null;
+      offsets[emp.id] = input ? Number(input.value) || 0 : 0;
+    });
+    return offsets;
+  }
+
+  function getCustomPattern(): ShiftType[] | null {
+    const selects = document.querySelectorAll<HTMLSelectElement>("#sp-custom-pattern select");
+    if (selects.length !== 7) return null;
+    const pattern: ShiftType[] = [];
+    for (const select of selects) {
+      pattern.push(select.value as ShiftType);
+    }
+    return pattern;
+  }
+
+  let lastRoster: { startDate: Date; days: number; assignments: ReturnType<typeof generateShifts> } | null = null;
+
+  function generate(): void {
+    if (!startInput || !weeksSelect || !patternSelect || !tableBody || !output || !summaryDiv) return;
+
+    const start = startInput.value;
+    if (!start) {
+      showToast("Pick a start date first");
+      startInput.focus();
+      return;
+    }
+
+    const weeks = Number(weeksSelect.value);
+    const days = weeks * 7;
+    const startDate = new Date(start + "T00:00:00");
+
+    let pattern: ShiftType[];
+    if (patternSelect.value === "custom") {
+      const custom = getCustomPattern();
+      if (!custom) return;
+      pattern = custom;
+    } else {
+      // Built-in pattern names mapped to shift arrays
+      const patternMap: Record<string, ShiftType[]> = {
+        "4-on-3-off": ["morning", "morning", "morning", "morning", "off", "off", "off"],
+        "5-on-2-off": ["morning", "morning", "morning", "morning", "morning", "off", "off"],
+        panama: ["morning", "morning", "off", "night", "night", "off", "off"],
+        dupanto: ["morning", "evening", "night", "off", "off", "off", "off"],
+      };
+      pattern = patternMap[patternSelect.value] ?? patternMap["4-on-3-off"];
+    }
+
+    const offsets = getEmployeeOffsets();
+    const assignments = generateShifts(startDate, days, pattern, offsets);
+    lastRoster = { startDate, days, assignments };
+    const byDate = groupByDate(assignments);
+    const byEmp = Object.fromEntries(
+      DEFAULT_EMPLOYEES.map((emp) => [emp.id, assignments.filter((a) => a.employeeId === emp.id)]),
+    );
+
+    // Build table header
+    const thead = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    const empTh = document.createElement("th");
+    empTh.className = "px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted sticky left-0 bg-surface z-10";
+    empTh.textContent = "Employee";
+    headRow.append(empTh);
+
+    for (let day = 0; day < days; day += 1) {
+      const date = addDays(startDate, day);
+      const th = document.createElement("th");
+      th.className = "px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted border-t border-line/50";
+      th.textContent = `${dayLabels[date.getDay()]}\n${date.getDate()}`;
+      th.style.whiteSpace = "nowrap";
+      headRow.append(th);
+    }
+    thead.append(headRow);
+
+    // Build body
+    tableBody.innerHTML = "";
+    DEFAULT_EMPLOYEES.forEach((emp) => {
+      const row = document.createElement("tr");
+      row.className = "group";
+
+      const nameTd = document.createElement("td");
+      nameTd.className = "px-3 py-3 font-medium text-ink sticky left-0 bg-surface z-10 border-r border-line/50";
+      nameTd.textContent = emp.name;
+      nameTd.style.borderColor = emp.color;
+      row.append(nameTd);
+
+      for (let day = 0; day < days; day += 1) {
+        const date = addDays(startDate, day);
+        const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+        const dayAssignments = byDate[dateStr] ?? [];
+        const empShift = dayAssignments.find((a) => a.employeeId === emp.id);
+        const shift = empShift?.shift ?? "off";
+        const info = SHIFT_TYPES[shift];
+
+        const td = document.createElement("td");
+        td.className = "px-3 py-3 text-center border-t border-line/50";
+        td.style.backgroundColor = shift === "off" ? "#f3f4f6" : "transparent";
+        td.style.color = shift === "off" ? "#9ca3af" : info.color;
+        td.style.fontWeight = "600";
+        td.textContent = shift === "off" ? "−" : info.label.slice(0, 3);
+        td.title = `${info.label} · ${info.start}:00–${info.end === 6 ? "06+1" : info.end}:00`;
+        row.append(td);
+      }
+
+      tableBody.append(row);
+    });
+
+    // Replace thead
+    const oldThead = tableBody.closest("table")?.querySelector("thead");
+    if (oldThead) oldThead.replaceWith(thead);
+    else tableBody.parentElement?.insertBefore(thead, tableBody);
+
+    // Summary
+    summaryDiv.innerHTML = "";
+    DEFAULT_EMPLOYEES.forEach((emp) => {
+      const empAssignments = byEmp[emp.id] ?? [];
+      const counts = { morning: 0, evening: 0, night: 0, off: 0 };
+      for (const a of empAssignments) counts[a.shift] += 1;
+
+      const card = document.createElement("div");
+      card.className = "rounded-control border border-line bg-surface p-3";
+      card.innerHTML = `
+        <div class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted mb-1">${emp.name}</div>
+        <div class="flex gap-1 text-xs">
+          <span class="px-1.5 py-0.5 rounded bg-accent-soft text-accent-strong" title="Morning">${counts.morning}</span>
+          <span class="px-1.5 py-0.5 rounded bg-[#f3e8ff] text-purple-700" title="Evening">${counts.evening}</span>
+          <span class="px-1.5 py-0.5 rounded bg-[#0b0d12] text-canvas" title="Night">${counts.night}</span>
+          <span class="px-1.5 py-0.5 rounded bg-[#e5e7eb] text-ink-muted" title="Off">${counts.off}</span>
+        </div>
+      `;
+      summaryDiv.append(card);
+    });
+
+    output.hidden = false;
+    summaryDiv.hidden = false;
+  }
+
+  function addDays(date: Date, days: number): Date {
+    const result = new Date(date.getTime());
+    result.setDate(result.getDate() + days);
+    return result;
+  }
+
+  patternSelect?.addEventListener("change", () => {
+    if (customPatternDiv && patternSelect) {
+      customPatternDiv.hidden = patternSelect.value !== "custom";
+    }
+  });
+
+  generateBtn?.addEventListener("click", generate);
+
+  const csvBtn = document.getElementById("sp-csv") as HTMLButtonElement | null;
+  csvBtn?.addEventListener("click", () => {
+    if (!lastRoster) {
+      showToast("Generate a roster first");
+      return;
+    }
+    const { startDate, days, assignments } = lastRoster;
+    const byDate = groupByDate(assignments);
+    const header: CsvRow = ["Employee", ...Array.from({ length: days }, (_, i) => {
+      const date = addDays(startDate, i);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    })];
+    const rows: CsvRow[] = DEFAULT_EMPLOYEES.map((emp) => {
+      const cells: CsvRow = [emp.name];
+      for (let day = 0; day < days; day += 1) {
+        const date = addDays(startDate, day);
+        const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+        const found = (byDate[dateStr] ?? []).find((a) => a.employeeId === emp.id);
+        cells.push(found ? SHIFT_TYPES[found.shift].label : "Off");
+      }
+      return cells;
+    });
+    const startIso = startDate.toISOString().slice(0, 10);
+    downloadCsv(`shift-roster-${startIso}.csv`, [header, ...rows]);
+    showToast("Roster exported as CSV", "success");
+  });
+
+  const printBtn = document.getElementById("sp-print") as HTMLButtonElement | null;
+  printBtn?.addEventListener("click", () => {
+    if (!lastRoster) {
+      showToast("Generate a roster first");
+      return;
+    }
+    window.print();
+  });
+
+  resetBtn?.addEventListener("click", () => {
+    if (startInput) startInput.value = "";
+    if (output) output.hidden = true;
+    if (summaryDiv) summaryDiv.hidden = true;
+    lastRoster = null;
+  });
+
+  if (startInput && !startInput.value) {
+    const today = new Date();
+    startInput.value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  }
+
+  if (customPatternDiv && patternSelect) {
+    customPatternDiv.hidden = patternSelect.value !== "custom";
+  }
+</script>

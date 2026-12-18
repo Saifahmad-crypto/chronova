@@ -6,11 +6,17 @@
 export type TimeFormatPref = "24" | "12";
 export type WeekStartPref = "mon" | "sun";
 export type DateFormatPref = "mdy" | "dmy" | "ymd";
+export type AccentPref = "blue" | "violet" | "emerald" | "rose" | "amber" | "default";
+export type FontSizePref = "sm" | "md" | "lg";
 
 export type SitePrefs = {
   timeFormat: TimeFormatPref;
   weekStart: WeekStartPref;
   dateFormat: DateFormatPref;
+  accent: AccentPref;
+  fontSize: FontSizePref;
+  highContrast: boolean;
+  reduceMotion: boolean;
 };
 
 export const PREFS_KEY = "chronova-prefs";
@@ -20,6 +26,20 @@ export const DEFAULT_PREFS: SitePrefs = {
   timeFormat: "24",
   weekStart: "mon",
   dateFormat: "mdy",
+  accent: "default",
+  fontSize: "md",
+  highContrast: false,
+  reduceMotion: false,
+};
+
+/** Accent presets → light/dark token overrides applied via `html[data-accent]`. */
+export const ACCENT_PRESETS: Record<AccentPref, { label: string; swatch: string }> = {
+  default: { label: "Blue", swatch: "#2563eb" },
+  violet: { label: "Violet", swatch: "#7c3aed" },
+  emerald: { label: "Emerald", swatch: "#059669" },
+  rose: { label: "Rose", swatch: "#e11d48" },
+  amber: { label: "Amber", swatch: "#d97706" },
+  blue: { label: "Indigo", swatch: "#4f46e5" },
 };
 
 function sanitize(raw: unknown): SitePrefs {
@@ -28,7 +48,24 @@ function sanitize(raw: unknown): SitePrefs {
     timeFormat: value.timeFormat === "12" ? "12" : "24",
     weekStart: value.weekStart === "sun" ? "sun" : "mon",
     dateFormat: value.dateFormat === "dmy" || value.dateFormat === "ymd" ? value.dateFormat : "mdy",
+    accent: typeof value.accent === "string" && value.accent in ACCENT_PRESETS ? (value.accent as AccentPref) : "default",
+    fontSize: value.fontSize === "sm" || value.fontSize === "lg" ? value.fontSize : "md",
+    highContrast: value.highContrast === true,
+    reduceMotion: value.reduceMotion === true,
   };
+}
+
+/**
+ * Applies appearance prefs to <html> (accent, font size, contrast, motion).
+ * Safe to call repeatedly; idempotent.
+ */
+export function applyAppearance(prefs: SitePrefs = getPrefs()): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.dataset.accent = prefs.accent;
+  root.dataset.fontSize = prefs.fontSize;
+  root.classList.toggle("contrast-high", prefs.highContrast);
+  root.classList.toggle("reduce-motion", prefs.reduceMotion);
 }
 
 /** Persists a tool-specific state snippet (localStorage only, never leaves the device). */

@@ -87,6 +87,7 @@ const jsonLd = [
 ---
 
 <BaseLayout title={seoTitle} description={seoDescription} path={tool.route} image={image} jsonLd={jsonLd}>
+  <span data-tool-usage data-tool-slug={tool.slug} data-tool-name={tool.name} hidden aria-hidden="true"></span>
   <div class="container-page pt-8 sm:pt-10">
     <Breadcrumbs
       items={[
@@ -256,7 +257,19 @@ const jsonLd = [
 <script>
   import { FAVORITES_EVENT, isFavoriteHref, toggleFavoriteHref } from "@/lib/favorites";
   import { initCopyButtons, showToast } from "@/lib/tool-ui";
+  import { recordToolVisit } from "@/lib/usage";
   initCopyButtons();
+
+  // Count this visit in local-only tool usage stats (shown in header preferences).
+  const usageSlug = document.querySelector<HTMLElement>("[data-tool-usage]")?.dataset.toolSlug;
+  const usageName = document.querySelector<HTMLElement>("[data-tool-usage]")?.dataset.toolName;
+  if (usageSlug && usageName) {
+    try {
+      recordToolVisit(usageSlug, usageName);
+    } catch {
+      /* stats are best-effort */
+    }
+  }
 
   const initFavoriteToggle = () => {
     document.querySelectorAll<HTMLButtonElement>("[data-favorite-toggle]").forEach((button) => {

@@ -565,6 +565,24 @@ export const tools: Tool[] = [
     icon: "cake",
     keywords: ["age difference calculator", "age gap", "age difference", "birthday difference", "date of birth comparison", "years months days"],
   },
+  {
+    slug: "shift-planner",
+    name: "Shift Planner",
+    summary: "Plan weekly team shift rotations — morning, evening, night and off shifts with repeating patterns.",
+    route: "/shift-planner/",
+    category: "meeting-scheduling",
+    icon: "calendar-clock",
+    keywords: ["shift planner", "team roster", "work schedule", "rotation pattern", "night shift", "employee schedule"],
+  },
+  {
+    slug: "fasting-tracker",
+    name: "Fasting Tracker",
+    summary: "Track intermittent fasting windows — 16:8, 18:6, 20:4, OMAD or custom — with a live timer and weekly summary.",
+    route: "/fasting-tracker/",
+    category: "personal-time",
+    icon: "clock",
+    keywords: ["intermittent fasting", "fasting tracker", "16:8", "18:6", "20:4", "OMAD", "fasting timer"],
+  },
 ];
 
 export function getTool(slug: string): Tool | undefined {

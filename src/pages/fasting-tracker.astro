@@ -1,0 +1,388 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import {
+  createSession,
+  endSession,
+  FASTING_METHODS,
+  FASTING_STORAGE_KEY,
+  FASTING_LOG_KEY,
+  formatHours,
+  getTargetHours,
+  isCompleted,
+  loadLog,
+  loadSessions,
+  progressPercent,
+  remainingHours,
+  saveLog,
+  saveSessions,
+  type FastingMethod,
+  type FastingSession,
+  weeklySummary,
+} from "@/lib/fasting";
+
+const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
+  value: key as FastingMethod,
+  ...info,
+}));
+
+---
+
+<ToolLayout
+  slug="fasting-tracker"
+  seoTitle="Intermittent Fasting Tracker — 16:8, 18:6, 20:4, OMAD"
+  seoDescription="Track your intermittent fasting windows with a live timer. Supports 16:8, 18:6, 20:4, OMAD, and custom methods. Works offline, saves in your browser."
+  intro="Track your intermittent fasting timer in real time. Pick a method (16:8, 18:6, 20:4, OMAD or custom), start your fast, and watch the progress bar fill. Your sessions and weekly summary are saved in this browser only — nothing leaves your device."
+  howTo={[
+    "Choose a fasting method or set a custom fast length.",
+    "Press Start fast when you begin. The timer counts up live.",
+    "Press End fast when you break it. The session is saved automatically.",
+    "Check the weekly summary below for total fasted hours and days.",
+  ]}
+  faqs={[
+    {
+      question: "Does the timer keep running if I close the tab?",
+      answer:
+        "Yes — the start time is saved, so when you come back the timer resumes from where it left off. End the fast manually when you eat.",
+    },
+    {
+      question: "Can I edit or delete a session?",
+      answer:
+        "Not yet — sessions are appended only. You can clear all data from your browser settings if needed.",
+    },
+    {
+      question: "Is this medical advice?",
+      answer:
+        "No. This is a tracking tool only. Consult a healthcare professional before starting any fasting regimen, especially if you have medical conditions.",
+    },
+  ]}
+  related={["sleep-calculator", "caffeine-half-life-calculator"]}
+  image="/og/tools/fasting-tracker.png"
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div>
+        <label for="ft-method" class="field-label">Fasting method</label>
+        <select id="ft-method" class="input">
+          {methods.map((m) => (
+            <option value={m.value}>{m.label} ({m.fastHours}h fast)</option>
+          ))}
+        </select>
+      </div>
+      <div id="ft-custom-wrap" class="mt-2 hidden">
+        <label for="ft-custom-hours" class="field-label">Custom fast hours</label>
+        <input
+          id="ft-custom-hours"
+          type="number"
+          class="input tabular-nums"
+          min="1"
+          max="48"
+          step="1"
+          inputmode="numeric"
+          value="16"
+        />
+      </div>
+    </div>
+
+    <div class="mt-6 flex items-center justify-center gap-4">
+      <button type="button" id="ft-start" class="btn-primary min-w-32">Start fast</button>
+      <button type="button" id="ft-end" class="btn-ghost min-w-32" hidden>End fast</button>
+      <button type="button" id="ft-csv" class="btn-ghost text-xs" hidden>Export CSV</button>
+      <button type="button" id="ft-clear" class="btn-ghost text-xs">Clear all data</button>
+    </div>
+  </div>
+
+  <section class="mt-6">
+    <div id="ft-timer-card" class="rounded-card border border-line bg-surface p-6 sm:p-8 text-center">
+      <p id="ft-timer-status" class="text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted mb-2">
+        Not started
+      </p>
+      <div class="relative w-full max-w-md mx-auto mb-6">
+        <svg class="w-full h-64 sm:h-80 transform -rotate-90" viewBox="0 0 100 100">
+          <circle
+            cx="50"
+            cy="50"
+            r="42"
+            stroke="var(--color-line)"
+            stroke-width="8"
+            fill="none"
+            stroke-linecap="round"
+          />
+          <circle
+            id="ft-progress-circle"
+            cx="50"
+            cy="50"
+            r="42"
+            stroke="var(--color-accent)"
+            stroke-width="8"
+            fill="none"
+            stroke-linecap="round"
+            stroke-dasharray="264"
+            stroke-dashoffset="264"
+            class="transition-[stroke-dashoffset] duration-1000 ease-linear"
+          />
+        </svg>
+        <div class="absolute inset-0 flex flex-col items-center justify-center">
+          <p id="ft-time-left" class="text-5xl font-mono font-semibold text-ink tabular-nums sm:text-6xl">--:--</p>
+          <p id="ft-progress-text" class="mt-1 text-sm text-ink-secondary">0% complete</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="ft-session-info" class="mt-4 grid gap-3 sm:grid-cols-3 hidden">
+      <div class="rounded-control border border-line bg-surface p-3 text-center">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Started</p>
+        <p id="ft-started-at" class="text-sm font-medium text-ink">--</p>
+      </div>
+      <div class="rounded-control border border-line bg-surface p-3 text-center">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Target</p>
+        <p id="ft-target" class="text-sm font-medium text-ink">--</p>
+      </div>
+      <div class="rounded-control border border-line bg-surface p-3 text-center">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Elapsed</p>
+        <p id="ft-elapsed" class="text-sm font-medium text-ink">--</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Weekly summary -->
+  <section class="mt-6 panel">
+    <div class="flex items-center justify-between gap-4 mb-4">
+      <h2 class="text-lg font-semibold tracking-[-0.01em] text-ink">Weekly summary</h2>
+    </div>
+    <div class="grid gap-3 sm:grid-cols-3">
+      <div class="rounded-control border border-line bg-surface p-4 text-center">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Days fasted</p>
+        <p id="ft-week-days" class="text-3xl font-semibold text-ink tabular-nums">0</p>
+      </div>
+      <div class="rounded-control border border-line bg-surface p-4 text-center">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Total hours</p>
+        <p id="ft-week-hours" class="text-3xl font-semibold text-ink tabular-nums">0</p>
+      </div>
+      <div class="rounded-control border border-line bg-surface p-4 text-center">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Avg per fast</p>
+        <p id="ft-week-avg" class="text-3xl font-semibold text-ink tabular-nums">0</p>
+      </div>
+    </div>
+    <div id="ft-empty-summary" class="mt-4 empty-state hidden">
+      <div class="w-12 h-12 rounded-full bg-surface/50 flex items-center justify-center mx-auto mb-3 border border-line/50">
+        <svg class="w-6 h-6 text-ink-muted" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5" fill="none" />
+        </svg>
+      </div>
+      <h3 class="text-lg font-semibold text-ink">No fasting data yet</h3>
+      <p class="text-sm text-ink-secondary max-w-xs mx-auto">Start your first fast to see your weekly summary here.</p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import {
+    createSession,
+    endSession,
+    FASTING_METHODS,
+    formatHours,
+    getTargetHours,
+    isCompleted,
+    loadSessions,
+    elapsedHours,
+    progressPercent,
+    remainingHours,
+    saveSessions,
+    weeklySummary,
+    type FastingMethod,
+    type FastingSession,
+  } from "../lib/fasting";
+  import { downloadCsv, type CsvRow } from "../lib/export";
+  import { showToast } from "../lib/tool-ui";
+
+  const methodSelect = document.getElementById("ft-method") as HTMLSelectElement | null;
+  const customWrap = document.getElementById("ft-custom-wrap") as HTMLElement | null;
+  const customHoursInput = document.getElementById("ft-custom-hours") as HTMLInputElement | null;
+  const startBtn = document.getElementById("ft-start") as HTMLButtonElement | null;
+  const endBtn = document.getElementById("ft-end") as HTMLButtonElement | null;
+  const clearBtn = document.getElementById("ft-clear") as HTMLButtonElement | null;
+  const timerCard = document.getElementById("ft-timer-card") as HTMLElement | null;
+  const statusEl = document.getElementById("ft-timer-status") as HTMLElement | null;
+  const timeLeftEl = document.getElementById("ft-time-left") as HTMLElement | null;
+  const progressTextEl = document.getElementById("ft-progress-text") as HTMLElement | null;
+  const progressCircle = document.getElementById("ft-progress-circle") as SVGCircleElement | null;
+  const sessionInfo = document.getElementById("ft-session-info") as HTMLElement | null;
+  const startedAtEl = document.getElementById("ft-started-at") as HTMLElement | null;
+  const targetEl = document.getElementById("ft-target") as HTMLElement | null;
+  const elapsedEl = document.getElementById("ft-elapsed") as HTMLElement | null;
+  const weekDaysEl = document.getElementById("ft-week-days") as HTMLElement | null;
+  const weekHoursEl = document.getElementById("ft-week-hours") as HTMLElement | null;
+  const weekAvgEl = document.getElementById("ft-week-avg") as HTMLElement | null;
+  const emptySummary = document.getElementById("ft-empty-summary") as HTMLElement | null;
+
+  const CIRCUMFERENCE = 264;
+
+  let sessions: FastingSession[] = loadSessions();
+  let activeSession: FastingSession | null = sessions.find((s) => s.endedAt === null) ?? null;
+  let timerInterval: number = 0;
+
+  function getCustomHours(): number | undefined {
+    if (methodSelect?.value === "custom" && customHoursInput) {
+      const v = Number(customHoursInput.value);
+      return v > 0 ? v : undefined;
+    }
+    return undefined;
+  }
+
+  function formatHMM(hours: number): string {
+    const h = Math.floor(hours);
+    const m = Math.round((hours - h) * 60);
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+
+  function saveAndRender(): void {
+    saveSessions(sessions);
+    render();
+  }
+
+  function render(): void {
+    const now = new Date();
+
+    // Active session UI
+    if (activeSession) {
+      const target = getTargetHours(activeSession);
+      const elapsed = elapsedHours(activeSession.startedAt, now);
+      const remaining = remainingHours(activeSession, now);
+      const pct = progressPercent(activeSession, now);
+
+      if (statusEl) statusEl.textContent = "Fast in progress";
+      if (statusEl) statusEl.className = "text-xs font-semibold uppercase tracking-[0.1em] text-accent-strong mb-2";
+      if (timeLeftEl) timeLeftEl.textContent = formatHMM(remaining);
+      if (progressTextEl) progressTextEl.textContent = `${Math.round(pct)}% complete`;
+      if (progressCircle) {
+        progressCircle.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - pct / 100));
+      }
+      if (startBtn) startBtn.hidden = true;
+      if (endBtn) endBtn.hidden = false;
+      if (timerCard) timerCard.classList.add("border-accent-line", "bg-accent-soft/30");
+      if (sessionInfo) sessionInfo.hidden = false;
+      if (startedAtEl) {
+        const d = new Date(activeSession.startedAt);
+        startedAtEl.textContent = d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      }
+      if (targetEl) targetEl.textContent = `${target}h`;
+      if (elapsedEl) elapsedEl.textContent = formatHMM(elapsed);
+
+      if (isCompleted(activeSession, now)) {
+        if (statusEl) statusEl.textContent = "Fast complete — time to eat!";
+        if (statusEl) statusEl.className = "text-xs font-semibold uppercase tracking-[0.1em] text-green-700 mb-2";
+      }
+    } else {
+      if (statusEl) statusEl.textContent = "Not started";
+      if (statusEl) statusEl.className = "text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted mb-2";
+      if (timeLeftEl) timeLeftEl.textContent = "--:--";
+      if (progressTextEl) progressTextEl.textContent = "0% complete";
+      if (progressCircle) progressCircle.style.strokeDashoffset = String(CIRCUMFERENCE);
+      if (startBtn) startBtn.hidden = false;
+      if (endBtn) endBtn.hidden = true;
+      if (timerCard) timerCard.classList.remove("border-accent-line", "bg-accent-soft/30");
+      if (sessionInfo) sessionInfo.hidden = true;
+    }
+
+    // Weekly summary
+    const summary = weeklySummary(sessions);
+    if (weekDaysEl) weekDaysEl.textContent = String(summary.days);
+    if (weekHoursEl) weekHoursEl.textContent = String(summary.totalHours);
+    if (weekAvgEl) weekAvgEl.textContent = String(summary.averageHours);
+
+    const hasData = sessions.length > 0;
+    if (emptySummary) emptySummary.hidden = hasData;
+    const csvBtn = document.getElementById("ft-csv") as HTMLButtonElement | null;
+    if (csvBtn) csvBtn.hidden = !hasData;
+    if (sessionInfo && !activeSession && sessions.length > 0) sessionInfo.hidden = true;
+  }
+
+  function exportCsv(): void {
+    if (sessions.length === 0) {
+      showToast("No sessions to export yet");
+      return;
+    }
+    const header: CsvRow = ["Method", "Started", "Ended", "Hours", "Completed"];
+    const rows: CsvRow[] = sessions.map((s) => {
+      const hours = s.endedAt
+        ? elapsedHours(s.startedAt, new Date(s.endedAt))
+        : elapsedHours(s.startedAt);
+      return [
+        s.customFastHours ? `custom ${s.customFastHours}h` : s.method,
+        s.startedAt,
+        s.endedAt ?? "",
+        hours.toFixed(2),
+        s.endedAt ? String(hours >= getTargetHours(s)) : "in progress",
+      ];
+    });
+    downloadCsv(`fasting-log-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
+    showToast("Fasting log exported as CSV", "success");
+  }
+
+  function startFast(): void {
+    const method = (methodSelect?.value ?? "16:8") as FastingMethod;
+    const customHours = getCustomHours();
+
+    if (activeSession) return;
+
+    const session = createSession(method, customHours);
+    sessions = [session, ...sessions];
+    activeSession = session;
+    saveAndRender();
+
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = window.setInterval(() => {
+      render();
+    }, 1000);
+  }
+
+  function endFast(): void {
+    if (!activeSession) return;
+    sessions = endSession(sessions, activeSession.id);
+    activeSession = null;
+    saveAndRender();
+
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = 0;
+    }
+  }
+
+  function clearAll(): void {
+    if (!confirm("Clear all fasting data? This cannot be undone.")) return;
+    sessions = [];
+    activeSession = null;
+    localStorage.removeItem("chronova-fasting-sessions");
+    localStorage.removeItem("chronova-fasting-log");
+    saveAndRender();
+  }
+
+  methodSelect?.addEventListener("change", () => {
+    if (customWrap && methodSelect) {
+      customWrap.hidden = methodSelect.value !== "custom";
+    }
+    saveAndRender();
+  });
+
+  customHoursInput?.addEventListener("input", saveAndRender);
+
+  startBtn?.addEventListener("click", startFast);
+  endBtn?.addEventListener("click", endFast);
+  clearBtn?.addEventListener("click", clearAll);
+  (document.getElementById("ft-csv") as HTMLButtonElement | null)?.addEventListener("click", exportCsv);
+
+  // Initialize
+  customWrap?.classList.toggle("hidden", methodSelect?.value !== "custom");
+  render();
+
+  if (activeSession) {
+    timerInterval = window.setInterval(() => {
+      render();
+    }, 1000);
+  }
+
+  // Cleanup on page unload
+  window.addEventListener("beforeunload", () => {
+    if (timerInterval) clearInterval(timerInterval);
+  });
+</script>

@@ -11,38 +11,12 @@ interface Props {
 
 const { variant = "empty", title, description, actionLabel, actionHref, actionOnClick } = Astro.props;
 
-const illustrations: Record<string, string> = {
-  empty: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="10" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  `,
-  search: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="11" cy="11" r="8" />
-      <path d="M21 21l-4.3-4.3" />
-    </svg>
-  `,
-  offline: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-      <line x1="8" x2="16" y1="21" y2="21" />
-      <line x1="12" x2="12" y1="17" y2="21" />
-    </svg>
-  `,
-  success: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-      <polyline points="22 4 12 14.01 9 11.01" />
-    </svg>
-  `,
-  error: `
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="10" />
-      <line x1="15" x2="9" y1="15" y2="9" />
-    </svg>
-  `,
+const variants: Record<string, string> = {
+  empty: "M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm0 18a8 8 0 110-16 8 8 0 010 16zm0-11a1 1 0 100 2 1 1 0 000-2z",
+  search: "M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z",
+  offline: "M9 17h2m-9 0h2.5M12 3v2m6.364 1.636l-.707.707M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3v4m0 0v4m0-4a3 3 0 11-3 3 3 3 0 013-3z",
+  success: "M22 11.08V12a10 10 0 11-5.93-9.14M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z",
+  error: "M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
 };
 
 ---
@@ -52,8 +26,15 @@ const illustrations: Record<string, string> = {
     <svg
       class="w-8 h-8 text-ink-muted"
       aria-hidden="true"
-      dangerouslySetInnerHTML={illustrations[variant] ?? illustrations.empty}
-    />
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d={variants[variant] ?? variants.empty} />
+    </svg>
   </div>
   <h3 class="text-lg font-semibold tracking-[-0.01em] text-ink">{title}</h3>
   {description && <p class="text-sm leading-relaxed text-ink-secondary max-w-xs sm:max-w-md">{description}</p>}

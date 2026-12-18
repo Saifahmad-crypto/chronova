@@ -677,4 +677,178 @@ check("cron Hindi description", () => {
   }
 });
 
+// ---------------------------------------------------------------- shift planner
+import {
+  generateShifts,
+  groupByDate,
+  SHIFT_TYPES,
+  DEFAULT_EMPLOYEES,
+} from "../src/lib/shift-planner.ts";
+
+check("shift-planner 4-on-3-off pattern length", () => {
+  const start = new Date(Date.UTC(2026, 0, 5)); // Monday
+  const offsets = { "emp-1": 0, "emp-2": 1, "emp-3": 2, "emp-4": 3 };
+  const assignments = generateShifts(
+    start,
+    7,
+    ["morning", "morning", "morning", "morning", "off", "off", "off"],
+    offsets,
+  );
+  assert.equal(assignments.length, DEFAULT_EMPLOYEES.length * 7);
+
+  const emp1 = assignments.filter((a) => a.employeeId === "emp-1");
+  assert.equal(emp1[0].shift, "morning");
+  assert.equal(emp1[4].shift, "off"); // day 5 = Sunday off
+
+  // Offsets rotate the pattern: emp-2 starts one day later.
+  const emp2 = assignments.filter((a) => a.employeeId === "emp-2");
+  assert.equal(emp2[1].shift, "morning");
+});
+
+check("shift-planner groupByDate buckets every assignment", () => {
+  const start = new Date(Date.UTC(2026, 0, 5));
+  const offsets = { "emp-1": 0, "emp-2": 0, "emp-3": 0, "emp-4": 0 };
+  const assignments = generateShifts(start, 14, ["morning", "off", "off", "off", "off", "off", "off"], offsets);
+  const grouped = groupByDate(assignments);
+  const total = Object.values(grouped).reduce((sum, list) => sum + list.length, 0);
+  assert.equal(total, assignments.length);
+  assert.equal(Object.keys(grouped).length, 14);
+});
+
+check("shift-planner shift types have hours", () => {
+  for (const info of Object.values(SHIFT_TYPES)) {
+    assert.ok(typeof info.label === "string" && info.label.length > 0);
+    assert.ok(typeof info.start === "number");
+    assert.ok(typeof info.end === "number");
+  }
+});
+
+// ---------------------------------------------------------------- fasting tracker
+import {
+  createSession,
+  endSession,
+  elapsedHours,
+  FASTING_METHODS,
+  getTargetHours,
+  isCompleted,
+  progressPercent,
+  remainingHours,
+  weeklySummary,
+} from "../src/lib/fasting.ts";
+
+check("fasting methods cover common protocols", () => {
+  assert.equal(FASTING_METHODS["16:8"].fastHours, 16);
+  assert.equal(FASTING_METHODS["18:6"].fastHours, 18);
+  assert.equal(FASTING_METHODS["20:4"].fastHours, 20);
+  assert.equal(FASTING_METHODS.omad.fastHours, 23);
+});
+
+check("fasting session lifecycle and progress", () => {
+  const session = createSession("16:8");
+  assert.equal(getTargetHours(session), 16);
+  assert.equal(session.endedAt, null);
+
+  const started = new Date(session.startedAt);
+  const fourHoursLater = new Date(started.getTime() + 4 * 3600 * 1000);
+  assert.ok(Math.abs(elapsedHours(session.startedAt, fourHoursLater) - 4) < 0.01);
+  assert.ok(Math.abs(remainingHours(session, fourHoursLater) - 12) < 0.01);
+  assert.ok(Math.abs(progressPercent(session, fourHoursLater) - 25) < 0.01);
+  assert.equal(isCompleted(session, fourHoursLater), false);
+
+  const sixteenLater = new Date(started.getTime() + 16 * 3600 * 1000);
+  assert.equal(isCompleted(session, sixteenLater), true);
+  assert.ok(Math.abs(remainingHours(session, sixteenLater)) < 0.01);
+});
+
+check("fasting endSession and weekly summary", () => {
+  const session = createSession("16:8");
+  const ended = new Date(session.startedAt).getTime() + 16 * 3600 * 1000;
+  const updated = endSession([session], session.id, new Date(ended).toISOString());
+  const done = updated.find((s) => s.id === session.id);
+  assert.ok(done?.endedAt);
+  assert.ok(Math.abs(elapsedHours(done!.startedAt, new Date(done!.endedAt!)) - 16) < 0.01);
+
+  const summary = weeklySummary(updated);
+  assert.equal(summary.days, 1);
+  assert.ok(Math.abs(summary.totalHours - 16) < 0.01);
+  assert.ok(Math.abs(summary.averageHours - 16) < 0.01);
+});
+
+// ---------------------------------------------------------------- CSV export
+import { escapeCsvField, toCsv } from "../src/lib/export.ts";
+
+check("CSV field escaping (RFC 4180)", () => {
+  assert.equal(escapeCsvField("plain"), "plain");
+  assert.equal(escapeCsvField("has,comma"), "\"has,comma\"");
+  assert.equal(escapeCsvField("has \"quote\""), "\"has \"\"quote\"\"\"");
+  assert.equal(escapeCsvField("line\nbreak"), "\"line\nbreak\"");
+  assert.equal(escapeCsvField(null), "");
+  assert.equal(escapeCsvField(undefined), "");
+  assert.equal(escapeCsvField(true), "true");
+  assert.equal(escapeCsvField(42), "42");
+});
+
+check("toCsv joins rows with CRLF", () => {
+  const csv = toCsv([
+    ["Name", "Hours"],
+    ["Alice, Dev", 16],
+  ]);
+  assert.equal(csv, "Name,Hours\r\n\"Alice, Dev\",16");
+});
+
+// ---------------------------------------------------------------- prefs appearance
+import { DEFAULT_PREFS, applyAppearance, getPrefs } from "../src/lib/prefs.ts";
+
+check("prefs defaults include appearance fields", () => {
+  assert.equal(DEFAULT_PREFS.accent, "default");
+  assert.equal(DEFAULT_PREFS.fontSize, "md");
+  assert.equal(DEFAULT_PREFS.highContrast, false);
+  assert.equal(DEFAULT_PREFS.reduceMotion, false);
+});
+
+check("prefs getPrefs returns defaults without storage", () => {
+  const prefs = getPrefs();
+  assert.equal(prefs.timeFormat, DEFAULT_PREFS.timeFormat);
+  assert.equal(prefs.accent, DEFAULT_PREFS.accent);
+});
+
+check("applyAppearance is safe outside the browser", () => {
+  // Node has no document — must be a no-op, not a crash.
+  applyAppearance();
+  assert.ok(true);
+});
+
+// ---------------------------------------------------------------- tool usage
+import { clearToolUsage, getToolUsage, recordToolVisit } from "../src/lib/usage.ts";
+
+check("tool usage recording and ordering", () => {
+  clearToolUsage();
+
+  // localStorage is experimental in Node — skip when unavailable.
+  const storageAvailable = ((): boolean => {
+    try {
+      recordToolVisit("probe", "Probe");
+      const ok = getToolUsage().length === 1;
+      clearToolUsage();
+      return ok;
+    } catch {
+      return false;
+    }
+  })();
+  if (!storageAvailable) return;
+
+  recordToolVisit("timer", "Timer");
+  recordToolVisit("world-clock", "World Clock");
+  recordToolVisit("timer", "Timer");
+
+  const usage = getToolUsage();
+  assert.equal(usage.length, 2);
+  assert.equal(usage[0].slug, "timer");
+  assert.equal(usage[0].count, 2);
+  assert.equal(usage[1].count, 1);
+
+  clearToolUsage();
+  assert.equal(getToolUsage().length, 0);
+});
+
 console.log(`All ${passed} calculation checks passed.`);
