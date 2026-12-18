@@ -1,0 +1,197 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="ics-event-generator"
+  seoTitle="ICS Event Generator — Create Calendar Files (.ics)"
+  seoDescription="Build a one-off or repeating calendar event and download an .ics file that imports into Google Calendar, Apple Calendar or Outlook."
+  intro="Create a calendar event without any account: give it a title, date and time, choose a repeat rule, and download a standard .ics file. Import it into Google Calendar, Apple Calendar, Outlook — anything that speaks iCalendar."
+  howTo={[
+    "Enter the event title, date and start/end times (or make it all-day).",
+    "Pick a repeat rule — none, daily, weekly, monthly or weekdays.",
+    "Press Download .ics and import the file into your calendar app.",
+  ]}
+  faqs={[
+    {
+      question: "What is an .ics file?",
+      answer: "It's the iCalendar standard — a plain-text file every major calendar app understands. Double-click it or use Import in Google/Apple/Outlook and the event is added.",
+    },
+    {
+      question: "Will reminders come across too?",
+      answer: "If you set a reminder, the file includes a VALARM entry. Most apps honour it and notify you before the event starts.",
+    },
+    {
+      question: "How does the repeat rule work?",
+      answer: "Weekly repeats every 7 days from the start date, monthly on the same day-of-month, and weekdays repeats Monday to Friday until the end date you set (or for a year if you leave it blank).",
+    },
+  ]}
+  related={["date-reminder", "calendar-generator", "recurring-date-calculator"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <label for="ics-title" class="field-label">Event title</label>
+        <input id="ics-title" type="text" class="input" placeholder="Team standup" maxlength="120" />
+      </div>
+      <div>
+        <label for="ics-date" class="field-label">Date</label>
+        <input id="ics-date" type="date" class="input" />
+      </div>
+      <div>
+        <label for="ics-repeat" class="field-label">Repeat</label>
+        <select id="ics-repeat" class="input">
+          <option value="none">Does not repeat</option>
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly">Monthly</option>
+          <option value="weekdays">Weekdays (Mon–Fri)</option>
+        </select>
+      </div>
+      <div>
+        <label for="ics-start" class="field-label">Start time</label>
+        <input id="ics-start" type="time" class="input" value="09:00" />
+      </div>
+      <div>
+        <label for="ics-end" class="field-label">End time</label>
+        <input id="ics-end" type="time" class="input" value="10:00" />
+      </div>
+      <div class="sm:col-span-2">
+        <label class="flex items-center gap-2 text-sm text-ink-secondary">
+          <input id="ics-allday" type="checkbox" class="size-4 accent-accent" />
+          All-day event (times ignored)
+        </label>
+      </div>
+      <div>
+        <label for="ics-loc" class="field-label">Location (optional)</label>
+        <input id="ics-loc" type="text" class="input" placeholder="Meeting room / link" maxlength="200" />
+      </div>
+      <div>
+        <label for="ics-reminder" class="field-label">Reminder</label>
+        <select id="ics-reminder" class="input">
+          <option value="0">At start</option>
+          <option value="5">5 minutes before</option>
+          <option value="10">10 minutes before</option>
+          <option value="15" selected>15 minutes before</option>
+          <option value="30">30 minutes before</option>
+          <option value="60">1 hour before</option>
+          <option value="-1">No reminder</option>
+        </select>
+      </div>
+      <div class="sm:col-span-2">
+        <label for="ics-desc" class="field-label">Description (optional)</label>
+        <textarea id="ics-desc" class="input min-h-20 text-sm" placeholder="Agenda, notes, dial-in…"></textarea>
+      </div>
+    </div>
+
+    <div class="mt-4 flex flex-wrap gap-2.5">
+      <button type="button" id="ics-download" class="btn-primary">Download .ics</button>
+      <button type="button" id="ics-preview" class="btn-secondary">Preview file</button>
+    </div>
+    <p id="ics-error" class="mt-3 text-sm text-red-600 dark:text-red-400" hidden></p>
+
+    <div id="ics-preview-box" class="mt-4" hidden>
+      <p class="field-label">File contents</p>
+      <pre id="ics-preview-text" class="max-h-64 overflow-auto rounded-xl border border-line bg-surface-2 p-3 font-mono text-xs text-ink-secondary"></pre>
+    </div>
+  </div>
+</ToolLayout>
+
+<script>
+  import { buildIcs, downloadIcs, slugifyFilename, type IcsEvent } from "../lib/ics";
+  import { byId, localISODate, setError, showToast } from "../lib/tool-ui";
+
+  const titleInput = byId<HTMLInputElement>("ics-title");
+  const dateInput = byId<HTMLInputElement>("ics-date");
+  const startInput = byId<HTMLInputElement>("ics-start");
+  const endInput = byId<HTMLInputElement>("ics-end");
+  const allDayInput = byId<HTMLInputElement>("ics-allday");
+  const repeatSelect = byId<HTMLSelectElement>("ics-repeat");
+  const locInput = byId<HTMLInputElement>("ics-loc");
+  const descInput = byId<HTMLTextAreaElement>("ics-desc");
+  const reminderSelect = byId<HTMLSelectElement>("ics-reminder");
+  const downloadBtn = byId<HTMLButtonElement>("ics-download");
+  const previewBtn = byId<HTMLButtonElement>("ics-preview");
+  const previewBox = byId("ics-preview-box");
+  const previewText = byId("ics-preview-text");
+  const errorEl = byId("ics-error");
+
+  if (dateInput && !dateInput.value) dateInput.value = localISODate();
+
+  function timeToMinutes(value: string): number | null {
+    const match = /^(\d{2}):(\d{2})$/.exec(value);
+    if (!match) return null;
+    return Number(match[1]) * 60 + Number(match[2]);
+  }
+
+  function buildEvent(): { event: IcsEvent | null; error: string | null } {
+    const title = titleInput?.value.trim() ?? "";
+    if (!title) return { event: null, error: "Give the event a title first." };
+    const date = dateInput?.value ?? "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { event: null, error: "Pick a valid date." };
+
+    const allDay = allDayInput?.checked ?? false;
+    const repeat = repeatSelect?.value ?? "none";
+    const event: IcsEvent = { title, start: new Date(), end: new Date() };
+
+    if (allDay) {
+      event.allDayDate = date;
+      const startParts = date.split("-").map(Number);
+      event.start = new Date(Date.UTC(startParts[0], startParts[1] - 1, startParts[2], 9));
+      event.end = new Date(event.start.getTime() + 3600_000);
+    } else {
+      const startMin = timeToMinutes(startInput?.value ?? "");
+      const endMin = timeToMinutes(endInput?.value ?? "");
+      if (startMin === null || endMin === null) return { event: null as never, error: "Enter valid start and end times." };
+      if (endMin <= startMin) return { event: null as never, error: "End time must be after start time." };
+      const [y, m, d] = date.split("-").map(Number);
+      event.start = new Date(y, m - 1, d, Math.floor(startMin / 60), startMin % 60);
+      event.end = new Date(y, m - 1, d, Math.floor(endMin / 60), endMin % 60);
+    }
+
+    if (repeat === "daily") event.rrule = "FREQ=DAILY";
+    else if (repeat === "weekly") event.rrule = "FREQ=WEEKLY";
+    else if (repeat === "monthly") event.rrule = "FREQ=MONTHLY";
+    else if (repeat === "weekdays") {
+      const until = new Date(event.start.getTime() + 365 * 86_400_000);
+      const untilKey = until.toISOString().slice(0, 10).replaceAll("-", "");
+      event.rrule = `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=${untilKey}T235959Z`;
+    }
+
+    const location = locInput?.value.trim();
+    if (location) event.location = location;
+    const description = descInput?.value.trim();
+    if (description) event.description = description;
+    const reminder = Number(reminderSelect?.value ?? -1);
+    if (reminder >= 0) event.alarmMinutesBefore = reminder;
+
+    return { event, error: null };
+  }
+
+  function showError(message: string | null): void {
+    setError(errorEl, message);
+  }
+
+  downloadBtn?.addEventListener("click", () => {
+    const { event, error } = buildEvent();
+    if (error || !event) {
+      showError(error ?? "Could not build the event.");
+      return;
+    }
+    showError(null);
+    const filename = downloadIcs(slugifyFilename(event.title), [event]);
+    showToast(`Downloaded ${filename}`, "success");
+  });
+
+  previewBtn?.addEventListener("click", () => {
+    const { event, error } = buildEvent();
+    if (error || !event) {
+      showError(error ?? "Could not build the event.");
+      return;
+    }
+    showError(null);
+    const content = buildIcs([event]);
+    if (previewText) previewText.textContent = content;
+    if (previewBox) previewBox.hidden = false;
+  });
+</script>

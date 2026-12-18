@@ -81,13 +81,13 @@ const toolItems = sortedTools.map((tool) => ({
       <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
         <button type="button" class="filter-chip" data-tools-cat="all" aria-pressed="true">
           All tools
-          <span class="tabular-nums opacity-70">{tools.length}</span>
+          <span class="tabular-nums">{tools.length}</span>
         </button>
         {
           usedCategories.map((category) => (
             <button type="button" class="filter-chip" data-tools-cat={category.slug} aria-pressed="false">
               {category.shortName}
-              <span class="tabular-nums opacity-70">{category.count}</span>
+              <span class="tabular-nums">{category.count}</span>
             </button>
           ))
         }

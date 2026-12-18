@@ -1,9 +1,12 @@
 /* Chronova offline service worker — caches visited pages and static assets. */
-const CACHE = "chronova-offline-v5";
+const CACHE = "chronova-offline-v6";
 const PRECACHE = [
   "/",
   "/tools/",
   "/offline/",
+  "/about/",
+  "/contact/",
+  "/privacy/",
   "/site.webmanifest",
   "/icon1.png",
   "/icon-192.png",
@@ -30,6 +33,14 @@ const PRECACHE = [
   "/tools/for-freelancers/",
   "/tools/for-remote-teams/",
   "/tools/for-students/",
+  // Category hubs — every tool stays reachable offline via its category.
+  "/categories/world-time/",
+  "/categories/date-calculators/",
+  "/categories/timers-clocks/",
+  "/categories/meeting-scheduling/",
+  "/categories/calendar-holidays/",
+  "/categories/developer-tools/",
+  "/categories/personal-time/",
 ];
 
 self.addEventListener("install", (event) => {

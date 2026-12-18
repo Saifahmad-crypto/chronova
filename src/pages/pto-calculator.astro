@@ -1,0 +1,173 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="pto-calculator"
+  seoTitle="PTO Calculator â€” Vacation Accrual & Leave Balance"
+  seoDescription="Work out how many vacation days you've earned, your available balance after time taken, and plan a leave block that skips weekends."
+  intro="How many leave days do you actually have? Enter your annual entitlement, what you've earned so far, and what you've already taken â€” the calculator shows your balance, what's still accruing, and can plan a holiday block that skips weekends."
+  howTo={[
+    "Enter annual days, days taken and any carried-over days.",
+    "Pick the accrual method your employer uses.",
+    "Use the leave planner to find when a block of days off ends.",
+  ]}
+  faqs={[
+    {
+      question: "What does 'available days' mean?",
+      answer: "Accrued leave plus carried-over days minus what you've already taken. Projected year-end assumes you keep accruing through December.",
+    },
+    {
+      question: "Which accrual method should I pick?",
+      answer: "Monthly earns a twelfth per month, weekly/biweekly spread the annual total across the year, and annual makes the full entitlement available from day one.",
+    },
+    {
+      question: "How does the leave planner count days?",
+      answer: "It counts working days (Monâ€“Fri) from your start date and reports the calendar date your block ends â€” weekends in between don't consume leave.",
+    },
+  ]}
+  related={["work-hours-converter", "business-days-calculator", "date-reminder"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="pt-annual" class="field-label">Annual entitlement (days)</label>
+        <input id="pt-annual" type="number" class="input tabular-nums" min="0" max="100" step="0.5" value="20" />
+      </div>
+      <div>
+        <label for="pt-method" class="field-label">Accrual method</label>
+        <select id="pt-method" class="input">
+          <option value="annual" selected>Annual â€” full amount available</option>
+          <option value="monthly">Monthly â€” 1/12 each month</option>
+          <option value="biweekly">Biweekly â€” spread across the year</option>
+          <option value="weekly">Weekly â€” spread across the year</option>
+        </select>
+      </div>
+      <div>
+        <label for="pt-taken" class="field-label">Days taken so far</label>
+        <input id="pt-taken" type="number" class="input tabular-nums" min="0" max="100" step="0.5" value="0" />
+      </div>
+      <div>
+        <label for="pt-carried" class="field-label">Carried over from last year</label>
+        <input id="pt-carried" type="number" class="input tabular-nums" min="0" max="100" step="0.5" value="0" />
+      </div>
+    </div>
+
+    <div class="result-box mt-4">
+      <p class="result-label">Available to book</p>
+      <p id="pt-available" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-4xl">â€”</p>
+      <p id="pt-lead" class="mt-2 text-sm text-ink-secondary">Enter your entitlement above.</p>
+    </div>
+
+    <div class="mt-4 grid gap-3 sm:grid-cols-4">
+      <div class="result-stat">
+        <p class="result-label">Accrued so far</p>
+        <p id="pt-accrued" class="mt-1 text-xl font-semibold text-ink tabular-nums">â€”</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Balance</p>
+        <p id="pt-balance" class="mt-1 text-xl font-semibold text-ink tabular-nums">â€”</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Still to accrue</p>
+        <p id="pt-remaining" class="mt-1 text-xl font-semibold text-ink tabular-nums">â€”</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Year-end projection</p>
+        <p id="pt-projection" class="mt-1 text-xl font-semibold text-ink tabular-nums">â€”</p>
+      </div>
+    </div>
+  </div>
+
+  <section class="mt-6 panel" aria-label="Leave planner">
+    <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Plan a leave block</h2>
+    <div class="mt-4 grid gap-4 sm:grid-cols-3">
+      <div>
+        <label for="pt-start" class="field-label">First day off</label>
+        <input id="pt-start" type="date" class="input" />
+      </div>
+      <div>
+        <label for="pt-days" class="field-label">Working days</label>
+        <input id="pt-days" type="number" class="input tabular-nums" min="1" max="30" value="5" />
+      </div>
+      <div class="flex items-end">
+        <button type="button" id="pt-plan" class="btn-primary w-full">Plan leave</button>
+      </div>
+    </div>
+    <div class="result-box mt-4">
+      <p class="result-label">Back to work on</p>
+      <p id="pt-plan-out" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">â€”</p>
+      <p id="pt-plan-lead" class="mt-2 text-sm text-ink-secondary">Weekends are skipped automatically.</p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { computePto, planLeave } from "../lib/pto";
+  import { byId, localISODate, setText, showToast } from "../lib/tool-ui";
+
+  const annualInput = byId<HTMLInputElement>("pt-annual");
+  const takenInput = byId<HTMLInputElement>("pt-taken");
+  const carriedInput = byId<HTMLInputElement>("pt-carried");
+  const methodSelect = byId<HTMLSelectElement>("pt-method");
+  const startInput = byId<HTMLInputElement>("pt-start");
+  const daysInput = byId<HTMLInputElement>("pt-days");
+  const planBtn = byId<HTMLButtonElement>("pt-plan");
+
+  if (startInput && !startInput.value) startInput.value = localISODate();
+
+  function num(input: HTMLInputElement | null): number {
+    const value = Number(input?.value ?? 0);
+    return Number.isFinite(value) && value >= 0 ? value : 0;
+  }
+
+  function update(): void {
+    const annual = num(annualInput);
+    const taken = num(takenInput);
+    const carried = num(carriedInput);
+    const method = (methodSelect?.value ?? "annual") as "annual" | "monthly" | "biweekly" | "weekly";
+    const now = new Date();
+    const today = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+
+    const result = computePto({ annualDays: annual, takenDays: taken, carriedDays: carried, method, workdaysPerWeek: 5 }, today);
+
+    setText(byId("pt-available"), `${Math.round(result.availableDays * 10) / 10} d`);
+    setText(
+      byId("pt-lead"),
+      result.availableDays >= 0
+        ? `You can book up to ${result.suggestedBlockDays} consecutive working days right now.`
+        : "You've taken more than you've earned so far â€” the balance recovers as you accrue.",
+    );
+    setText(byId("pt-accrued"), `${Math.round(result.accruedDays * 10) / 10} d`);
+    setText(byId("pt-balance"), `${Math.round(result.balanceDays * 10) / 10} d`);
+    setText(byId("pt-remaining"), `${Math.round(result.remainingAccrualDays * 10) / 10} d`);
+    setText(byId("pt-projection"), `${Math.round(result.projectedYearEndDays * 10) / 10} d`);
+  }
+
+  planBtn?.addEventListener("click", () => {
+    const value = startInput?.value ?? "";
+    const days = Number(daysInput?.value ?? 0);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(days) || days < 1) {
+      showToast("Pick a start date and at least 1 day", "default");
+      return;
+    }
+    const [y, m, d] = value.split("-").map(Number);
+    const plan = planLeave({ year: y, month: m, day: d }, Math.min(30, Math.round(days)));
+    const endText = new Date(plan.end.year, plan.end.month - 1, plan.end.day).toLocaleDateString(undefined, {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    setText(byId("pt-plan-out"), endText);
+    setText(
+      byId("pt-plan-lead"),
+      `${plan.workingDays} working day${plan.workingDays === 1 ? "" : "s"} across ${plan.calendarDays} calendar days (weekends skipped).`,
+    );
+    showToast("Leave block planned", "success");
+  });
+
+  for (const input of [annualInput, takenInput, carriedInput]) input?.addEventListener("input", update);
+  methodSelect?.addEventListener("change", update);
+  update();
+</script>

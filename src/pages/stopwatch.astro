@@ -89,6 +89,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
 <script>
   import { basePageTitle, formatStopwatch, pageSignal, showToast } from "../lib/tool-ui";
   import { downloadCsv } from "../lib/export";
+  import { bindTimerKeys } from "../lib/timer-keys";
   import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
 
   const STATE_KEY = "chronova.stopwatch.state";
@@ -273,6 +274,15 @@ import ToolLayout from "@/components/ToolLayout.astro";
   });
   lapBtn?.addEventListener("click", recordLap);
   resetBtn?.addEventListener("click", reset);
+
+  bindTimerKeys(
+    {
+      toggle: () => toggleBtn?.click(),
+      reset: () => resetBtn?.click(),
+      lap: () => lapBtn?.click(),
+    },
+    pageAbort,
+  );
 
   const exportBtn = document.getElementById("sw-export") as HTMLButtonElement | null;
   exportBtn?.addEventListener("click", () => {

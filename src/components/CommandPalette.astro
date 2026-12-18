@@ -2,17 +2,29 @@
 import { Search, CornerDownLeft } from "@lucide/astro";
 import { tools } from "@/data/tools";
 import { categories } from "@/data/categories";
+import { guides } from "@/data/guides";
 
 const categoryNames = new Map(categories.map((category) => [category.slug, category.name]));
 
-const index = tools.map((tool) => ({
-  href: tool.route,
-  name: tool.name,
-  summary: tool.summary,
-  category: categoryNames.get(tool.category) ?? "Tool",
-  haystack: [tool.name, tool.summary, tool.category, ...tool.keywords].join(" ").toLowerCase(),
-  featured: Boolean(tool.featured),
-}));
+const index = [
+  ...tools.map((tool) => ({
+    href: tool.route,
+    name: tool.name,
+    summary: tool.summary,
+    category: categoryNames.get(tool.category) ?? "Tool",
+    haystack: [tool.name, tool.summary, tool.category, ...tool.keywords].join(" ").toLowerCase(),
+    featured: Boolean(tool.featured),
+  })),
+  // Guides are searchable alongside tools; the palette links straight to them.
+  ...guides.map((guide) => ({
+    href: `/guides/${guide.slug}/`,
+    name: guide.title,
+    summary: guide.description.length > 130 ? `${guide.description.slice(0, 127)}…` : guide.description,
+    category: "Guide",
+    haystack: [guide.title, guide.description, "guide how to explained"].join(" ").toLowerCase(),
+    featured: false,
+  })),
+];
 ---
 
 <div id="command-palette" data-palette-root hidden>
@@ -248,6 +260,40 @@ const index = tools.map((tool) => ({
         .map((action) => ({ kind: "action" as const, action }));
     };
 
+    /** True when the token matches the text exactly or with one edit (typo tolerance). */
+    const withinOneEdit = (a: string, b: string): boolean => {
+      if (Math.abs(a.length - b.length) > 1) return false;
+      let i = 0;
+      let j = 0;
+      let edits = 0;
+      while (i < a.length && j < b.length) {
+        if (a[i] === b[j]) {
+          i += 1;
+          j += 1;
+          continue;
+      }
+        edits += 1;
+        if (edits > 1) return false;
+        if (a.length > b.length) i += 1;
+        else if (a.length < b.length) j += 1;
+        else {
+          i += 1;
+          j += 1;
+        }
+      }
+      edits += a.length - i + (b.length - j);
+      return edits <= 1;
+    };
+
+    /** Exact substring first; short typos fall back to a one-edit word match. */
+    const fuzzyToken = (token: string, haystack: string): boolean => {
+      if (haystack.includes(token)) return true;
+      if (token.length < 4) return false;
+      return haystack
+        .split(/[^a-z0-9]+/)
+        .some((word) => word.length >= 3 && withinOneEdit(token, word));
+    };
+
     const computeMatches = (query: string): { results: PaletteItem[]; emptyHeading: string } => {
       if (!query) {
         const recents = getRecentHrefs()
@@ -267,7 +313,7 @@ const index = tools.map((tool) => ({
 
       const tokens = query.split(/\s+/).filter(Boolean);
       const scored = entries
-        .filter((entry) => tokens.every((token) => entry.haystack.includes(token)))
+        .filter((entry) => tokens.every((token) => fuzzyToken(token, entry.haystack)))
         .map((entry) => {
           const name = entry.name.toLowerCase();
           let score = 4;
@@ -275,6 +321,8 @@ const index = tools.map((tool) => ({
           else if (name.includes(query)) score = 1;
           else if (tokens.every((token) => name.includes(token))) score = 2;
           else if (entry.category.toLowerCase().includes(query)) score = 3;
+          // Fuzzy-only hits (a typo away) rank below exact keyword matches.
+          else if (!tokens.every((token) => entry.haystack.includes(token))) score = 5;
           return { entry, score };
         })
         .sort((a, b) => a.score - b.score);

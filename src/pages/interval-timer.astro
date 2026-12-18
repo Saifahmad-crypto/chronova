@@ -95,6 +95,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     type IntervalSegment,
   } from "../lib/interval-timer";
   import { byId, pad2, setText } from "../lib/tool-ui";
+  import { bindTimerKeys } from "../lib/timer-keys";
 
   const prepInput = byId<HTMLInputElement>("it-prep");
   const workInput = byId<HTMLInputElement>("it-work");
@@ -254,6 +255,14 @@ import ToolLayout from "@/components/ToolLayout.astro";
   });
 
   resetBtn?.addEventListener("click", rebuild);
+
+  bindTimerKeys(
+    {
+      toggle: () => (running ? pauseBtn?.click() : startBtn?.click()),
+      reset: () => resetBtn?.click(),
+    },
+    undefined,
+  );
 
   document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((button) => {
     button.addEventListener("click", () => {

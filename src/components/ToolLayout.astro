@@ -91,6 +91,21 @@ const jsonLd = [
       { "@type": "ListItem", position: 3, name: tool.name, item: url },
     ],
   },
+  ...(howTo.length > 0
+    ? [
+        {
+          "@context": "https://schema.org",
+          "@type": "HowTo",
+          name: `How to use ${tool.name}`,
+          description: seoDescription,
+          step: howTo.map((text, index) => ({
+            "@type": "HowToStep",
+            name: `Step ${index + 1}`,
+            text,
+          })),
+        },
+      ]
+    : []),
 ];
 ---
 

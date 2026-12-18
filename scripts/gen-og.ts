@@ -1,7 +1,8 @@
 /**
- * Generates Open Graph images for every tool that doesn't have one yet.
- * Renders the shared template with the tool's icon/title/summary and takes a
- * headless Chrome screenshot (1200×630).
+ * Generates Open Graph images for every tool, guide and category that
+ * doesn't have one yet, plus the homepage card. Renders the shared template
+ * with the icon/title/summary and takes a headless Chrome screenshot
+ * (1200×630).
  *
  * Usage:  node scripts/gen-og.ts          (only missing images)
  *         node scripts/gen-og.ts --all    (regenerate everything)
@@ -13,6 +14,8 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tools } from "../src/data/tools.ts";
+import { guides } from "../src/data/guides.ts";
+import { categories } from "../src/data/categories.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const templatePath = join(root, "templates", "og.html");
@@ -79,28 +82,58 @@ function main() {
     console.error(`Chrome not found: ${chromePath} (set CHROME_PATH)`);
     process.exit(1);
   }
-  mkdirSync(outDir, { recursive: true });
-
   const template = readFileSync(templatePath, "utf8");
   const skipExisting = !regenerateAll;
   let generated = 0;
   let skipped = 0;
 
-  for (const tool of tools) {
-    const outPath = join(outDir, `${tool.slug}.png`);
-    if (skipExisting && existsSync(outPath)) {
+  type OgItem = { slug: string; name: string; summary: string; icon: string; outPath: string };
+
+  const items: OgItem[] = [
+    ...tools.map((tool) => ({
+      slug: tool.slug,
+      name: tool.name,
+      summary: tool.summary,
+      icon: ICONS[tool.icon] ?? ICONS.clock,
+      outPath: join(outDir, `${tool.slug}.png`),
+    })),
+    ...guides.map((guide) => ({
+      slug: `guide-${guide.slug}`,
+      name: guide.title,
+      summary: guide.description,
+      icon: ICONS.sparkles,
+      outPath: join(root, "public", "og", "guides", `${guide.slug}.png`),
+    })),
+    ...categories.map((category) => ({
+      slug: `category-${category.slug}`,
+      name: category.name,
+      summary: category.description,
+      icon: ICONS[category.icon] ?? ICONS.clock,
+      outPath: join(root, "public", "og", "categories", `${category.slug}.png`),
+    })),
+    {
+      slug: "home",
+      name: "Chronova",
+      summary: "72 time and date tools — clocks, timers, date math and planners. All local, private and free.",
+      icon: ICONS.clock,
+      outPath: join(root, "public", "og", "home.png"),
+    },
+  ];
+
+  for (const item of items) {
+    if (skipExisting && existsSync(item.outPath)) {
       skipped += 1;
       continue;
     }
+    mkdirSync(dirname(item.outPath), { recursive: true });
 
-    const icon = ICONS[tool.icon] ?? ICONS.clock;
     const html = template
-      .replace("{{ICON}}", icon)
-      .replace("{{TITLE_STYLE}}", titleStyle(tool.name))
-      .replace("{{TITLE}}", tool.name)
-      .replace("{{SUB}}", trimSummary(tool.summary).replace(/&/g, "&amp;").replace(/</g, "&lt;"));
+      .replace("{{ICON}}", item.icon)
+      .replace("{{TITLE_STYLE}}", titleStyle(item.name))
+      .replace("{{TITLE}}", item.name)
+      .replace("{{SUB}}", trimSummary(item.summary).replace(/&/g, "&amp;").replace(/</g, "&lt;"));
 
-    const htmlPath = join(outDir, `${tool.slug}.html`);
+    const htmlPath = join(dirname(item.outPath), `${item.slug}.html`);
     writeFileSync(htmlPath, html, "utf8");
     try {
       execFileSync(
@@ -111,13 +144,13 @@ function main() {
           "--hide-scrollbars",
           "--force-device-scale-factor=1",
           "--window-size=1200,630",
-          `--screenshot=${outPath}`,
+          `--screenshot=${item.outPath}`,
           `file:///${htmlPath.replace(/\\/g, "/")}`,
         ],
         { stdio: "ignore", timeout: 30_000 },
       );
     } catch (error) {
-      console.error(`FAIL ${tool.slug}: ${String(error)}`);
+      console.error(`FAIL ${item.slug}: ${String(error)}`);
       continue;
     } finally {
       // The intermediate HTML isn't needed in the repo output.
@@ -128,11 +161,11 @@ function main() {
       }
     }
 
-    if (existsSync(outPath)) {
+    if (existsSync(item.outPath)) {
       generated += 1;
-      console.log(`ok   ${tool.slug}.png`);
+      console.log(`ok   ${item.slug}.png`);
     } else {
-      console.error(`FAIL ${tool.slug}.png (no output)`);
+      console.error(`FAIL ${item.slug}.png (no output)`);
     }
   }
 

@@ -104,6 +104,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
   import { announce, basePageTitle, byId, pad2, playAlarm, showToast } from "../lib/tool-ui";
   import { notifyUser } from "../lib/tool-ui";
   import { loadToolState, saveToolState } from "../lib/prefs";
+  import { bindTimerKeys } from "../lib/timer-keys";
 
   type PomoMode = "focus" | "short" | "long";
   type PomoState = "idle" | "running" | "paused";
@@ -323,6 +324,14 @@ import ToolLayout from "@/components/ToolLayout.astro";
     announce("Pomodoro timer reset");
     showToast("Pomodoro timer reset");
   });
+
+  bindTimerKeys(
+    {
+      toggle: () => toggleBtn?.click(),
+      reset: () => resetBtn?.click(),
+    },
+    undefined,
+  );
 
   modeButtons.forEach((button) => {
     button.addEventListener("click", () => {

@@ -1,0 +1,142 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="expiry-date-calculator"
+  seoTitle="Expiry Date Calculator — Warranty, Lease & Subscription End Dates"
+  seoDescription="Add days, weeks, months or years to a start date to find the expiry date, with days remaining and a progress bar. For warranties, leases and subscriptions."
+  intro="Warranty about to run out? Lease ending? Subscription renewing soon? Enter the start date and the period — days, weeks, months or years — and get the exact expiry date, how many days are left, and how far through the period you are."
+  howTo={[
+    "Enter the start date (purchase, lease begin or billing date).",
+    "Enter the period length and unit — months for most warranties.",
+    "Read the expiry date, days remaining and progress at a glance.",
+  ]}
+  faqs={[
+    {
+      question: "How are month lengths handled?",
+      answer: "Calendar months are added with end-of-month clamping: 31 January + 1 month = 28/29 February, never an overflow into the next month.",
+    },
+    {
+      question: "Does the expiry day count as still valid?",
+      answer: "The tool treats the expiry date as the last day — days remaining includes today when the expiry is today. Check your contract: some count inclusive, some exclusive.",
+    },
+    {
+      question: "Can I use it for trials and subscriptions?",
+      answer: "Yes — a 7-day trial from today gives the trial-end date, and a monthly subscription shows when the next charge lands.",
+    },
+  ]}
+  related={["date-calculator", "date-reminder", "anniversary-countdown"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="ex-start" class="field-label">Start date</label>
+        <input id="ex-start" type="date" class="input" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="ex-amount" class="field-label">Period</label>
+          <input id="ex-amount" type="number" class="input tabular-nums" min="1" max="9999" value="12" />
+        </div>
+        <div>
+          <label for="ex-unit" class="field-label">Unit</label>
+          <select id="ex-unit" class="input">
+            <option value="days">Days</option>
+            <option value="weeks">Weeks</option>
+            <option value="months" selected>Months</option>
+            <option value="years">Years</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-box mt-4">
+      <p class="result-label">Expires on</p>
+      <p id="ex-date" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">—</p>
+      <p id="ex-lead" class="mt-2 text-sm text-ink-secondary">Enter a start date and period above.</p>
+    </div>
+
+    <div class="mt-4 grid gap-3 sm:grid-cols-3">
+      <div class="result-stat">
+        <p class="result-label">Days remaining</p>
+        <p id="ex-days" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Total period</p>
+        <p id="ex-total" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Elapsed</p>
+        <p id="ex-elapsed" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+      </div>
+    </div>
+
+    <div class="mt-4" aria-hidden="true">
+      <div class="h-2 w-full overflow-hidden rounded-full bg-surface-2">
+        <div id="ex-bar" class="h-full w-0 rounded-full bg-accent transition-[width] duration-300 ease-out"></div>
+      </div>
+    </div>
+  </div>
+</ToolLayout>
+
+<script>
+  import { computeExpiry, formatDaysRemaining, type PeriodUnit } from "../lib/expiry";
+  import { byId, localISODate, setText } from "../lib/tool-ui";
+
+  const startInput = byId<HTMLInputElement>("ex-start");
+  const amountInput = byId<HTMLInputElement>("ex-amount");
+  const unitSelect = byId<HTMLSelectElement>("ex-unit");
+
+  if (startInput && !startInput.value) startInput.value = localISODate();
+
+  function parseDate(value: string): { year: number; month: number; day: number } | null {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+    const [y, m, d] = value.split("-").map(Number);
+    return { year: y, month: m, day: d };
+  }
+
+  function update(): void {
+    const start = parseDate(startInput?.value ?? "");
+    const amount = Number(amountInput?.value ?? 0);
+    const unit = (unitSelect?.value ?? "months") as PeriodUnit;
+    if (!start || !Number.isFinite(amount) || amount <= 0) {
+      setText(byId("ex-date"), "—");
+      setText(byId("ex-lead"), "Enter a start date and a positive period.");
+      setText(byId("ex-days"), "—");
+      setText(byId("ex-total"), "—");
+      setText(byId("ex-elapsed"), "—");
+      const bar = byId("ex-bar");
+      if (bar) bar.style.width = "0%";
+      return;
+    }
+
+    const now = new Date();
+    const today = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+    const result = computeExpiry(start, amount, unit, today);
+
+    const expiryText = new Date(result.expiry.year, result.expiry.month - 1, result.expiry.day).toLocaleDateString(undefined, {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    setText(byId("ex-date"), expiryText);
+    setText(
+      byId("ex-lead"),
+      result.active
+        ? `${formatDaysRemaining(result.daysRemaining)} — ${amount} ${unit} from the start date.`
+        : `Expired ${formatDaysRemaining(result.daysRemaining)} — ${amount} ${unit} from the start date.`,
+    );
+    setText(byId("ex-days"), result.active ? String(result.daysRemaining) : `0`);
+    setText(byId("ex-total"), `${result.totalDays} d`);
+    setText(byId("ex-elapsed"), `${Math.round(result.elapsedFraction * 100)}%`);
+    const bar = byId("ex-bar");
+    if (bar) bar.style.width = `${Math.round(result.elapsedFraction * 100)}%`;
+  }
+
+  startInput?.addEventListener("input", update);
+  amountInput?.addEventListener("input", update);
+  unitSelect?.addEventListener("change", update);
+  update();
+</script>

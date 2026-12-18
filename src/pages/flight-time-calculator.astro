@@ -1,0 +1,168 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="flight-time-calculator"
+  seoTitle="Flight Time Calculator — Arrival Time in Any Timezone"
+  seoDescription="Enter departure time, flight duration and destination timezone to get the exact arrival time, day shift and local offsets. Daylight saving handled."
+  intro="Flying soon? Enter your departure date and time, the flight duration, and both timezones — the calculator gives the arrival time in the destination's local time, whether you land the same day or the next, and both UTC offsets."
+  howTo={[
+    "Set the departure date, local time and origin timezone.",
+    "Enter the flight duration in hours and minutes.",
+    "Pick the destination timezone and read the arrival time.",
+  ]}
+  faqs={[
+    {
+      question: "Does this handle daylight saving?",
+      answer: "Yes — both zones use full IANA timezone rules, so a flight that crosses a DST change lands at the right local time.",
+    },
+    {
+      question: "What is the day shift?",
+      answer: "+1 means you land the next calendar day (a late-evening departure heading east), −1 means you land the previous day (crossing the date line westbound).",
+    },
+    {
+      question: "Does duration include layovers?",
+      answer: "Yes — enter total elapsed time gate to gate, including any layover, and the arrival instant will be correct.",
+    },
+  ]}
+  related={["timezone-converter", "time-difference", "meeting-planner"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="ft-date" class="field-label">Departure date</label>
+        <input id="ft-date" type="date" class="input" />
+      </div>
+      <div>
+        <label for="ft-time" class="field-label">Departure time (local)</label>
+        <input id="ft-time" type="time" class="input" value="22:00" />
+      </div>
+      <div>
+        <label for="ft-origin" class="field-label">Origin timezone</label>
+        <select id="ft-origin" class="input"></select>
+      </div>
+      <div>
+        <label for="ft-dest" class="field-label">Destination timezone</label>
+        <select id="ft-dest" class="input"></select>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label for="ft-hours" class="field-label">Duration hours</label>
+          <input id="ft-hours" type="number" class="input tabular-nums" min="0" max="48" value="8" />
+        </div>
+        <div>
+          <label for="ft-mins" class="field-label">Minutes</label>
+          <input id="ft-mins" type="number" class="input tabular-nums" min="0" max="59" value="30" />
+        </div>
+      </div>
+    </div>
+
+    <div class="result-box mt-4">
+      <p class="result-label">Arrives at (destination local time)</p>
+      <p id="ft-out" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">—</p>
+      <p id="ft-lead" class="mt-2 text-sm text-ink-secondary">Fill in the details above.</p>
+    </div>
+
+    <div class="mt-4 grid gap-3 sm:grid-cols-3">
+      <div class="result-stat">
+        <p class="result-label">Arrival date</p>
+        <p id="ft-arr-date" class="mt-1 text-lg font-semibold text-ink">—</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Day shift</p>
+        <p id="ft-shift" class="mt-1 text-lg font-semibold text-ink tabular-nums">—</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Destination offset</p>
+        <p id="ft-offset" class="mt-1 text-lg font-semibold text-ink tabular-nums">—</p>
+      </div>
+    </div>
+  </div>
+</ToolLayout>
+
+<script>
+  import { computeArrival, formatFlightDuration } from "../lib/flight";
+  import { formatOffsetLabel, getLocalTimeZone, getTimeZones, isValidTimeZone } from "../lib/timezone";
+  import { byId, localISODate, setText } from "../lib/tool-ui";
+
+  const dateInput = byId<HTMLInputElement>("ft-date");
+  const timeInput = byId<HTMLInputElement>("ft-time");
+  const originSelect = byId<HTMLSelectElement>("ft-origin");
+  const destSelect = byId<HTMLSelectElement>("ft-dest");
+  const hoursInput = byId<HTMLInputElement>("ft-hours");
+  const minsInput = byId<HTMLInputElement>("ft-mins");
+
+  const zones = getTimeZones();
+  const local = getLocalTimeZone();
+
+  function fillZones(select: HTMLSelectElement | null, fallback: string): void {
+    if (!select) return;
+    select.replaceChildren();
+    for (const zone of zones) {
+      const option = document.createElement("option");
+      option.value = zone;
+      option.textContent = zone.replaceAll("_", " ");
+      if (zone === fallback) option.selected = true;
+      select.append(option);
+    }
+  }
+  fillZones(originSelect, local);
+  fillZones(destSelect, "Europe/London");
+
+  if (dateInput && !dateInput.value) dateInput.value = localISODate();
+
+  function update(): void {
+    const value = dateInput?.value ?? "";
+    const time = timeInput?.value ?? "";
+    const origin = originSelect?.value ?? "";
+    const dest = destSelect?.value ?? "";
+    const hours = Number(hoursInput?.value ?? 0);
+    const mins = Number(minsInput?.value ?? 0);
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !/^\d{2}:\d{2}$/.test(time)) {
+      setText(byId("ft-out"), "—");
+      setText(byId("ft-lead"), "Enter a valid departure date and time.");
+      return;
+    }
+    if (!isValidTimeZone(origin) || !isValidTimeZone(dest)) return;
+    const duration = hours * 60 + mins;
+    const [y, m, d] = value.split("-").map(Number);
+    const [hh, mm] = time.split(":").map(Number);
+
+    const result = computeArrival({ year: y, month: m, day: d, hour: hh, minute: mm }, origin, dest, duration);
+    if (!result) {
+      setText(byId("ft-out"), "—");
+      setText(byId("ft-lead"), "That departure time doesn't exist in the origin timezone (DST jump). Try a different time.");
+      return;
+    }
+
+    const h12 = result.arrival.hour % 12 === 0 ? 12 : result.arrival.hour % 12;
+    const suffix = result.arrival.hour >= 12 ? "PM" : "AM";
+    const arrivalText = `${h12}:${String(result.arrival.minute).padStart(2, "0")} ${suffix}`;
+    setText(byId("ft-out"), arrivalText);
+    setText(
+      byId("ft-lead"),
+      `${formatFlightDuration(duration)} flight from ${origin.replaceAll("_", " ")} to ${dest.replaceAll("_", " ")}.`,
+    );
+    setText(
+      byId("ft-arr-date"),
+      new Date(Date.UTC(result.arrival.year, result.arrival.month - 1, result.arrival.day)).toLocaleDateString(undefined, {
+        weekday: "short",
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      }),
+    );
+    setText(
+      byId("ft-shift"),
+      result.dayShift === 0 ? "Same day" : result.dayShift > 0 ? `+${result.dayShift} day` : `${result.dayShift} day`,
+    );
+    setText(byId("ft-offset"), formatOffsetLabel(result.arrivalOffsetMinutes));
+  }
+
+  for (const input of [dateInput, timeInput, hoursInput, minsInput]) input?.addEventListener("input", update);
+  for (const select of [originSelect, destSelect]) select?.addEventListener("change", update);
+  update();
+</script>

@@ -141,6 +141,7 @@ const presets = [
 
 <script>
   import { basePageTitle, byId, pad2, pageSignal, playAlarm, showToast } from "../lib/tool-ui";
+  import { bindTimerKeys } from "../lib/timer-keys";
   import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
 
   const STATE_KEY = "chronova.timer.state";
@@ -435,6 +436,14 @@ const presets = [
     beginRunning();
     announce(`Timer started for ${formatRemaining(totalMs)}`);
   });
+
+  bindTimerKeys(
+    {
+      toggle: () => toggleBtn?.click(),
+      reset: () => resetBtn?.click(),
+    },
+    pageAbort,
+  );
 
   function resetTimer(): void {
     stopInterval();

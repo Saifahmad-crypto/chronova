@@ -1,0 +1,136 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="time-calculator"
+  seoTitle="Time Calculator — Add, Subtract & Difference Between Times"
+  seoDescription="Add or subtract a duration from a time, or find the difference between two times — 9:00 to 17:30 in hours. Handles midnight rollover."
+  intro="Clock arithmetic without the headaches: add 45 minutes to 2:30 PM, subtract an hour, or find how long between 9:00 and 17:30. Day rollover, AM/PM parsing and midnight crossings are all handled."
+  howTo={[
+    "Choose an operation — add, subtract or difference.",
+    "Enter the times (24h like 14:30, or 12h like 2:30 PM).",
+    "Read the result with its day shift when it crosses midnight.",
+  ]}
+  faqs={[
+    {
+      question: "How do I enter afternoon times?",
+      answer: "Either 24-hour format (14:30) or 12-hour with a suffix (2:30 PM). Both work in every field.",
+    },
+    {
+      question: "What does the day shift mean?",
+      answer: "When a result rolls past midnight it shows +1 day (e.g. 11:00 PM + 2h = 1:00 AM next day). The difference mode flags crossings like 23:00 → 01:00 as +2h rather than −22h.",
+    },
+    {
+      question: "Can I enter plain hours?",
+      answer: "Yes — in the duration fields, 1.5 means 1h 30m and 90 means 90 minutes (or use 1:30 for h:mm).",
+    },
+  ]}
+  related={["decimal-hours-converter", "timesheet-calculator", "date-calculator"]}
+>
+  <div class="panel">
+    <div class="flex flex-wrap gap-2" role="tablist" aria-label="Operation">
+      <button type="button" id="tc-tab-add" role="tab" aria-selected="true" class="btn-primary text-sm">Add time</button>
+      <button type="button" id="tc-tab-sub" role="tab" aria-selected="false" class="btn-secondary text-sm">Subtract</button>
+      <button type="button" id="tc-tab-diff" role="tab" aria-selected="false" class="btn-secondary text-sm">Difference</button>
+    </div>
+
+    <div class="mt-5 grid gap-4 sm:grid-cols-2">
+      <div id="tc-field-a">
+        <label for="tc-a" class="field-label" id="tc-label-a">Time</label>
+        <input id="tc-a" type="text" class="input font-mono" placeholder="2:30 PM or 14:30" />
+      </div>
+      <div id="tc-field-b">
+        <label for="tc-b" class="field-label" id="tc-label-b">Duration to add</label>
+        <input id="tc-b" type="text" class="input font-mono" placeholder="45, 1:30 or 1.5" />
+      </div>
+    </div>
+
+    <div class="result-box mt-4">
+      <p class="result-label" id="tc-result-label">Result</p>
+      <p id="tc-out" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-4xl">—</p>
+      <p id="tc-lead" class="mt-2 text-sm text-ink-secondary">Enter values above.</p>
+    </div>
+  </div>
+</ToolLayout>
+
+<script>
+  import { addTime, diffTimes, formatDurationLong, formatMinutes, parseDuration, parseTimeOfDay, subtractTime } from "../lib/time-calc";
+  import { byId, setText } from "../lib/tool-ui";
+
+  type Mode = "add" | "sub" | "diff";
+  let mode: Mode = "add";
+
+  const tabs: Record<Mode, HTMLButtonElement | null> = {
+    add: byId<HTMLButtonElement>("tc-tab-add"),
+    sub: byId<HTMLButtonElement>("tc-tab-sub"),
+    diff: byId<HTMLButtonElement>("tc-tab-diff"),
+  };
+  const inputA = byId<HTMLInputElement>("tc-a");
+  const inputB = byId<HTMLInputElement>("tc-b");
+  const labelA = byId("tc-label-a");
+  const labelB = byId("tc-label-b");
+  const resultLabel = byId("tc-result-label");
+
+  function setMode(next: Mode): void {
+    mode = next;
+    for (const [key, button] of Object.entries(tabs)) {
+      if (!button) continue;
+      const active = key === mode;
+      button.setAttribute("aria-selected", String(active));
+      button.classList.toggle("btn-primary", active);
+      button.classList.toggle("btn-secondary", !active);
+    }
+    if (labelA) labelA.textContent = mode === "diff" ? "From time" : "Time";
+    if (labelB) labelB.textContent = mode === "diff" ? "To time" : mode === "add" ? "Duration to add" : "Duration to subtract";
+    if (inputB) inputB.placeholder = mode === "diff" ? "5:30 PM or 17:30" : "45, 1:30 or 1.5";
+    if (resultLabel) resultLabel.textContent = mode === "diff" ? "Difference" : "Result";
+    update();
+  }
+
+  function update(): void {
+    const rawA = inputA?.value ?? "";
+    const rawB = inputB?.value ?? "";
+    const a = parseTimeOfDay(rawA);
+    if (a === null) {
+      setText(byId("tc-out"), "—");
+      setText(byId("tc-lead"), "Enter a time like 14:30 or 2:30 PM.");
+      return;
+    }
+
+    if (mode === "diff") {
+      const b = parseTimeOfDay(rawB);
+      if (b === null) {
+        setText(byId("tc-out"), "—");
+        setText(byId("tc-lead"), "Enter both times to find the difference.");
+        return;
+      }
+      const diff = diffTimes(a, b);
+      setText(byId("tc-out"), formatMinutes(diff.absMinutes));
+      setText(
+        byId("tc-lead"),
+        `${formatDurationLong(diff.absMinutes)} between the two times${diff.crossesMidnight ? " (crosses midnight)" : ""}. Signed: ${diff.minutes >= 0 ? "+" : "−"}${formatMinutes(Math.abs(diff.minutes))}.`,
+      );
+      return;
+    }
+
+    const duration = parseDuration(rawB);
+    if (duration === null) {
+      setText(byId("tc-out"), "—");
+      setText(byId("tc-lead"), "Enter a duration like 45, 1:30 or 1.5.");
+      return;
+    }
+    const result = mode === "add" ? addTime(a, duration) : subtractTime(a, duration);
+    const shiftText =
+      result.dayShift === 0 ? "same day" : result.dayShift > 0 ? `+${result.dayShift} day${result.dayShift === 1 ? "" : "s"}` : `${result.dayShift} days`;
+    setText(byId("tc-out"), result.label);
+    setText(byId("tc-lead"), `${formatMinutes(Math.abs(duration))} ${mode === "add" ? "added to" : "subtracted from"} the time — ${shiftText}.`);
+  }
+
+  tabs.add?.addEventListener("click", () => setMode("add"));
+  tabs.sub?.addEventListener("click", () => setMode("sub"));
+  tabs.diff?.addEventListener("click", () => setMode("diff"));
+  inputA?.addEventListener("input", update);
+  inputB?.addEventListener("input", update);
+  setMode("add");
+</script>

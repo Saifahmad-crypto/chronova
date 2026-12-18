@@ -1,0 +1,349 @@
+import { chromium } from "playwright-core";
+import { existsSync } from "node:fs";
+
+const BASE = process.env.AUDIT_BASE ?? "http://localhost:4321";
+
+// Prefer an explicit browser, then common system installs, then Playwright's own.
+function findChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const candidates = [
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ];
+  return candidates.find((path) => existsSync(path));
+}
+
+let passed = 0;
+let failed = 0;
+const failures = [];
+
+function check(name, ok, detail = "") {
+  if (ok) {
+    passed += 1;
+  } else {
+    failed += 1;
+    failures.push(`${name}${detail ? ` — ${detail}` : ""}`);
+    console.log(`FAIL: ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+
+const chromePath = findChrome();
+const browser = await chromium.launch(chromePath ? { executablePath: chromePath, headless: true } : { headless: true });
+const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+
+// Collect all tool routes from the tools index page.
+await page.goto(`${BASE}/tools/`, { waitUntil: "networkidle" });
+const toolHrefs = await page.$$eval('a[href^="/"]', (links) =>
+  [...new Set(links.map((a) => a.getAttribute("href")))].filter((h) => h && h !== "/"),
+);
+console.log(`Discovered ${toolHrefs.length} internal links from /tools/`);
+
+const routes = ["/", ...toolHrefs, "/guides/", "/offline/", "/about/", "/contact/", "/privacy/"];
+
+// 1. Every route returns 200 and renders an h1.
+for (const route of routes) {
+  const response = await page.goto(BASE + route, { waitUntil: "domcontentloaded" });
+  check(`GET ${route}`, response && response.status() === 200, `status ${response?.status()}`);
+  const h1 = await page.$("h1");
+  check(`h1 on ${route}`, Boolean(h1));
+}
+
+// 2. Tool count expectation.
+await page.goto(`${BASE}/tools/`, { waitUntil: "networkidle" });
+const toolCards = await page.$$eval('a[href$="/"]', (links) =>
+  links.filter((a) => /\/[a-z0-9-]+\/$/.test(a.getAttribute("href") ?? "") && !/\/(tools|guides|categories)\//.test(a.getAttribute("href") ?? "")).length,
+);
+console.log(`Tool cards on /tools/: ${toolCards}`);
+
+// 3. New tools exist with proper SEO.
+for (const route of [
+  "/shift-planner/",
+  "/fasting-tracker/",
+  "/interval-timer/",
+  "/daily-planner/",
+  "/recurring-date-calculator/",
+  "/bell-schedule-generator/",
+  "/retirement-calculator/",
+  "/payment-due-date-calculator/",
+  "/random-date-generator/",
+  "/work-hours-converter/",
+  "/decimal-hours-converter/",
+  "/sunrise-sunset-calculator/",
+  "/alarm-clock/",
+  "/ics-event-generator/",
+  "/moon-phase-calculator/",
+  "/expiry-date-calculator/",
+  "/flight-time-calculator/",
+  "/time-calculator/",
+  "/habit-streak-counter/",
+  "/season-calculator/",
+  "/pto-calculator/",
+  "/weekly-planner/",
+]) {
+  await page.goto(BASE + route, { waitUntil: "networkidle" });
+  const title = await page.title();
+  check(`title on ${route}`, title.length > 10, title);
+  const desc = await page.$eval('meta[name="description"]', (m) => m.content).catch(() => "");
+  check(`meta description on ${route}`, desc.length > 40, desc.slice(0, 60));
+  const og = await page.$eval('meta[property="og:image"]', (m) => m.content).catch(() => "");
+  check(`og:image on ${route}`, og.includes("/og/"), og);
+  const jsonLd = await page.$$('script[type="application/ld+json"]');
+  check(`jsonld on ${route}`, jsonLd.length > 0);
+}
+
+// 4. Interaction smoke tests on new tools.
+await page.goto(`${BASE}/shift-planner/`, { waitUntil: "networkidle" });
+await page.click("#sp-generate");
+const outputHidden = await page.$eval("#sp-output", (el) => el.hidden);
+check("shift-planner generates roster", outputHidden === false);
+const rowCount = await page.$$eval("#sp-table-body tr", (rows) => rows.length);
+check("shift-planner renders 4 employee rows", rowCount === 4, `got ${rowCount}`);
+const summaryCards = await page.$$eval("#sp-summary > div", (cards) => cards.length);
+check("shift-planner renders summary cards", summaryCards === 4, `got ${summaryCards}`);
+
+await page.goto(`${BASE}/fasting-tracker/`, { waitUntil: "networkidle" });
+await page.click("#ft-start");
+const endVisible = await page.$eval("#ft-end", (el) => !el.hidden);
+check("fasting-tracker start shows end button", endVisible);
+const statusText = await page.$eval("#ft-timer-status", (el) => el.textContent);
+check("fasting-tracker shows in-progress status", (statusText ?? "").includes("progress"), statusText ?? "");
+await page.click("#ft-end");
+const startBack = await page.$eval("#ft-start", (el) => !el.hidden);
+check("fasting-tracker end returns to start", startBack);
+
+// New batch: daily planner adds a block with overlap detection.
+await page.goto(`${BASE}/daily-planner/`, { waitUntil: "networkidle" });
+await page.fill("#dp-title", "Deep work");
+await page.fill("#dp-start", "09:00");
+await page.fill("#dp-end", "10:30");
+await page.click("#dp-add");
+const blockCount = await page.$$eval("#dp-list li", (items) => items.length);
+check("daily-planner adds a block", blockCount === 1, `got ${blockCount}`);
+const statsText = await page.$eval("#dp-stats", (el) => el.textContent ?? "");
+check("daily-planner shows planned total", statsText.includes("1h 30m"), statsText);
+
+// Work hours converter updates live.
+await page.goto(`${BASE}/work-hours-converter/`, { waitUntil: "networkidle" });
+await page.fill("#wh-weekly", "25");
+const fteText = await page.$eval("#wh-fte", (el) => el.textContent ?? "");
+check("work-hours converter computes FTE", fteText.includes("63"), fteText);
+
+// Recurring date finder returns a real date.
+await page.goto(`${BASE}/recurring-date-calculator/`, { waitUntil: "networkidle" });
+const foundDate = await page.$eval("#rd-out", (el) => el.textContent ?? "");
+check("recurring-date finds a date", /\d{4}/.test(foundDate), foundDate);
+
+// Decimal hours converts 7.5 → 7:30.
+await page.goto(`${BASE}/decimal-hours-converter/`, { waitUntil: "networkidle" });
+await page.fill("#dh-input", "7.5");
+const converted = await page.$eval("#dh-out", (el) => el.textContent ?? "");
+check("decimal-hours converts", converted.includes("7:30"), converted);
+
+// 5. Header preferences: new appearance controls work.
+await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+await page.click("[data-prefs-toggle]");
+const accentBtn = await page.$('[data-pref-accent="violet"]');
+check("prefs panel has accent swatches", Boolean(accentBtn));
+if (accentBtn) {
+  await accentBtn.click();
+  const accent = await page.$eval("html", (el) => el.dataset.accent);
+  check("accent violet applies to <html>", accent === "violet", String(accent));
+}
+const fontBtn = await page.$('[data-pref-font="lg"]');
+check("prefs panel has font size control", Boolean(fontBtn));
+if (fontBtn) {
+  await fontBtn.click();
+  const size = await page.$eval("html", (el) => el.dataset.fontSize);
+  check("font size lg applies", size === "lg", String(size));
+}
+const contrastToggle = await page.$("[data-pref-contrast]");
+check("prefs panel has high contrast toggle", Boolean(contrastToggle));
+if (contrastToggle) {
+  await contrastToggle.check();
+  const on = await page.$eval("html", (el) => el.classList.contains("contrast-high"));
+  check("high contrast applies", on === true);
+  await contrastToggle.uncheck();
+}
+const motionToggle = await page.$("[data-pref-motion]");
+check("prefs panel has reduce-motion toggle", Boolean(motionToggle));
+if (motionToggle) {
+  await motionToggle.check();
+  const on = await page.$eval("html", (el) => el.classList.contains("reduce-motion"));
+  check("reduce motion applies", on === true);
+  await motionToggle.uncheck();
+}
+const usageSection = await page.$("[data-usage-list]");
+check("prefs panel has usage stats", Boolean(usageSection));
+// Reset prefs back to defaults.
+await page.evaluate(() => {
+  const prefs = JSON.parse(localStorage.getItem("chronova-prefs") ?? "{}");
+  prefs.accent = "default";
+  prefs.fontSize = "md";
+  prefs.highContrast = false;
+  prefs.reduceMotion = false;
+  localStorage.setItem("chronova-prefs", JSON.stringify(prefs));
+});
+
+// 6. Onboarding card appears on first visit and persists dismissal.
+const fresh = await browser.newPage();
+await fresh.goto(BASE, { waitUntil: "networkidle" });
+const onboard = await fresh.$("[role='dialog'][aria-label='Welcome to Chronova']");
+check("onboarding card shows on first visit", Boolean(onboard));
+if (onboard) {
+  await fresh.click("[data-onboard-start]");
+  const gone = await fresh.$("[role='dialog'][aria-label='Welcome to Chronova']");
+  check("onboarding dismisses", gone === null);
+  await fresh.reload({ waitUntil: "networkidle" });
+  const again = await fresh.$("[role='dialog'][aria-label='Welcome to Chronova']");
+  check("onboarding stays dismissed", again === null);
+}
+await fresh.close();
+
+// 7. Theme toggle still works.
+await page.goto(BASE, { waitUntil: "networkidle" });
+const before = await page.$eval("html", (el) => el.classList.contains("dark"));
+await page.click("[data-theme-toggle]");
+const after = await page.$eval("html", (el) => el.classList.contains("dark"));
+check("theme toggle flips dark", before !== after);
+await page.click("[data-theme-toggle]");
+
+// 8. Service worker file version.
+const sw = await page.evaluate(async () => (await fetch("/sw.js")).text());
+check("sw cache is v6", sw.includes("chronova-offline-v6"));
+check("sw precaches shift-planner", sw.includes("/shift-planner/"));
+check("sw precaches fasting-tracker", sw.includes("/fasting-tracker/"));
+
+// 9. A11y basics across key routes.
+const a11yRoutes = [
+  "/",
+  "/tools/",
+  "/shift-planner/",
+  "/fasting-tracker/",
+  "/interval-timer/",
+  "/daily-planner/",
+  "/guides/",
+  "/about/",
+  "/contact/",
+];
+for (const route of a11yRoutes) {
+  await page.goto(BASE + route, { waitUntil: "networkidle" });
+  const lang = await page.$eval("html", (el) => el.getAttribute("lang"));
+  check(`lang on ${route}`, Boolean(lang));
+  const imgNoAlt = await page.$$eval("img", (imgs) => imgs.filter((i) => i.getAttribute("alt") === null).length);
+  check(`all img have alt on ${route}`, imgNoAlt === 0, `${imgNoAlt} missing`);
+  const btnNoName = await page.$$eval("button", (btns) =>
+    btns.filter((b) => !(b.textContent?.trim() || b.getAttribute("aria-label") || b.getAttribute("title"))).length,
+  );
+  check(`all buttons named on ${route}`, btnNoName === 0, `${btnNoName} unnamed`);
+  const inputsNoLabel = await page.$$eval("input, select, textarea", (els) =>
+    els.filter((el) => {
+      if (el.getAttribute("aria-label") || el.getAttribute("aria-labelledby")) return false;
+      if (el.id && document.querySelector(`label[for="${el.id}"]`)) return false;
+      if (el.closest("label")) return false;
+      return true;
+    }).length,
+  );
+  check(`all form controls labelled on ${route}`, inputsNoLabel === 0, `${inputsNoLabel} unlabelled`);
+  const h1Count = await page.$$eval("h1", (els) => els.length);
+  check(`exactly one h1 on ${route}`, h1Count === 1, `got ${h1Count}`);
+}
+
+// 10. Contrast check: body text vs background in light + dark.
+const contrastSample = async () =>
+  page.evaluate(() => {
+    const lum = (c) => {
+      const [r, g, b] = c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+      const f = (v) => {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const bg = getComputedStyle(document.body).backgroundColor;
+    const el = document.querySelector("p, li, span");
+    const fg = el ? getComputedStyle(el).color : getComputedStyle(document.body).color;
+    const l1 = lum(fg);
+    const l2 = lum(bg);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  });
+
+await page.goto(BASE, { waitUntil: "networkidle" });
+const lightRatio = await contrastSample();
+check("light mode contrast >= 4.5", lightRatio >= 4.5, lightRatio.toFixed(2));
+await page.evaluate(() => {
+  localStorage.setItem("chronova-theme", "dark");
+});
+await page.reload({ waitUntil: "networkidle" });
+const darkRatio = await contrastSample();
+check("dark mode contrast >= 4.5", darkRatio >= 4.5, darkRatio.toFixed(2));
+await page.evaluate(() => localStorage.setItem("chronova-theme", "light"));
+
+// 10b. Footer mega-links and guide scrollspy TOC.
+await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+const footerCatLinks = await page.$$eval('footer nav[aria-label="Categories"] a', (a) => a.length);
+check("footer has category mega-links", footerCatLinks >= 7, `got ${footerCatLinks}`);
+const footerGuideLinks = await page.$$eval('footer nav[aria-label="Guides"] a', (a) => a.length);
+check("footer has guide links", footerGuideLinks >= 5, `got ${footerGuideLinks}`);
+const footerCollectionLinks = await page.$$eval('footer nav[aria-label="Collections"] a', (a) => a.length);
+check("footer has collection links", footerCollectionLinks >= 3, `got ${footerCollectionLinks}`);
+
+await page.goto(`${BASE}/guides/ist-vs-utc-indian-standard-time/`, { waitUntil: "networkidle" });
+const tocLinks = await page.$$eval("[data-toc-link]", (a) => a.length);
+check("guide page has a sticky TOC", tocLinks >= 3, `got ${tocLinks}`);
+const sectionIds = await page.$$eval("[data-guide-section]", (els) => els.every((el) => Boolean(el.id)));
+check("guide sections have ids for scrollspy", sectionIds);
+
+// 10c. Palette searches guides too; tools expose HowTo JSON-LD.
+await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+await page.keyboard.press("Control+k");
+await page.waitForTimeout(200);
+await page.keyboard.type("pomodoro technique");
+await page.waitForTimeout(250);
+const guideHit = await page.$$eval('[data-palette-list] a[href^="/guides/"]', (a) => a.length);
+check("palette finds guides", guideHit > 0, `got ${guideHit}`);
+await page.keyboard.press("Escape");
+
+await page.goto(`${BASE}/stopwatch/`, { waitUntil: "networkidle" });
+const howToJsonLd = await page.$$eval('script[type="application/ld+json"]', (scripts) =>
+  scripts.some((s) => {
+    try {
+      const parsed = JSON.parse(s.textContent ?? "[]");
+      return Array.isArray(parsed) ? parsed.some((e) => e["@type"] === "HowTo") : parsed["@type"] === "HowTo";
+    } catch {
+      return false;
+    }
+  }),
+);
+check("tool page ships HowTo JSON-LD", howToJsonLd);
+
+// 11. OG images exist for the new tools (served from public/).
+for (const og of [
+  "/og/tools/shift-planner.png",
+  "/og/tools/fasting-tracker.png",
+  "/og/tools/interval-timer.png",
+  "/og/tools/daily-planner.png",
+  "/og/tools/retirement-calculator.png",
+  "/og/tools/bell-schedule-generator.png",
+  "/og/tools/decimal-hours-converter.png",
+  "/og/tools/alarm-clock.png",
+  "/og/tools/weekly-planner.png",
+  "/og/guides/ist-vs-utc-indian-standard-time.png",
+  "/og/categories/date-calculators.png",
+  "/og/home.png",
+]) {
+  const res = await page.goto(BASE + og, { waitUntil: "domcontentloaded" });
+  check(`OG image ${og}`, res && res.status() === 200, `status ${res?.status()}`);
+}
+
+await browser.close();
+
+console.log(`\n${passed} passed, ${failed} failed.`);
+if (failures.length) {
+  console.log("\nFailures:");
+  for (const f of failures) console.log(` - ${f}`);
+}
+process.exit(failed === 0 ? 0 : 1);

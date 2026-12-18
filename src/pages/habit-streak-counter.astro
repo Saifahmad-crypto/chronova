@@ -1,0 +1,199 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="habit-streak-counter"
+  seoTitle="Habit Streak Counter â€” Track Daily Habit Consistency"
+  seoDescription="Mark off each day and track your current streak, best streak and total days. A month calendar shows your consistency at a glance. Saved locally."
+  intro="Build a habit one check-mark at a time. Mark today done, watch your current streak grow, and see your best-ever run alongside total days completed. A month grid makes gaps obvious â€” everything stays in your browser."
+  howTo={[
+    "Press Mark today when you complete the habit.",
+    "Watch current, best and total counters update live.",
+    "Use the month grid to review consistency; unmark a day by clicking it.",
+  ]}
+  faqs={[
+    {
+      question: "What counts as a current streak?",
+      answer: "Consecutive days ending today. If you completed yesterday but not today yet, the streak is still alive but shown as at-risk â€” mark today to keep it going.",
+    },
+    {
+      question: "Where is my data stored?",
+      answer: "In this browser's local storage only â€” no account, no sync, no server. Use the preferences backup to export it if you clear browser data.",
+    },
+    {
+      question: "Can I track more than one habit?",
+      answer: "This page tracks one habit (the counters and grid share one list). Open it in separate browser profiles, or use it for your single most important habit.",
+    },
+  ]}
+  related={["daily-planner", "weekly-planner", "date-reminder"]}
+>
+  <div class="panel">
+    <div class="flex flex-col items-center py-5 text-center">
+      <p class="result-label">Current streak</p>
+      <p id="hs-current" class="mt-2 font-mono text-5xl font-semibold tracking-[-0.04em] text-ink tabular-nums sm:text-6xl">0</p>
+      <p id="hs-risk" class="mt-2 text-sm text-amber-600 dark:text-amber-400" hidden>At risk â€” mark today to keep it alive.</p>
+      <p id="hs-today-done" class="mt-2 text-sm text-emerald-600 dark:text-emerald-400" hidden>âœ“ Done today</p>
+    </div>
+
+    <div class="grid gap-3 border-t border-line pt-5 sm:grid-cols-3">
+      <div class="result-stat">
+        <p class="result-label">Best streak</p>
+        <p id="hs-best" class="mt-1 text-xl font-semibold text-ink tabular-nums">0</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Total days</p>
+        <p id="hs-total" class="mt-1 text-xl font-semibold text-ink tabular-nums">0</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">This month</p>
+        <p id="hs-month" class="mt-1 text-xl font-semibold text-ink tabular-nums">0</p>
+      </div>
+    </div>
+
+    <div class="mt-5 flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
+      <button type="button" id="hs-toggle" class="btn-primary min-w-36">Mark today</button>
+      <button type="button" id="hs-prev" class="btn-secondary" aria-label="Previous month">â†</button>
+      <span id="hs-month-label" class="flex items-center px-2 text-sm font-medium text-ink" aria-live="polite"></span>
+      <button type="button" id="hs-next" class="btn-secondary" aria-label="Next month">â†’</button>
+      <button type="button" id="hs-reset" class="btn-ghost text-xs">Reset</button>
+    </div>
+
+    <div id="hs-grid" class="mt-5 grid grid-cols-7 gap-1.5" role="group" aria-label="Habit calendar"></div>
+    <p class="mt-3 text-center text-xs text-ink-muted">Click a past day to toggle it. Data stays in this browser.</p>
+  </div>
+</ToolLayout>
+
+<script>
+  import { computeStreak, monthGrid, normalizeDates, toggleToday } from "../lib/habit-streak";
+  import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
+  import { announce, byId, pageSignal, setText, showToast } from "../lib/tool-ui";
+
+  const STATE_KEY = "chronova-habit-streak";
+
+  const abort = pageSignal();
+  let dates: string[] = normalizeDates(loadToolState<string[]>(STATE_KEY) ?? []);
+  let viewYear: number;
+  let viewMonth: number; // 1-12
+  const now = new Date();
+  viewYear = now.getFullYear();
+  viewMonth = now.getMonth() + 1;
+
+  const grid = byId("hs-grid");
+  const toggleBtn = byId<HTMLButtonElement>("hs-toggle");
+  const monthLabel = byId("hs-month-label");
+
+  function persist(): void {
+    saveToolState(STATE_KEY, dates);
+  }
+
+  function stats() {
+    return computeStreak(dates);
+  }
+
+  function render(): void {
+    const s = stats();
+    setText(byId("hs-current"), String(s.current));
+    setText(byId("hs-best"), String(s.best));
+    setText(byId("hs-total"), String(s.totalDays));
+    const risk = byId("hs-risk");
+    const doneToday = byId("hs-today-done");
+    if (risk) risk.hidden = !s.atRisk;
+    if (doneToday) doneToday.hidden = !s.doneToday;
+    if (toggleBtn) {
+      toggleBtn.textContent = s.doneToday ? "Unmark today" : "Mark today";
+      toggleBtn.classList.toggle("btn-primary", !s.doneToday);
+      toggleBtn.classList.toggle("btn-secondary", s.doneToday);
+    }
+
+    // Month grid.
+    const gridDays = monthGrid(viewYear, viewMonth, dates);
+    const monthDone = gridDays.filter((d) => d.done).length;
+    setText(byId("hs-month"), String(monthDone));
+    if (monthLabel) {
+      monthLabel.textContent = new Date(viewYear, viewMonth - 1, 1).toLocaleDateString(undefined, {
+        month: "long",
+        year: "numeric",
+      });
+    }
+    if (!grid) return;
+    grid.replaceChildren();
+    for (const name of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) {
+      const head = document.createElement("div");
+      head.className = "text-center text-[0.65rem] font-medium uppercase tracking-wide text-ink-muted";
+      head.textContent = name;
+      head.setAttribute("aria-hidden", "true");
+      grid.append(head);
+    }
+    // Leading blanks (Monday-first).
+    const firstWeekday = new Date(Date.UTC(viewYear, viewMonth - 1, 1)).getUTCDay();
+    const leading = (firstWeekday + 6) % 7;
+    for (let i = 0; i < leading; i += 1) {
+      const pad = document.createElement("div");
+      grid.append(pad);
+    }
+    const nowKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    for (const day of gridDays) {
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className =
+        "flex aspect-square items-center justify-center rounded-lg border text-xs tabular-nums transition-colors duration-150 " +
+        (day.done
+          ? "border-accent bg-accent text-white"
+          : "border-line bg-surface-2 text-ink-muted hover:border-ink-muted/50");
+      cell.textContent = String(day.day);
+      const key = `${viewYear}-${String(viewMonth).padStart(2, "0")}-${String(day.day).padStart(2, "0")}`;
+      const isFuture = key > nowKey;
+      cell.setAttribute("aria-label", `${key}${day.done ? ", completed" : ", not completed"}`);
+      if (isFuture) {
+        cell.disabled = true;
+        cell.className = "flex aspect-square items-center justify-center rounded-lg border border-line/50 bg-surface-2/50 text-ink-muted/40";
+      } else {
+        cell.addEventListener("click", () => {
+          dates = dates.includes(key) ? dates.filter((d) => d !== key) : [...dates, key].sort();
+          persist();
+          render();
+          announce(dates.includes(key) ? `Marked ${key}` : `Unmarked ${key}`);
+        });
+      }
+      grid.append(cell);
+    }
+  }
+
+  toggleBtn?.addEventListener("click", () => {
+    const wasDone = computeStreak(dates).doneToday;
+    dates = toggleToday(dates);
+    persist();
+    render();
+    showToast(wasDone ? "Today unmarked" : "Streak extended â€” nice!", wasDone ? "default" : "success");
+    announce(wasDone ? "Today unmarked" : "Marked today");
+  });
+
+  byId<HTMLButtonElement>("hs-prev")?.addEventListener("click", () => {
+    viewMonth -= 1;
+    if (viewMonth < 1) {
+      viewMonth = 12;
+      viewYear -= 1;
+    }
+    render();
+  });
+  byId<HTMLButtonElement>("hs-next")?.addEventListener("click", () => {
+    viewMonth += 1;
+    if (viewMonth > 12) {
+      viewMonth = 1;
+      viewYear += 1;
+    }
+    render();
+  });
+  byId<HTMLButtonElement>("hs-reset")?.addEventListener("click", () => {
+    dates = [];
+    clearToolState(STATE_KEY);
+    persist();
+    render();
+    showToast("Habit data cleared", "default");
+    announce("Habit data cleared");
+  });
+
+  abort.addEventListener("abort", () => undefined);
+  render();
+</script>

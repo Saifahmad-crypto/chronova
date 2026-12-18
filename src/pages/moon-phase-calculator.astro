@@ -1,0 +1,140 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="moon-phase-calculator"
+  seoTitle="Moon Phase Calculator — Phase, Illumination & Full Moon Dates"
+  seoDescription="Find the moon phase for any date: phase name, illumination percentage, lunar age and days until the next full or new moon. Fully offline."
+  intro="See the moon's phase for any date — new moon through full moon — with illumination percentage, lunar age, and how long until the next full or new moon. Calculated on-device from the lunar cycle; nothing is sent anywhere."
+  howTo={[
+    "Pick a date (defaults to today).",
+    "Read the phase name, illumination and lunar age.",
+    "Check the countdowns to the next full and new moon.",
+  ]}
+  faqs={[
+    {
+      question: "How accurate is this moon phase?",
+      answer: "It uses the mean synodic month (29.53059 days) counted from a known new moon, so phase times are accurate to roughly half an hour — right for any date-level display.",
+    },
+    {
+      question: "What does illumination mean?",
+      answer: "It's the fraction of the moon's disc lit by the sun as seen from Earth: 0% at new moon, 100% at full moon.",
+    },
+    {
+      question: "Why does the full moon date shift each month?",
+      answer: "The lunar month is about 29.53 days while calendar months are 28–31, so the full moon lands on a different date each month — roughly every 29.5 days.",
+    },
+  ]}
+  related={["holiday-finder", "season-calculator", "day-of-week"]}
+>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="mp-date" class="field-label">Date</label>
+        <input id="mp-date" type="date" class="input" />
+      </div>
+      <div class="flex items-end">
+        <button type="button" id="mp-today" class="btn-secondary w-full">Use today</button>
+      </div>
+    </div>
+
+    <div class="mt-5 flex flex-col items-center gap-4 border-t border-line pt-6 sm:flex-row sm:items-center sm:gap-6">
+      <div id="mp-disc" class="moon-disc" aria-hidden="true"></div>
+      <div class="flex-1 text-center sm:text-left">
+        <p class="result-label">Phase</p>
+        <p id="mp-name" class="mt-1 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">—</p>
+        <p id="mp-lead" class="mt-2 text-sm text-ink-secondary">Pick a date to see the phase.</p>
+      </div>
+    </div>
+
+    <div class="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-4">
+      <div class="result-stat">
+        <p class="result-label">Illumination</p>
+        <p id="mp-illum" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Lunar age</p>
+        <p id="mp-age" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Next full moon</p>
+        <p id="mp-full" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+      </div>
+      <div class="result-stat">
+        <p class="result-label">Next new moon</p>
+        <p id="mp-new" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+      </div>
+    </div>
+  </div>
+</ToolLayout>
+
+<style>
+  .moon-disc {
+    width: 96px;
+    height: 96px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 50% 50%, #f5f5f4 0%, #d6d3d1 100%);
+    box-shadow: inset -22px -8px 34px rgb(15 15 15 / 0.55);
+    border: 1px solid rgb(255 255 255 / 0.35);
+    flex-shrink: 0;
+    transition: box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+</style>
+
+<script>
+  import { getMoonPhase, illuminationPercent } from "../lib/moon";
+  import { byId, localISODate, setText } from "../lib/tool-ui";
+
+  const dateInput = byId<HTMLInputElement>("mp-date");
+  const todayBtn = byId<HTMLButtonElement>("mp-today");
+  const disc = byId("mp-disc");
+
+  function daysLabel(days: number): string {
+    const rounded = Math.round(days * 10) / 10;
+    if (rounded <= 0.1) return "today";
+    return `in ${rounded} d`;
+  }
+
+  /** Phase shading: 0=new (dark) → 0.5=full (bright) → 1=new again. */
+  function shadeDisc(phase: number): void {
+    if (!disc) return;
+    // Terminator position drives a soft inset shadow; waxing lit from the right.
+    const lit = phase <= 0.5;
+    const strength = Math.abs(0.5 - phase) * 2; // 0 at half, 1 at new/full edges
+    const shadowX = lit ? -34 * (1 - strength) : 34 * (1 - strength);
+    disc.style.boxShadow = `inset ${shadowX}px -6px 30px rgb(15 15 15 / ${0.15 + strength * 0.75})`;
+    if (phase < 0.06 || phase > 0.94) {
+      disc.style.boxShadow = "inset 0 0 40px rgb(15 15 15 / 0.9)";
+    }
+  }
+
+  function update(): void {
+    const value = dateInput?.value ?? "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+    const [y, m, d] = value.split("-").map(Number);
+    const at = new Date(y, m - 1, d, 12);
+    const result = getMoonPhase(at);
+
+    setText(byId("mp-name"), result.name);
+    setText(
+      byId("mp-lead"),
+      `On ${at.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" })} the moon is ${illuminationPercent(result)}% lit.`,
+    );
+    setText(byId("mp-illum"), `${illuminationPercent(result)}%`);
+    setText(byId("mp-age"), `${result.ageDays.toFixed(1)} d`);
+    setText(byId("mp-full"), daysLabel(result.daysToFullMoon));
+    setText(byId("mp-new"), daysLabel(result.daysToNewMoon));
+    shadeDisc(result.phase);
+  }
+
+  if (dateInput && !dateInput.value) {
+    dateInput.value = localISODate();
+  }
+  dateInput?.addEventListener("input", update);
+  todayBtn?.addEventListener("click", () => {
+    if (dateInput) dateInput.value = localISODate();
+    update();
+  });
+  update();
+</script>

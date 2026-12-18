@@ -10,7 +10,9 @@
     "preview": "astro preview",
     "astro": "astro",
     "check": "astro check",
-    "test": "node scripts/verify-calc.ts"
+    "test": "node scripts/verify-calc.ts",
+    "audit:e2e": "node scripts/e2e-audit.mjs",
+    "audit:a11y": "node scripts/a11y-audit.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
@@ -22,6 +24,8 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.66.1",
     "typescript": "^6.0.3",
     "vite": "^7.3.8"
   }

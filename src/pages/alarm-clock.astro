@@ -1,0 +1,198 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+---
+
+<ToolLayout
+  slug="alarm-clock"
+  seoTitle="Alarm Clock Online — Set an Alarm with Sound & Notification"
+  seoDescription="Set a browser alarm for any clock time. Get sound and a notification when it fires, with snooze and dismiss. Works while this tab stays open."
+  intro="Set an alarm for a clock time and let this page handle the rest: a live countdown, a sound when it fires, and a browser notification so you notice even in another tab. Keep the tab open — everything runs locally."
+  howTo={[
+    "Pick the time your alarm should fire.",
+    "Press Set alarm — the countdown starts immediately.",
+    "When it fires, snooze for a few minutes or dismiss.",
+  ]}
+  faqs={[
+    {
+      question: "Does this alarm work if I close the tab?",
+      answer: "No — the alarm lives in this tab, so keep it open (pin it or leave it in a background tab). For a guaranteed wake-up use your device's built-in alarm; this is great for focus sessions and reminders.",
+    },
+    {
+      question: "Can I get a notification on another tab?",
+      answer: "Yes — press Allow notifications when prompted and the alarm will also raise a system notification, even if you are on a different tab of the browser.",
+    },
+    {
+      question: "What happens when the alarm fires?",
+      answer: "A three-pulse chime plays (if the tab has been interacted with, per browser autoplay rules), the status turns into a ringing state, and a notification appears if permission is granted. You can snooze or dismiss.",
+    },
+  ]}
+  related={["timer", "pomodoro-timer", "countdown"]}
+>
+  <div class="panel">
+    <div class="flex flex-col items-center py-6 text-center sm:py-8">
+      <p class="result-label">Alarm time</p>
+      <input
+        id="ac-time"
+        type="time"
+        value="07:30"
+        class="mt-3 w-56 text-center font-mono text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl"
+        aria-label="Alarm time"
+      />
+      <p id="ac-status" class="mt-4 text-sm text-ink-muted">Set an alarm to start the countdown.</p>
+      <p
+        id="ac-countdown"
+        role="timer"
+        aria-label="Time until alarm"
+        class="mt-3 hidden font-mono text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl"
+      >
+        0:00:00
+      </p>
+    </div>
+
+    <div class="flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
+      <button type="button" id="ac-set" class="btn-primary min-w-32">Set alarm</button>
+      <button type="button" id="ac-snooze" class="btn-secondary min-w-28" hidden>Snooze 9m</button>
+      <button type="button" id="ac-dismiss" class="btn-secondary min-w-28" hidden>Dismiss</button>
+      <button type="button" id="ac-clear" class="btn-ghost min-w-24" hidden>Clear</button>
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center justify-center gap-3 border-t border-line pt-4 text-sm text-ink-secondary">
+      <button type="button" id="ac-notify" class="btn-ghost text-xs">Enable notifications</button>
+      <span id="ac-notify-state" class="text-xs text-ink-muted"></span>
+    </div>
+
+    <p class="mt-3 text-center text-xs text-ink-muted">
+      Keep this tab open for the alarm to fire. Times are your device's local time.
+    </p>
+  </div>
+</ToolLayout>
+
+<script>
+  import { formatHms, isDue, msUntil, nextOccurrence, snoozeFrom } from "../lib/alarm";
+  import { announce, byId, notifyUser, pageSignal, playAlarm, showToast } from "../lib/tool-ui";
+
+  const timeInput = byId<HTMLInputElement>("ac-time");
+  const setBtn = byId<HTMLButtonElement>("ac-set");
+  const snoozeBtn = byId<HTMLButtonElement>("ac-snooze");
+  const dismissBtn = byId<HTMLButtonElement>("ac-dismiss");
+  const clearBtn = byId<HTMLButtonElement>("ac-clear");
+  const countdown = byId("ac-countdown");
+  const status = byId("ac-status");
+  const notifyBtn = byId<HTMLButtonElement>("ac-notify");
+  const notifyState = byId("ac-notify-state");
+
+  const abort = pageSignal();
+
+  let target: Date | null = null;
+  let intervalId = 0;
+  let ringing = false;
+
+  function updateNotifyState(): void {
+    if (!notifyState) return;
+    const supported = "Notification" in window;
+    if (!supported) {
+      notifyState.textContent = "Notifications not supported in this browser.";
+      if (notifyBtn) notifyBtn.hidden = true;
+      return;
+    }
+    const perm = Notification.permission;
+    notifyState.textContent =
+      perm === "granted" ? "Notifications enabled." : perm === "denied" ? "Notifications blocked — allow them in site settings." : "";
+    if (notifyBtn) notifyBtn.hidden = perm !== "default";
+  }
+
+  function tick(): void {
+    if (!target) return;
+    const now = new Date();
+    if (isDue(now, target, 1500)) {
+      fire();
+      return;
+    }
+    if (countdown) countdown.textContent = formatHms(msUntil(now, target));
+  }
+
+  function fire(): void {
+    ringing = true;
+    window.clearInterval(intervalId);
+    playAlarm();
+    notifyUser("Chronova alarm", `It's ${(target ?? new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} — alarm time.`);
+    if (countdown) countdown.textContent = "0:00:00";
+    if (status) status.textContent = "⏰ Alarm is ringing!";
+    announce("Alarm ringing. Snooze or dismiss.");
+    setButtons(true);
+  }
+
+  function setButtons(isRinging: boolean): void {
+    if (snoozeBtn) snoozeBtn.hidden = !isRinging;
+    if (dismissBtn) dismissBtn.hidden = !isRinging;
+    if (clearBtn) clearBtn.hidden = isRinging || !target;
+    if (setBtn) setBtn.textContent = target && !isRinging ? "Update alarm" : "Set alarm";
+  }
+
+  function setAlarm(): void {
+    const value = timeInput?.value ?? "";
+    const match = /^(\d{2}):(\d{2})$/.exec(value);
+    if (!match) {
+      if (status) status.textContent = "Pick a valid time first.";
+      return;
+    }
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    target = nextOccurrence(new Date(), hour, minute);
+    ringing = false;
+    window.clearInterval(intervalId);
+    if (countdown) countdown.classList.remove("hidden");
+    intervalId = window.setInterval(tick, 250);
+    tick();
+    if (status) status.textContent = `Alarm set for ${target.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`;
+    announce("Alarm set.");
+    setButtons(false);
+  }
+
+  function stop(message: string): void {
+    ringing = false;
+    target = null;
+    window.clearInterval(intervalId);
+    if (countdown) {
+      countdown.textContent = "0:00:00";
+      countdown.classList.add("hidden");
+    }
+    if (status) status.textContent = message;
+    setButtons(false);
+  }
+
+  setBtn?.addEventListener("click", setAlarm);
+  snoozeBtn?.addEventListener("click", () => {
+    target = snoozeFrom(new Date(), 9);
+    ringing = false;
+    window.clearInterval(intervalId);
+    intervalId = window.setInterval(tick, 250);
+    if (countdown) countdown.classList.remove("hidden");
+    if (status) status.textContent = "Snoozed — ringing again in 9 minutes.";
+    announce("Alarm snoozed for 9 minutes.");
+    setButtons(false);
+    tick();
+  });
+  dismissBtn?.addEventListener("click", () => {
+    window.clearInterval(intervalId);
+    stop("Alarm dismissed. Set another one whenever you like.");
+    announce("Alarm dismissed.");
+  });
+  clearBtn?.addEventListener("click", () => {
+    stop("Alarm cleared.");
+    announce("Alarm cleared.");
+  });
+  notifyBtn?.addEventListener("click", async () => {
+    if (!("Notification" in window)) return;
+    const result = await Notification.requestPermission();
+    updateNotifyState();
+    if (result === "granted") showToast("Notifications enabled", "success");
+  });
+
+  timeInput?.addEventListener("keydown", (event) => {
+    if ((event as KeyboardEvent).key === "Enter") setAlarm();
+  });
+
+  abort.addEventListener("abort", () => window.clearInterval(intervalId));
+  updateNotifyState();
+</script>

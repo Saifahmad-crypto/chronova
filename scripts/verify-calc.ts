@@ -1098,4 +1098,273 @@ check("decimal hours conversions and totals", () => {
   assert.equal(payForHours(7.555, 20), 151.1);
 });
 
+// ---------------------------------------------------------------- alarm
+import { formatAlarmTime, formatHms, isDue, msUntil, nextOccurrence, snoozeFrom } from "../src/lib/alarm.ts";
+
+check("alarm next occurrence and snooze", () => {
+  const now = new Date(2026, 5, 15, 22, 30, 0); // 10:30 PM
+  const next = nextOccurrence(now, 7, 30);
+  assert.equal(next.getDate(), 16);
+  assert.equal(next.getHours(), 7);
+  assert.equal(next.getMinutes(), 30);
+  // Already-past time rolls to tomorrow; future time stays today.
+  const later = new Date(2026, 5, 15, 6, 0, 0);
+  assert.equal(nextOccurrence(later, 7, 30).getDate(), 15);
+  assert.equal(msUntil(now, next), 9 * 3600_000);
+  const snooze = snoozeFrom(now, 9);
+  assert.equal(snooze.getTime() - now.getTime(), 9 * 60_000);
+  assert.equal(isDue(now, now), true);
+  assert.equal(isDue(now, new Date(now.getTime() + 5000)), false);
+  assert.equal(isDue(now, new Date(now.getTime() - 500)), true);
+  assert.equal(isDue(now, new Date(now.getTime() - 5000)), false);
+});
+
+check("alarm formatting", () => {
+  assert.equal(formatHms(3723000), "1:02:03");
+  assert.equal(formatHms(0), "0:00:00");
+  assert.equal(formatAlarmTime(7, 5), "7:05 AM");
+  assert.equal(formatAlarmTime(0, 0), "12:00 AM");
+  assert.equal(formatAlarmTime(12, 45), "12:45 PM");
+  assert.equal(formatAlarmTime(18, 0), "6:00 PM");
+  assert.equal(formatAlarmTime(7, 5, false), "07:05");
+});
+
+// ---------------------------------------------------------------- moon
+import { getMoonPhase, illuminationPercent, phaseName, SYNODIC_MONTH } from "../src/lib/moon.ts";
+
+check("moon phase reference new moon", () => {
+  const ref = getMoonPhase(new Date(Date.UTC(2000, 0, 6, 18, 14)));
+  assert.equal(Math.round(ref.ageDays * 10) / 10, 0);
+  assert.equal(ref.name, "New moon");
+  assert.equal(illuminationPercent(ref), 0);
+});
+
+check("moon phase full moon ±1 day", () => {
+  // Exactly half a synodic month after the reference new moon ≈ full moon.
+  const half = SYNODIC_MONTH / 2 * 86_400_000;
+  const full = getMoonPhase(new Date(Date.UTC(2000, 0, 6, 18, 14) + half));
+  assert.equal(full.name, "Full moon");
+  assert.equal(illuminationPercent(full), 100);
+  assert.ok(full.daysToNewMoon > 13 && full.daysToNewMoon < 16);
+  assert.ok(full.daysToFullMoon < 2);
+});
+
+check("moon phase names cover the cycle", () => {
+  assert.equal(phaseName(0), "New moon");
+  assert.equal(phaseName(0.25), "First quarter");
+  assert.equal(phaseName(0.5), "Full moon");
+  assert.equal(phaseName(0.75), "Last quarter");
+  assert.equal(phaseName(0.999), "New moon");
+  const anyDay = getMoonPhase(new Date(2026, 11, 18));
+  assert.ok(anyDay.illumination >= 0 && anyDay.illumination <= 1);
+  assert.ok(anyDay.ageDays >= 0 && anyDay.ageDays < SYNODIC_MONTH);
+});
+
+// ---------------------------------------------------------------- seasons
+import { getEquinoxSolstices, getSeason, seasonOrder } from "../src/lib/seasons.ts";
+
+check("equinox and solstice dates for 2026", () => {
+  const b = getEquinoxSolstices(2026);
+  assert.equal(b.length, 4);
+  // March equinox lands on 19–21 March; June solstice 20–22 June.
+  assert.equal(b[0].date.getUTCMonth(), 2);
+  assert.ok(b[0].date.getUTCDate() >= 19 && b[0].date.getUTCDate() <= 21);
+  assert.equal(b[1].date.getUTCMonth(), 5);
+  assert.ok(b[1].date.getUTCDate() >= 20 && b[1].date.getUTCDate() <= 22);
+  assert.equal(b[3].date.getUTCMonth(), 11);
+  assert.ok(b[3].date.getUTCDate() >= 20 && b[3].date.getUTCDate() <= 22);
+});
+
+check("season by date, both hemispheres", () => {
+  const july = new Date(Date.UTC(2026, 6, 15));
+  assert.equal(getSeason(july, "north").season, "summer");
+  assert.equal(getSeason(july, "south").season, "winter");
+  const january = new Date(Date.UTC(2026, 0, 15));
+  assert.equal(getSeason(january, "north").season, "winter");
+  assert.equal(getSeason(january, "south").season, "summer");
+  assert.deepEqual(seasonOrder("north"), ["spring", "summer", "autumn", "winter"]);
+  assert.deepEqual(seasonOrder("south"), ["autumn", "winter", "spring", "summer"]);
+  const info = getSeason(july, "north");
+  assert.ok(info.daysRemaining > 0 && info.daysRemaining <= 100);
+});
+
+// ---------------------------------------------------------------- time calc
+import { addTime, diffTimes, formatDurationLong, formatMinutes, parseDuration, parseTimeOfDay, subtractTime } from "../src/lib/time-calc.ts";
+
+check("parse time of day", () => {
+  assert.equal(parseTimeOfDay("14:30"), 870);
+  assert.equal(parseTimeOfDay("2:30 PM"), 870);
+  assert.equal(parseTimeOfDay("2:30 pm"), 870);
+  assert.equal(parseTimeOfDay("12:00 AM"), 0);
+  assert.equal(parseTimeOfDay("12:00 PM"), 720);
+  assert.equal(parseTimeOfDay("7.5"), 450);
+  assert.equal(parseTimeOfDay("9:60"), null);
+  assert.equal(parseTimeOfDay("abc"), null);
+  assert.equal(parseTimeOfDay(""), null);
+});
+
+check("parse duration", () => {
+  assert.equal(parseDuration("1:30"), 90);
+  assert.equal(parseDuration("90"), 90 * 60);
+  assert.equal(parseDuration("2.5"), 150);
+  assert.equal(parseDuration("bad"), null);
+});
+
+check("add and subtract time with day shift", () => {
+  const sum = addTime(870, 45); // 2:30 PM + 45m
+  assert.equal(sum.minutes, 915);
+  assert.equal(sum.dayShift, 0);
+  assert.equal(sum.label, "3:15 PM");
+  const overnight = addTime(23 * 60, 120); // 11 PM + 2h
+  assert.equal(overnight.minutes, 60);
+  assert.equal(overnight.dayShift, 1);
+  assert.equal(overnight.label, "1:00 AM");
+  const back = subtractTime(60, 120); // 1 AM − 2h
+  assert.equal(back.minutes, 1380);
+  assert.equal(back.dayShift, -1);
+});
+
+check("diff times across midnight", () => {
+  assert.equal(diffTimes(540, 630).minutes, 90); // 9:00 → 10:30
+  const cross = diffTimes(23 * 60, 60); // 23:00 → 01:00
+  assert.equal(cross.minutes, 120);
+  assert.equal(cross.crossesMidnight, true);
+  assert.equal(diffTimes(60, 23 * 60).minutes, -120);
+  assert.equal(formatMinutes(90), "1:30");
+  assert.equal(formatMinutes(90, true), "01:30");
+  assert.equal(formatDurationLong(1500), "1d 1h");
+  assert.equal(formatDurationLong(45), "45m");
+});
+
+// ---------------------------------------------------------------- flight
+import { computeArrival, formatFlightDuration } from "../src/lib/flight.ts";
+
+check("flight arrival with time zone change", () => {
+  // 22:00 Delhi (UTC+5:30) = 16:30 UTC; +8h30 = 01:00 UTC next day → London 01:00.
+  const result = computeArrival(
+    { year: 2026, month: 1, day: 15, hour: 22, minute: 0 },
+    "Asia/Kolkata",
+    "Europe/London",
+    510,
+  );
+  assert.ok(result);
+  assert.equal(result!.arrival.hour, 1);
+  assert.equal(result!.arrival.minute, 0);
+  assert.equal(result!.dayShift, 1);
+});
+
+check("flight same-zone arrival", () => {
+  const result = computeArrival(
+    { year: 2026, month: 6, day: 10, hour: 9, minute: 30 },
+    "America/New_York",
+    "America/New_York",
+    300,
+  );
+  assert.ok(result);
+  assert.equal(result!.arrival.hour, 14);
+  assert.equal(result!.arrival.minute, 30);
+  assert.equal(result!.dayShift, 0);
+  assert.equal(formatFlightDuration(510), "8h 30m");
+  assert.equal(formatFlightDuration(45), "45m");
+});
+
+// ---------------------------------------------------------------- expiry
+import { addMonthsClamped, addPeriod, computeExpiry, formatDaysRemaining } from "../src/lib/expiry.ts";
+
+check("add months with end-of-month clamp", () => {
+  assert.deepEqual(addMonthsClamped({ year: 2026, month: 1, day: 31 }, 1), { year: 2026, month: 2, day: 28 });
+  assert.deepEqual(addMonthsClamped({ year: 2024, month: 1, day: 31 }, 1), { year: 2024, month: 2, day: 29 });
+  assert.deepEqual(addMonthsClamped({ year: 2026, month: 12, day: 15 }, 1), { year: 2027, month: 1, day: 15 });
+  assert.deepEqual(addPeriod({ year: 2026, month: 3, day: 1 }, 10, "days"), { year: 2026, month: 3, day: 11 });
+  assert.deepEqual(addPeriod({ year: 2026, month: 1, day: 1 }, 2, "weeks"), { year: 2026, month: 1, day: 15 });
+  assert.deepEqual(addPeriod({ year: 2026, month: 6, day: 1 }, 1, "years"), { year: 2027, month: 6, day: 1 });
+});
+
+check("expiry days remaining", () => {
+  const r = computeExpiry({ year: 2026, month: 1, day: 1 }, 1, "years", { year: 2026, month: 6, day: 15 });
+  assert.equal(r.active, true);
+  assert.equal(r.totalDays, 365);
+  assert.equal(r.daysRemaining, 200);
+  assert.ok(r.elapsedFraction > 0.4 && r.elapsedFraction < 0.5);
+  const past = computeExpiry({ year: 2026, month: 1, day: 1 }, 30, "days", { year: 2026, month: 3, day: 1 });
+  assert.equal(past.active, false);
+  assert.ok(past.daysRemaining < 0);
+  assert.equal(formatDaysRemaining(0), "expires today");
+  assert.equal(formatDaysRemaining(5), "in 5 days");
+  assert.equal(formatDaysRemaining(-3), "3 days ago");
+});
+
+// ---------------------------------------------------------------- pto
+import { computePto, planLeave } from "../src/lib/pto.ts";
+
+check("pto accrual and balance", () => {
+  const r = computePto(
+    { annualDays: 20, takenDays: 5, carriedDays: 3, method: "annual", workdaysPerWeek: 5 },
+    { year: 2026, month: 7, day: 1 },
+  );
+  assert.equal(r.accruedDays, 20);
+  assert.equal(r.balanceDays, 23);
+  assert.equal(r.availableDays, 18);
+  assert.equal(r.remainingAccrualDays, 0);
+  assert.equal(r.projectedYearEndDays, 18);
+  assert.equal(r.suggestedBlockDays, 10);
+});
+
+check("pto monthly accrual grows through the year", () => {
+  const input = { annualDays: 12, takenDays: 0, carriedDays: 0, method: "monthly" as const, workdaysPerWeek: 5 };
+  const january = computePto(input, { year: 2026, month: 1, day: 15 });
+  const july = computePto(input, { year: 2026, month: 7, day: 15 });
+  assert.ok(january.accruedDays > 0 && january.accruedDays < 2);
+  assert.ok(july.accruedDays > 5.5 && july.accruedDays < 7);
+  assert.ok(july.accruedDays > january.accruedDays);
+});
+
+check("plan leave skips weekends", () => {
+  // 2026-04-03 is a Friday: Fri, Mon, Tue, Wed, Thu = 5 working days.
+  const plan = planLeave({ year: 2026, month: 4, day: 3 }, 5);
+  assert.equal(plan.workingDays, 5);
+  assert.equal(plan.end.day, 9);
+  assert.equal(plan.calendarDays, 7); // 2 weekend days skipped
+  assert.ok(plan.calendarDays > plan.workingDays);
+});
+
+// ---------------------------------------------------------------- habit streak
+import { computeStreak, monthGrid, normalizeDates, toggleToday } from "../src/lib/habit-streak.ts";
+
+check("streak current, best and at-risk", () => {
+  const now = new Date(2026, 5, 15, 20, 0); // 15 Jun 2026
+  const done = ["2026-06-13", "2026-06-14", "2026-06-15"];
+  const s = computeStreak(done, now);
+  assert.equal(s.current, 3);
+  assert.equal(s.best, 3);
+  assert.equal(s.doneToday, true);
+  assert.equal(s.atRisk, false);
+
+  const missedToday = computeStreak(["2026-06-13", "2026-06-14"], now);
+  assert.equal(missedToday.current, 2);
+  assert.equal(missedToday.atRisk, true);
+  assert.equal(missedToday.doneToday, false);
+
+  const broken = computeStreak(["2026-06-10", "2026-06-11", "2026-06-14"], now);
+  assert.equal(broken.current, 1); // only yesterday counts; the gap broke the run
+  assert.equal(broken.atRisk, true);
+  assert.equal(broken.best, 2);
+  assert.equal(broken.totalDays, 3);
+
+  assert.equal(computeStreak([], now).current, 0);
+});
+
+check("streak normalize, toggle and month grid", () => {
+  assert.deepEqual(normalizeDates(["2026-06-15", "2026-06-15", "bad", "2026-6-1"]), ["2026-06-15"]);
+  const now = new Date(2026, 5, 15);
+  const added = toggleToday(["2026-06-14"], now);
+  assert.deepEqual(added, ["2026-06-14", "2026-06-15"]);
+  const removed = toggleToday(added, now);
+  assert.deepEqual(removed, ["2026-06-14"]);
+  const grid = monthGrid(2026, 6, ["2026-06-15"]);
+  assert.equal(grid.length, 30);
+  assert.equal(grid[14].done, true);
+  assert.equal(grid[0].done, false);
+});
+
 console.log(`All ${passed} calculation checks passed.`);

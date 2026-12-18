@@ -189,11 +189,10 @@ const presets = [
         const description = useHindi ? describeCronHindiField(spec, field) : describeField(spec, field);
         const row = el("div", "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-line/70 pb-2 last:border-b-0 last:pb-0");
         const dt = el("dt", "text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted", spec.label);
-        const dd = el("dd", "text-sm text-ink", description);
+        const dd = el("dd", "text-sm text-ink flex flex-wrap items-center gap-2");
         const code = el("code", "rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-xs text-ink-secondary", cron.parts[index]);
-        const right = el("div", "flex items-center gap-2");
-        right.append(code, dd);
-        row.append(dt, right);
+        dd.append(code, document.createTextNode(description));
+        row.append(dt, dd);
         fieldsEl.append(row);
       });
     }
