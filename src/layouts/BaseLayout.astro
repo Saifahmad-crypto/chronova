@@ -47,10 +47,21 @@ const onboardStrings = {
   start: t(locale, "onboard.start"),
   dismiss: t(locale, "onboard.dismiss"),
 };
+
+// Global copy-button feedback (lib/tool-ui initCopyButtons) — same pattern.
+const copyStrings = {
+  label: t(locale, "copy.label"),
+  copied: t(locale, "copy.copied"),
+  pressCtrlC: t(locale, "copy.pressCtrlC"),
+  linkCopied: t(locale, "copy.linkCopied"),
+  copiedClipboard: t(locale, "copy.copiedClipboard"),
+  failedManual: t(locale, "copy.failedManual"),
+  failedRetry: t(locale, "copy.failedRetry"),
+};
 const barePath = stripLocale(path);
 const canonicalPath = localePath(locale, barePath);
 const canonical = new URL(canonicalPath, origin);
-const fullTitle = title ? `${title} — ${site.name}` : `${site.name} — ${site.tagline}`;
+const fullTitle = title ? `${title} — ${site.name}` : `${site.name} — ${t(locale, "site.tagline")}`;
 const ogType = title ? "website" : "website";
 const ogImage = new URL(image ?? "/og-image.png", origin).href;
 const jsonLdBlocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
@@ -181,7 +192,7 @@ const alternates = locales.map((code) => ({
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={`${site.name} — ${site.tagline}`} />
+    <meta property="og:image:alt" content={`${site.name} — ${t(locale, "site.tagline")}`} />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -197,7 +208,7 @@ const alternates = locales.map((code) => ({
       ))
     }
   </head>
-  <body class="flex min-h-dvh flex-col" data-locale={locale} data-onboard-strings={JSON.stringify(onboardStrings)}>
+  <body class="flex min-h-dvh flex-col" data-locale={locale} data-onboard-strings={JSON.stringify(onboardStrings)} data-copy-strings={JSON.stringify(copyStrings)}>
     <!-- Scroll progress bar -->
     <div id="cv-scroll-progress" aria-hidden="true"></div>
 

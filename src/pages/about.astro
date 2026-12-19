@@ -88,7 +88,7 @@ const principles = [
       <div class="mt-5 flex flex-col gap-6 sm:flex-row sm:items-start">
         <img
           src={creator.photo}
-          alt={`${creator.name} — ${creator.role}`}
+          alt={`${creator.name} — ${t(locale, "about.role")}`}
           width="112"
           height="112"
           class="size-24 shrink-0 rounded-2xl object-cover ring-1 ring-black/10 dark:ring-white/15 sm:size-28"
@@ -98,7 +98,7 @@ const principles = [
           <h2 id="creator-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
             {creator.name}
           </h2>
-          <p class="mt-0.5 text-sm font-medium text-ink-muted">{creator.role}</p>
+          <p class="mt-0.5 text-sm font-medium text-ink-muted">{t(locale, "about.role")}</p>
           <p class="mt-3 max-w-xl text-sm leading-relaxed text-ink-secondary">
             {creator.bio}
           </p>

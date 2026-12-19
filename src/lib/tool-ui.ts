@@ -37,6 +37,30 @@ export function setText(target: Element | null, text: string): void {
   if (target) target.textContent = text;
 }
 
+/**
+ * Reads the localized UI strings the page rendered into the
+ * `[data-tool-ui]` attribute. Always returns an object so `ui.key`
+ * lookups never throw.
+ */
+export function getToolUi(): Record<string, string> {
+  const node = document.querySelector<HTMLElement>("[data-tool-ui]");
+  const raw = node?.getAttribute("data-tool-ui");
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+/** Substitutes `{param}` tokens in a localized template string. */
+export function fmt(template: string, params: Record<string, string | number>): string {
+  if (typeof template !== "string") return "";
+  return template.replace(/\{(\w+)\}/g, (match, key) =>
+    Object.prototype.hasOwnProperty.call(params, key) ? String(params[key]) : match,
+  );
+}
+
 export function setHidden(target: Element | null, hidden: boolean): void {
   if (!target) return;
   if (hidden) target.setAttribute("hidden", "");
@@ -317,6 +341,27 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /**
+ * Localized copy-button strings (BaseLayout ships them via `data-copy-strings`),
+ * with the English source as a defensive fallback.
+ */
+const copyStrings = (): Record<string, string> => {
+  const defaults: Record<string, string> = {
+    label: "Copy",
+    copied: "Copied",
+    pressCtrlC: "Press Ctrl+C",
+    linkCopied: "Link copied to clipboard",
+    copiedClipboard: "Copied to clipboard",
+    failedManual: "Copy failed — select the text manually",
+    failedRetry: "Copy failed — try again",
+  };
+  try {
+    return { ...defaults, ...JSON.parse(document.body.dataset.copyStrings || "{}") };
+  } catch {
+    return defaults;
+  }
+};
+
+/**
  * Enables every `[data-copy-target]` / `[data-copy-value]` button on the page.
  * Safe to call multiple times.
  */
@@ -331,6 +376,7 @@ export function initCopyButtons(): void {
     );
     if (!button) return;
 
+    const s = copyStrings();
     const isShare = button.hasAttribute("data-share-link");
     let text = isShare ? window.location.href : (button.dataset.copyValue ?? "");
     if (!isShare && button.dataset.copyTarget) {
@@ -340,21 +386,21 @@ export function initCopyButtons(): void {
     if (!text) return;
 
     const label = button.querySelector<HTMLElement>("[data-copy-label]");
-    const original = label?.dataset.originalLabel ?? label?.textContent ?? "Copy";
+    const original = label?.dataset.originalLabel ?? label?.textContent ?? s.label;
     if (label) label.dataset.originalLabel = original;
 
     const ok = await copyText(text);
-    if (label) label.textContent = ok ? "Copied" : "Press Ctrl+C";
+    if (label) label.textContent = ok ? s.copied : s.pressCtrlC;
     if (ok) button.classList.add("is-copied");
     else button.classList.add("is-copy-failed");
 
     const message = ok
       ? isShare
-        ? "Link copied to clipboard"
-        : "Copied to clipboard"
-      : "Copy failed — select the text manually";
+        ? s.linkCopied
+        : s.copiedClipboard
+      : s.failedManual;
     announce(message);
-    showToast(ok ? message : "Copy failed — try again", ok ? "success" : "default");
+    showToast(ok ? message : s.failedRetry, ok ? "success" : "default");
 
     window.setTimeout(() => {
       if (label) label.textContent = original;

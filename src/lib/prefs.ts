@@ -144,6 +144,12 @@ function siteLocale(): Locale {
   return localeFromPath(location.pathname);
 }
 
+/** BCP-47 tag for Intl APIs that must follow the current page's locale. */
+export function siteLocaleTag(): string {
+  const locale = typeof document !== "undefined" ? document.body?.dataset.locale : undefined;
+  return localeTag[locale as Locale] ?? localeTag[defaultLocale];
+}
+
 /** Locale used for date formatting according to the date-format preference. */
 export function dateLocalePref(pref: DateFormatPref = getPrefs().dateFormat): string {
   const site = siteLocale();

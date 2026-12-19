@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const read = (p) => readFileSync(`dist/${p}`, "utf8");
 const checks = [];
@@ -144,6 +144,47 @@ check("offline swap script", offline.includes("data-offline-title"));
     counts.en === counts.hi && counts.hi === counts.es && counts.en > 250,
     `en=${counts.en} hi=${counts.hi} es=${counts.es}`,
   );
+}
+
+// Per-tool UI overlay parity — every page fallback key must exist in hi + es,
+// and overlays must not invent keys the page doesn't know.
+{
+  const stringsSrc = readFileSync(new URL("../src/i18n/strings.ts", import.meta.url), "utf8");
+  const commonKeys = new Set([...stringsSrc.matchAll(/"uiCommon\.(\w+)":/g)].map((m) => m[1]));
+
+  const overlayByLocale = {};
+  for (const locale of ["hi", "es"]) {
+    const dir = new URL(`../src/i18n/content/${locale}/tools/`, import.meta.url);
+    overlayByLocale[locale] = {};
+    for (const file of readdirSync(dir).filter((f) => f.endsWith(".ts"))) {
+      const mod = await import(new URL(file, dir).href);
+      for (const [slug, entry] of Object.entries(mod.default ?? {})) {
+        if (entry.ui) overlayByLocale[locale][slug] = entry.ui;
+      }
+    }
+  }
+
+  const pagesDir = new URL("../src/pages/", import.meta.url);
+  let converted = 0;
+  for (const file of readdirSync(pagesDir).filter((f) => f.endsWith(".astro"))) {
+    const src = readFileSync(new URL(file, pagesDir), "utf8");
+    const match = src.match(/useToolUi\(\s*locale,\s*"([\w-]+)",\s*\{([\s\S]*?)\n\s*\}\s*\)/);
+    if (!match) continue;
+    converted += 1;
+    const slug = match[1];
+    const keys = [...match[2].matchAll(/(\w+):\s*"/g)].map((m) => m[1]);
+    for (const locale of ["hi", "es"]) {
+      const ui = overlayByLocale[locale][slug];
+      const missing = keys.filter((k) => !ui || !(k in ui));
+      const extra = ui ? Object.keys(ui).filter((k) => !keys.includes(k) && !commonKeys.has(k)) : [];
+      check(
+        `tool ui ${locale}: ${slug}`,
+        missing.length === 0 && extra.length === 0,
+        `missing=[${missing.join(",")}] extra=[${extra.join(",")}]`,
+      );
+    }
+  }
+  check("tool ui: at least one page converted", converted >= 1, `converted=${converted}`);
 }
 
 let failed = 0;
