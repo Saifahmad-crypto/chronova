@@ -94,7 +94,8 @@ const ui = useToolUi(locale, "time-card-calculator", {
     </div>
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
       <p class="text-xs text-ink-muted">Overtime applies to hours beyond the daily threshold, at the multiplier you choose.</p>
-      <button type="button" id="tc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.reset}</button>
+      <button type="button" id="tc-reset" class="btn-ghost px-2.5 py-1.5 text-xs" onclick="if(!confirm('Are you sure you want to clear all shift data? This cannot be undone.')) return false;">
+{ui.reset}</button>
     </div>
     <p id="tc-error" class="field-error" role="alert" hidden></p>
   </div>
