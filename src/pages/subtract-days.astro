@@ -1,6 +1,21 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "subtract-days", {
+  startDate: "Start date",
+  daysToSubtract: "Days to subtract",
+  daysExample: "e.g. 30",
+  emptyText: "Pick a start date and enter the number of days to subtract.",
+  resultingDate: "Resulting date",
+  invalidStartDate: "That start date isn't valid.",
+  invalidDays: "Enter a whole number of days (0 or more).",
+  lead: "{short} — ISO week {week} of {year}, day {doy} ({weekday}).",
+  summary: "Result: {date}. ISO week {week} of {year}.",
+});
 ---
 
 <ToolLayout
@@ -31,36 +46,37 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["add-days", "date-calculator", "days-between-dates"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="sd-date" class="field-label">Start date</label>
+        <label for="sd-date" class="field-label">{ui.startDate}</label>
         <input id="sd-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <div>
-        <label for="sd-days" class="field-label">Days to subtract</label>
-        <input id="sd-days" type="number" class="input" min="0" step="1" inputmode="numeric" placeholder="e.g. 30" />
+        <label for="sd-days" class="field-label">{ui.daysToSubtract}</label>
+        <input id="sd-days" type="number" class="input" min="0" step="1" inputmode="numeric" placeholder={ui.daysExample} />
       </div>
     </div>
     <p id="sd-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.result}>
     <div id="sd-empty" class="result-box">
-      <p class="result-label">Result</p>
+      <p class="result-label">{ui.result}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Pick a start date and enter the number of days to subtract.
+        {ui.emptyText}
       </p>
     </div>
     <div id="sd-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Resulting date</p>
+            <p class="result-label">{ui.resultingDate}</p>
             <p id="sd-out-date" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">--</p>
             <p id="sd-out-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#sd-copy-summary" label="Copy result" />
+          <CopyButton target="#sd-copy-summary" label={ui.copyResult} />
         </div>
         <p id="sd-copy-summary" class="sr-only"></p>
       </div>
@@ -69,9 +85,10 @@ import CopyButton from "@/components/CopyButton.astro";
 </ToolLayout>
 
 <script>
-  import { addDays, dayOfYear, formatCivilDate, isoWeek, parseISODate, weekdayName } from "../lib/date-math";
-  import { byId, localISODate, readInteger, setInvalid, setText } from "../lib/tool-ui";
+  import { addDays, dayOfYear, formatCivilDate, isoWeek, parseISODate } from "../lib/date-math";
+  import { byId, fmt, getToolUi, localISODate, readInteger, setInvalid, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const dateInput = byId<HTMLInputElement>("sd-date");
   const daysInput = byId<HTMLInputElement>("sd-days");
   const errorEl = byId("sd-error");
@@ -99,7 +116,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const start = parseISODate(dateInput.value);
     if (!start) {
       setInvalid(dateInput, true);
-      setError("That start date isn't valid.");
+      setError(ui.invalidStartDate);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -107,7 +124,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const days = readInteger(daysInput);
     if (days === null || days < 0) {
       setInvalid(daysInput, true);
-      setError("Enter a whole number of days (0 or more).");
+      setError(ui.invalidDays);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -121,9 +138,15 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(byId("sd-out-date"), longDate);
     setText(
       byId("sd-out-lead"),
-      `${shortDate} — ISO week ${week.week} of ${week.year}, day ${dayOfYear(result)} (${weekdayName(result)}).`,
+      fmt(ui.lead, {
+        short: shortDate,
+        week: week.week,
+        year: week.year,
+        doy: dayOfYear(result),
+        weekday: formatCivilDate(result, { weekday: "long" }),
+      }),
     );
-    setText(byId("sd-copy-summary"), `Result: ${longDate}. ISO week ${week.week} of ${week.year}.`);
+    setText(byId("sd-copy-summary"), fmt(ui.summary, { date: longDate, week: week.week, year: week.year }));
 
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;

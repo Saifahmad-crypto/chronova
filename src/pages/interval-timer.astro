@@ -1,5 +1,31 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "interval-timer", {
+  presets: "Presets",
+  prepSec: "Prep (sec)",
+  workSec: "Work (sec)",
+  restSec: "Rest (sec)",
+  rounds: "Rounds",
+  cooldownSec: "Cooldown (sec)",
+  pause: "Pause",
+  resume: "Resume",
+  timerDisplay: "Timer display",
+  ready: "Ready",
+  setRounds: "Set your rounds and press Start.",
+  roundLabel: "Round",
+  remainingLabel: "Remaining",
+  sessionTotal: "Total {m} min {s} sec",
+  complete: "Complete",
+  sessionComplete: "Session complete — nice work!",
+  work: "Work",
+  rest: "Rest",
+  getReady: "Get ready",
+  coolDown: "Cool down",
+});
 ---
 
 <ToolLayout
@@ -30,8 +56,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["pomodoro-timer", "timer", "stopwatch"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
-    <div class="flex flex-wrap gap-2" role="group" aria-label="Presets">
+    <div class="flex flex-wrap gap-2" role="group" aria-label={ui.presets}>
       <button type="button" class="btn-secondary text-xs" data-preset="0">Classic HIIT</button>
       <button type="button" class="btn-secondary text-xs" data-preset="1">Tabata</button>
       <button type="button" class="btn-secondary text-xs" data-preset="2">EMOM</button>
@@ -40,46 +67,46 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
     <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
       <div>
-        <label for="it-prep" class="field-label">Prep (sec)</label>
+        <label for="it-prep" class="field-label">{ui.prepSec}</label>
         <input id="it-prep" type="number" class="input tabular-nums" min="0" max="120" value="10" />
       </div>
       <div>
-        <label for="it-work" class="field-label">Work (sec)</label>
+        <label for="it-work" class="field-label">{ui.workSec}</label>
         <input id="it-work" type="number" class="input tabular-nums" min="5" max="600" value="30" />
       </div>
       <div>
-        <label for="it-rest" class="field-label">Rest (sec)</label>
+        <label for="it-rest" class="field-label">{ui.restSec}</label>
         <input id="it-rest" type="number" class="input tabular-nums" min="0" max="600" value="30" />
       </div>
       <div>
-        <label for="it-rounds" class="field-label">Rounds</label>
+        <label for="it-rounds" class="field-label">{ui.rounds}</label>
         <input id="it-rounds" type="number" class="input tabular-nums" min="1" max="99" value="8" />
       </div>
       <div>
-        <label for="it-cooldown" class="field-label">Cooldown (sec)</label>
+        <label for="it-cooldown" class="field-label">{ui.cooldownSec}</label>
         <input id="it-cooldown" type="number" class="input tabular-nums" min="0" max="300" value="0" />
       </div>
     </div>
 
     <div class="mt-4 flex flex-wrap items-center gap-2">
-      <button type="button" id="it-start" class="btn-primary min-w-32">Start</button>
-      <button type="button" id="it-pause" class="btn-secondary min-w-32" hidden>Pause</button>
-      <button type="button" id="it-reset" class="btn-ghost min-w-24">Reset</button>
+      <button type="button" id="it-start" class="btn-primary min-w-32">{ui.start}</button>
+      <button type="button" id="it-pause" class="btn-secondary min-w-32" hidden>{ui.pause}</button>
+      <button type="button" id="it-reset" class="btn-ghost min-w-24">{ui.reset}</button>
       <p id="it-total" class="text-sm text-ink-muted tabular-nums"></p>
     </div>
   </div>
 
-  <section class="mt-6" aria-live="polite" aria-label="Timer display">
+  <section class="mt-6" aria-live="polite" aria-label={ui.timerDisplay}>
     <div id="it-stage" class="rounded-card border border-line bg-surface p-8 text-center">
-      <p id="it-phase" class="text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted">Ready</p>
+      <p id="it-phase" class="text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted">{ui.ready}</p>
       <p id="it-clock" class="mt-3 text-6xl font-mono font-semibold tracking-tight text-ink tabular-nums sm:text-7xl">00:00</p>
-      <p id="it-label" class="mt-3 text-[15px] text-ink-secondary">Set your rounds and press Start.</p>
+      <p id="it-label" class="mt-3 text-[15px] text-ink-secondary">{ui.setRounds}</p>
       <div class="mx-auto mt-6 h-2 w-full max-w-md overflow-hidden rounded-full bg-surface-hover">
         <div id="it-progress" class="h-full w-0 rounded-full bg-accent transition-[width] duration-300 ease-out"></div>
       </div>
       <div class="mt-4 flex justify-center gap-6 text-sm text-ink-secondary">
-        <span>Round <strong id="it-round" class="text-ink tabular-nums">–</strong>/<span id="it-rounds-out">8</span></span>
-        <span>Remaining <strong id="it-remaining" class="text-ink tabular-nums">–</strong></span>
+        <span>{ui.roundLabel} <strong id="it-round" class="text-ink tabular-nums">–</strong>/<span id="it-rounds-out">8</span></span>
+        <span>{ui.remainingLabel} <strong id="it-remaining" class="text-ink tabular-nums">–</strong></span>
       </div>
     </div>
   </section>
@@ -94,9 +121,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
     totalSeconds,
     type IntervalSegment,
   } from "../lib/interval-timer";
-  import { byId, pad2, setText } from "../lib/tool-ui";
+  import { byId, fmt as fmtUi, getToolUi, pad2, setText } from "../lib/tool-ui";
   import { bindTimerKeys } from "../lib/timer-keys";
 
+  const ui = getToolUi();
   const prepInput = byId<HTMLInputElement>("it-prep");
   const workInput = byId<HTMLInputElement>("it-work");
   const restInput = byId<HTMLInputElement>("it-rest");
@@ -142,7 +170,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
     segments = buildSegments(config);
     sessionMs = totalSeconds(segments) * 1000;
     setText(roundsOutEl, String(config.rounds));
-    setText(totalEl, `Total ${Math.round(totalSeconds(segments) / 60)} min ${totalSeconds(segments) % 60} sec`);
+    setText(
+      totalEl,
+      fmtUi(ui.sessionTotal, { m: Math.round(totalSeconds(segments) / 60), s: totalSeconds(segments) % 60 }),
+    );
     accumulatedMs = 0;
     startedAt = 0;
     running = false;
@@ -172,10 +203,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (progressEl) progressEl.style.width = `${pct}%`;
 
     if (done) {
-      setText(phaseEl, "Complete");
+      setText(phaseEl, ui.complete);
       if (phaseEl) phaseEl.className = "text-xs font-semibold uppercase tracking-[0.1em] text-green-600";
       setText(clockEl, "00:00");
-      setText(labelEl, "Session complete — nice work!");
+      setText(labelEl, ui.sessionComplete);
       setText(roundEl, "–");
       setText(remainingEl, "0:00");
       if (stage) stage.classList.add("border-green-500/60", "bg-green-50/50");
@@ -199,7 +230,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const remainingSec = Math.ceil(sessionMs / 1000 - elapsedSec);
     setText(remainingEl, `${Math.floor(remainingSec / 60)}:${pad2(remainingSec % 60)}`);
 
-    const phaseText = current.kind === "work" ? "Work" : current.kind === "rest" ? "Rest" : current.kind === "prep" ? "Get ready" : "Cool down";
+    const phaseText =
+      current.kind === "work" ? ui.work : current.kind === "rest" ? ui.rest : current.kind === "prep" ? ui.getReady : ui.coolDown;
     if (phaseText !== lastPhase) {
       lastPhase = phaseText;
       setText(phaseEl, phaseText);
@@ -232,7 +264,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
   function syncButtons() {
     if (startBtn) startBtn.hidden = running;
     if (pauseBtn) pauseBtn.hidden = !running;
-    if (startBtn) startBtn.textContent = accumulatedMs > 0 && !running ? "Resume" : "Start";
+    if (startBtn) startBtn.textContent = accumulatedMs > 0 && !running ? ui.resume : ui.start;
   }
 
   startBtn?.addEventListener("click", () => {

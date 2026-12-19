@@ -1,6 +1,34 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "calendar-week-converter", {
+  dateToIso: "Date → ISO week",
+  isoToDate: "ISO week → date",
+  dateLabel: "Date",
+  weekNumberLabel: "Week number",
+  weekYearLabel: "Week-year",
+  weekPlaceholder: "e.g. 1",
+  yearPlaceholder: "e.g. 2026",
+  isoWeekLabel: "ISO week",
+  dateRangeLabel: "Date range",
+  weekRangeLabel: "Week range",
+  dateEmpty: "Pick a date to see its ISO week.",
+  weekEmpty: "Enter a week number and year to see its dates.",
+  invalidDate: "That date isn't valid.",
+  weekOf: "Week {week}, {year}",
+  rangeTo: "{start} to {end}",
+  rangeDash: "{start} – {end}",
+  copyDateText: "Week {week} of {year}: {start} to {end}",
+  copyWeekText: "ISO week {week} of {year}: {start} to {end}",
+  weekRangeError: "Enter a week number from 1 to 53.",
+  yearRange: "Enter a whole year between {min} and {max}.",
+  onlyWeeks: "{year} has only {n} ISO weeks.",
+  weekYearLine: "ISO week {week} of {year} · {n} weeks in {year}",
+});
 ---
 
 <ToolLayout
@@ -32,63 +60,64 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["week-number", "day-of-week", "yearly-calendar"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="grid gap-5 lg:grid-cols-2">
     <div>
-      <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Date → ISO week</h2>
+      <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">{ui.dateToIso}</h2>
       <div class="panel mt-3">
         <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
           <div>
-            <label for="cwc-date" class="field-label">Date</label>
+            <label for="cwc-date" class="field-label">{ui.dateLabel}</label>
             <input id="cwc-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
           </div>
-          <button type="button" id="cwc-today" class="btn-secondary">Today</button>
+          <button type="button" id="cwc-today" class="btn-secondary">{ui.today}</button>
         </div>
         <p id="cwc-date-error" class="field-error" role="alert" hidden></p>
       </div>
       <div id="cwc-date-empty" class="result-box mt-3">
-        <p class="result-label">ISO week</p>
-        <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Pick a date to see its ISO week.</p>
+        <p class="result-label">{ui.isoWeekLabel}</p>
+        <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.dateEmpty}</p>
       </div>
       <div id="cwc-date-valid" class="result-box mt-3" hidden>
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">ISO week</p>
+            <p class="result-label">{ui.isoWeekLabel}</p>
             <p id="cwc-out-week" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">--</p>
             <p id="cwc-out-range" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#cwc-copy-date" label="Copy" />
+          <CopyButton target="#cwc-copy-date" label={ui.copy} />
         </div>
         <p id="cwc-copy-date" class="sr-only"></p>
       </div>
     </div>
 
     <div>
-      <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">ISO week → date</h2>
+      <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">{ui.isoToDate}</h2>
       <div class="panel mt-3">
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
-            <label for="cwc-week" class="field-label">Week number</label>
-            <input id="cwc-week" type="number" class="input" min="1" max="53" step="1" inputmode="numeric" placeholder="e.g. 1" />
+            <label for="cwc-week" class="field-label">{ui.weekNumberLabel}</label>
+            <input id="cwc-week" type="number" class="input" min="1" max="53" step="1" inputmode="numeric" placeholder={ui.weekPlaceholder} />
           </div>
           <div>
-            <label for="cwc-year" class="field-label">Week-year</label>
-            <input id="cwc-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder="e.g. 2026" />
+            <label for="cwc-year" class="field-label">{ui.weekYearLabel}</label>
+            <input id="cwc-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder={ui.yearPlaceholder} />
           </div>
         </div>
         <p id="cwc-week-error" class="field-error" role="alert" hidden></p>
       </div>
       <div id="cwc-week-empty" class="result-box mt-3">
-        <p class="result-label">Date range</p>
-        <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a week number and year to see its dates.</p>
+        <p class="result-label">{ui.dateRangeLabel}</p>
+        <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.weekEmpty}</p>
       </div>
       <div id="cwc-week-valid" class="result-box mt-3" hidden>
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Week range</p>
+            <p class="result-label">{ui.weekRangeLabel}</p>
             <p id="cwc-out-daterange" class="mt-1.5 text-xl font-semibold tracking-[-0.02em] text-ink sm:text-2xl">--</p>
             <p id="cwc-out-weekyear" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#cwc-copy-week" label="Copy" />
+          <CopyButton target="#cwc-copy-week" label={ui.copy} />
         </div>
         <p id="cwc-copy-week" class="sr-only"></p>
       </div>
@@ -105,8 +134,9 @@ import CopyButton from "@/components/CopyButton.astro";
     parseISODate,
     type DateParts,
   } from "../lib/date-math";
-  import { byId, localISODate, readInteger, setInvalid, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, readInteger, setInvalid, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const dateInput = byId<HTMLInputElement>("cwc-date");
   const todayBtn = byId<HTMLButtonElement>("cwc-today");
   const dateError = byId("cwc-date-error");
@@ -140,16 +170,24 @@ import CopyButton from "@/components/CopyButton.astro";
     const date = parseISODate(dateInput.value);
     if (!date) {
       setInvalid(dateInput, true);
-      setErr(dateError, "That date isn't valid.");
+      setErr(dateError, ui.invalidDate);
       if (dateEmpty) dateEmpty.hidden = false;
       if (dateValid) dateValid.hidden = true;
       return;
     }
     const { week, year } = isoWeek(date);
     const range = isoWeekRange(date);
-    setText(byId("cwc-out-week"), `Week ${week}, ${year}`);
-    setText(byId("cwc-out-range"), `${longDate(range.start)} to ${longDate(range.end)}`);
-    setText(byId("cwc-copy-date"), `Week ${week} of ${year}: ${longDate(range.start)} to ${longDate(range.end)}`);
+    setText(byId("cwc-out-week"), fmt(ui.weekOf, { week: String(week), year: String(year) }));
+    setText(byId("cwc-out-range"), fmt(ui.rangeTo, { start: longDate(range.start), end: longDate(range.end) }));
+    setText(
+      byId("cwc-copy-date"),
+      fmt(ui.copyDateText, {
+        week: String(week),
+        year: String(year),
+        start: longDate(range.start),
+        end: longDate(range.end),
+      }),
+    );
     if (dateEmpty) dateEmpty.hidden = true;
     if (dateValid) dateValid.hidden = false;
   }
@@ -172,14 +210,14 @@ import CopyButton from "@/components/CopyButton.astro";
     const year = readInteger(yearInput);
     if (week === null || week < 1 || week > 53) {
       setInvalid(weekInput, true);
-      setErr(weekError, "Enter a week number from 1 to 53.");
+      setErr(weekError, ui.weekRangeError);
       if (weekEmpty) weekEmpty.hidden = false;
       if (weekValid) weekValid.hidden = true;
       return;
     }
     if (year === null || year < 1 || year > 9999) {
       setInvalid(yearInput, true);
-      setErr(weekError, "Enter a whole year between 1 and 9999.");
+      setErr(weekError, fmt(ui.yearRange, { min: "1", max: "9999" }));
       if (weekEmpty) weekEmpty.hidden = false;
       if (weekValid) weekValid.hidden = true;
       return;
@@ -187,7 +225,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const maxWeeks = weeksInYear(year);
     if (week > maxWeeks) {
       setInvalid(weekInput, true);
-      setErr(weekError, `${year} has only ${maxWeeks} ISO weeks.`);
+      setErr(weekError, fmt(ui.onlyWeeks, { year: String(year), n: String(maxWeeks) }));
       if (weekEmpty) weekEmpty.hidden = false;
       if (weekValid) weekValid.hidden = true;
       return;
@@ -195,11 +233,19 @@ import CopyButton from "@/components/CopyButton.astro";
     const week1Monday = isoWeekRange({ year, month: 1, day: 4 }).start;
     const monday = addDays(week1Monday, (week - 1) * 7);
     const sunday = addDays(monday, 6);
-    setText(byId("cwc-out-daterange"), `${longDate(monday)} – ${longDate(sunday)}`);
-    setText(byId("cwc-out-weekyear"), `ISO week ${week} of ${year} · ${maxWeeks} weeks in ${year}`);
+    setText(byId("cwc-out-daterange"), fmt(ui.rangeDash, { start: longDate(monday), end: longDate(sunday) }));
+    setText(
+      byId("cwc-out-weekyear"),
+      fmt(ui.weekYearLine, { week: String(week), year: String(year), n: String(maxWeeks) }),
+    );
     setText(
       byId("cwc-copy-week"),
-      `ISO week ${week} of ${year}: ${formatCivilDate(monday, { day: "numeric", month: "long", year: "numeric" })} to ${formatCivilDate(sunday, { day: "numeric", month: "long", year: "numeric" })}`,
+      fmt(ui.copyWeekText, {
+        week: String(week),
+        year: String(year),
+        start: formatCivilDate(monday, { day: "numeric", month: "long", year: "numeric" }),
+        end: formatCivilDate(sunday, { day: "numeric", month: "long", year: "numeric" }),
+      }),
     );
     if (weekEmpty) weekEmpty.hidden = true;
     if (weekValid) weekValid.hidden = false;

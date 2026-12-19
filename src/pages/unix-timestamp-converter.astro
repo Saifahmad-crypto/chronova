@@ -2,6 +2,60 @@
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "unix-timestamp-converter", {
+  tsToDate: "Timestamp → Date",
+  dateToTs: "Date → Timestamp",
+  unixTimestamp: "Unix timestamp",
+  unitLabel: "Unit",
+  autoDetect: "Auto-detect",
+  useCurrentTimestamp: "Use current timestamp",
+  tsHint:
+    "Whole numbers only. 10 digits are read as seconds, 13 digits as milliseconds. Negative values are dates before 1 January 1970.",
+  tsResultAria: "Timestamp conversion result",
+  emptyTsMsg: "Enter a Unix timestamp — or press “Use current timestamp” — to convert it.",
+  utcTime: "UTC time",
+  copyIso: "Copy ISO",
+  iso8601Utc: "ISO 8601 (UTC)",
+  yourLocalTime: "Your local time",
+  interpretation: "Interpretation",
+  tzForDateTime: "Timezone for the date and time",
+  dateLabel: "Date",
+  timeLabel: "Time (HH:MM:SS)",
+  useCurrentTimeTz: "Use current time in this timezone",
+  dateResultAria: "Date to timestamp result",
+  emptyDateMsg: "Choose a timezone, date, and time to see the Unix timestamp.",
+  unixSeconds: "Unix timestamp (seconds)",
+  unixMilliseconds: "Unix timestamp (milliseconds)",
+  interpretedAs: "Interpreted as",
+  fixTsMsg: "Fix the timestamp above to see the converted date.",
+  errWholeNumber:
+    "Enter a whole number using digits only (a leading minus sign is allowed for dates before 1970).",
+  errTooLarge: "That number is too large to be a Unix timestamp. Try a 10- or 13-digit value.",
+  errOutOfRange: "That timestamp is outside the supported range (years 1 to 9999, or roughly ±{n} seconds).",
+  metaSeconds: "seconds",
+  metaMilliseconds: "milliseconds",
+  metaSecondsEq: " = {v} seconds",
+  metaAutoOne: " · auto-detected from {n} digit (choose a unit to override)",
+  metaAutoMany: " · auto-detected from {n} digits (choose a unit to override)",
+  metaManual: " · unit chosen manually",
+  errBadZone: "Choose a valid timezone for the date and time.",
+  fixFieldMsg: "Fix the highlighted field to see the timestamp.",
+  emptyDatePrompt: "Enter a date and time — or press “Use current time in this timezone” — to see the Unix timestamp.",
+  errBadDate: "That date isn't valid. Check the day and month and try again.",
+  fixDateMsg: "Fix the highlighted date to see the timestamp.",
+  errBadTime: "Enter a valid time in 24-hour format (HH:MM or HH:MM:SS).",
+  fixTimeMsg: "Fix the highlighted time to see the timestamp.",
+  errNonexistent:
+    "{clock} on {date} doesn't exist in {zone} — clocks jump forward and skip that hour when daylight saving starts. Pick a time outside the skipped hour.",
+  emptySkippedMsg: "That local time is skipped by a daylight-saving change. Choose another time.",
+  metaInterpretation: "{clock} on {date} in {zone} ({id}, {offset}).",
+  noteAmbiguous:
+    "This local time happens twice in {zone} when clocks go back ({off1} and {off2} offsets both produce {clock}). The timestamp shown uses the first occurrence.",
+});
 ---
 
 <ToolLayout
@@ -40,15 +94,16 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
   ]}
   related={["timezone-converter", "week-number", "date-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="grid gap-5 lg:grid-cols-2 lg:items-start">
     <!-- Timestamp → Date -->
     <section aria-labelledby="ut-ts-heading" class="min-w-0">
       <div class="panel">
         <h2 id="ut-ts-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
-          Timestamp → Date
+          {ui.tsToDate}
         </h2>
         <div class="mt-3">
-          <label for="ut-ts" class="field-label">Unix timestamp</label>
+          <label for="ut-ts" class="field-label">{ui.unixTimestamp}</label>
           <input
             id="ut-ts"
             type="text"
@@ -61,36 +116,35 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
         </div>
         <div class="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
-            <label for="ut-unit" class="field-label">Unit</label>
+            <label for="ut-unit" class="field-label">{ui.unitLabel}</label>
             <select id="ut-unit" class="input">
-              <option value="auto" selected>Auto-detect</option>
-              <option value="s">Seconds</option>
-              <option value="ms">Milliseconds</option>
+              <option value="auto" selected>{ui.autoDetect}</option>
+              <option value="s">{ui.seconds}</option>
+              <option value="ms">{ui.milliseconds}</option>
             </select>
           </div>
           <div class="flex items-end">
-            <button type="button" id="ut-now" class="btn-secondary w-full">Use current timestamp</button>
+            <button type="button" id="ut-now" class="btn-secondary w-full">{ui.useCurrentTimestamp}</button>
           </div>
         </div>
         <p class="field-hint">
-          Whole numbers only. 10 digits are read as seconds, 13 digits as milliseconds. Negative
-          values are dates before 1 January 1970.
+          {ui.tsHint}
         </p>
         <p id="ut-ts-error" class="field-error" role="alert" hidden></p>
       </div>
 
-      <div class="result-box mt-4" aria-live="polite" aria-label="Timestamp conversion result">
+      <div class="result-box mt-4" aria-live="polite" aria-label={ui.tsResultAria}>
         <div id="ut-ts-empty" hidden>
-          <p class="result-label">Result</p>
+          <p class="result-label">{ui.result}</p>
           <p id="ut-ts-empty-msg" class="mt-2 text-sm leading-relaxed text-ink-secondary">
-            Enter a Unix timestamp — or press “Use current timestamp” — to convert it.
+            {ui.emptyTsMsg}
           </p>
         </div>
 
         <div id="ut-ts-valid">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
-              <p class="result-label">UTC time</p>
+              <p class="result-label">{ui.utcTime}</p>
               <p
                 id="ut-ts-utc"
                 class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-[1.7rem] sm:leading-tight"
@@ -98,20 +152,20 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
                 --
               </p>
             </div>
-            <CopyButton target="#ut-ts-iso" label="Copy ISO" />
+            <CopyButton target="#ut-ts-iso" label={ui.copyIso} />
           </div>
 
           <dl class="mt-4 space-y-2.5 text-sm">
             <div>
-              <dt class="result-label">ISO 8601 (UTC)</dt>
+              <dt class="result-label">{ui.iso8601Utc}</dt>
               <dd id="ut-ts-iso" class="mt-0.5 break-all font-mono text-[13px] text-ink"></dd>
             </div>
             <div>
-              <dt class="result-label">Your local time (<span id="ut-ts-localzone"></span>)</dt>
+              <dt class="result-label">{ui.yourLocalTime} (<span id="ut-ts-localzone"></span>)</dt>
               <dd id="ut-ts-local" class="mt-0.5 leading-relaxed text-ink-secondary"></dd>
             </div>
             <div>
-              <dt class="result-label">Interpretation</dt>
+              <dt class="result-label">{ui.interpretation}</dt>
               <dd id="ut-ts-meta" class="mt-0.5 leading-relaxed text-ink-secondary"></dd>
             </div>
           </dl>
@@ -123,62 +177,62 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     <section aria-labelledby="ut-date-heading" class="min-w-0">
       <div class="panel">
         <h2 id="ut-date-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
-          Date → Timestamp
+          {ui.dateToTs}
         </h2>
         <div class="mt-3">
-          <label for="ut-zone" class="field-label">Timezone for the date and time</label>
+          <label for="ut-zone" class="field-label">{ui.tzForDateTime}</label>
           <ZoneSelect id="ut-zone" selected="UTC" />
         </div>
         <div class="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
-            <label for="ut-date" class="field-label">Date</label>
+            <label for="ut-date" class="field-label">{ui.dateLabel}</label>
             <input id="ut-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
           </div>
           <div>
-            <label for="ut-time" class="field-label">Time (HH:MM:SS)</label>
+            <label for="ut-time" class="field-label">{ui.timeLabel}</label>
             <input id="ut-time" type="time" class="input tabular-nums" step="1" />
           </div>
         </div>
         <div class="mt-3 flex">
-          <button type="button" id="ut-usenow" class="btn-secondary">Use current time in this timezone</button>
+          <button type="button" id="ut-usenow" class="btn-secondary">{ui.useCurrentTimeTz}</button>
         </div>
         <p id="ut-date-error" class="field-error" role="alert" hidden></p>
       </div>
 
-      <div class="result-box mt-4" aria-live="polite" aria-label="Date to timestamp result">
+      <div class="result-box mt-4" aria-live="polite" aria-label={ui.dateResultAria}>
         <div id="ut-date-empty" hidden>
-          <p class="result-label">Result</p>
+          <p class="result-label">{ui.result}</p>
           <p id="ut-date-empty-msg" class="mt-2 text-sm leading-relaxed text-ink-secondary">
-            Choose a timezone, date, and time to see the Unix timestamp.
+            {ui.emptyDateMsg}
           </p>
         </div>
 
         <div id="ut-date-valid">
-          <p class="result-label">Unix timestamp (seconds)</p>
+          <p class="result-label">{ui.unixSeconds}</p>
           <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2">
             <p id="ut-out-seconds" class="break-all font-mono text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
               --
             </p>
-            <CopyButton target="#ut-out-seconds" label="Copy" />
+            <CopyButton target="#ut-out-seconds" label={ui.copy} />
           </div>
 
           <dl class="mt-4 space-y-2.5 text-sm">
             <div>
-              <dt class="result-label">Unix timestamp (milliseconds)</dt>
+              <dt class="result-label">{ui.unixMilliseconds}</dt>
               <dd class="mt-0.5 flex flex-wrap items-center justify-between gap-2">
                 <span id="ut-out-ms" class="break-all font-mono text-[13px] text-ink"></span>
-                <CopyButton target="#ut-out-ms" label="Copy" />
+                <CopyButton target="#ut-out-ms" label={ui.copy} />
               </dd>
             </div>
             <div>
-              <dt class="result-label">ISO 8601 (UTC)</dt>
+              <dt class="result-label">{ui.iso8601Utc}</dt>
               <dd class="mt-0.5 flex flex-wrap items-center justify-between gap-2">
                 <span id="ut-out-iso" class="break-all font-mono text-[13px] text-ink"></span>
-                <CopyButton target="#ut-out-iso" label="Copy" />
+                <CopyButton target="#ut-out-iso" label={ui.copy} />
               </dd>
             </div>
             <div>
-              <dt class="result-label">Interpreted as</dt>
+              <dt class="result-label">{ui.interpretedAs}</dt>
               <dd id="ut-out-meta" class="mt-0.5 leading-relaxed text-ink-secondary"></dd>
             </div>
           </dl>
@@ -201,8 +255,11 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     isValidTimeZone,
     resolveWallTime,
   } from "../lib/timezone";
+  import { siteLocaleTag } from "../lib/prefs";
   import {
     byId,
+    fmt,
+    getToolUi,
     pad2,
     parseHHMM,
     setHidden,
@@ -211,6 +268,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     setText,
   } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const localZone = getLocalTimeZone();
   const MAX_DATE_MS = 253_402_300_799_999; // 31 December 9999 23:59:59.999 UTC
 
@@ -235,16 +293,21 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
   const dateNote = byId("ut-out-note");
 
   function human(instant: Date, zone: string): string {
-    return `${formatInZone(instant, zone, {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hourCycle: "h23",
-    })}${zone === "UTC" ? " UTC" : ""}`;
+    return `${formatInZone(
+      instant,
+      zone,
+      {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      },
+      siteLocaleTag(),
+    )}${zone === "UTC" ? " UTC" : ""}`;
   }
 
   function setTsState(state: "empty" | "valid"): void {
@@ -264,7 +327,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     const raw = tsInput.value.trim();
 
     if (raw === "") {
-      setText(tsEmptyMsg, "Enter a Unix timestamp — or press “Use current timestamp” — to convert it.");
+      setText(tsEmptyMsg, ui.emptyTsMsg);
       setTsState("empty");
       return;
     }
@@ -272,11 +335,10 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     if (!/^-?\d+$/.test(raw)) {
       setInvalid(tsInput, true);
       if (tsError) {
-        tsError.textContent =
-          "Enter a whole number using digits only (a leading minus sign is allowed for dates before 1970).";
+        tsError.textContent = ui.errWholeNumber;
         tsError.hidden = false;
       }
-      setText(tsEmptyMsg, "Fix the timestamp above to see the converted date.");
+      setText(tsEmptyMsg, ui.fixTsMsg);
       setTsState("empty");
       return;
     }
@@ -285,10 +347,10 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     if (!Number.isSafeInteger(n)) {
       setInvalid(tsInput, true);
       if (tsError) {
-        tsError.textContent = "That number is too large to be a Unix timestamp. Try a 10- or 13-digit value.";
+        tsError.textContent = ui.errTooLarge;
         tsError.hidden = false;
       }
-      setText(tsEmptyMsg, "Fix the timestamp above to see the converted date.");
+      setText(tsEmptyMsg, ui.fixTsMsg);
       setTsState("empty");
       return;
     }
@@ -307,28 +369,28 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     if (!Number.isFinite(ms) || Number.isNaN(instant.getTime()) || Math.abs(ms) > MAX_DATE_MS || year < 1 || year > 9999) {
       setInvalid(tsInput, true);
       if (tsError) {
-        tsError.textContent = `That timestamp is outside the supported range (years 1 to 9999, or roughly ±${Math.round(MAX_DATE_MS / 1000).toLocaleString("en-US")} seconds).`;
+        tsError.textContent = fmt(ui.errOutOfRange, { n: Math.round(MAX_DATE_MS / 1000).toLocaleString("en-US") });
         tsError.hidden = false;
       }
-      setText(tsEmptyMsg, "Fix the timestamp above to see the converted date.");
+      setText(tsEmptyMsg, ui.fixTsMsg);
       setTsState("empty");
       return;
     }
 
     const digits = raw.replace("-", "").length;
-    const unitWord = unit === "s" ? "seconds" : "milliseconds";
+    const unitWord = unit === "s" ? ui.metaSeconds : ui.metaMilliseconds;
     let meta = `${n.toLocaleString("en-US")} ${unitWord}`;
     if (unit === "ms") {
       const secondsValue = n / 1000;
       const secondsText = Number.isInteger(secondsValue)
         ? secondsValue.toLocaleString("en-US")
         : String(secondsValue);
-      meta += ` = ${secondsText} seconds`;
+      meta += fmt(ui.metaSecondsEq, { v: secondsText });
     }
     meta +=
       selectedUnit === "auto"
-        ? ` · auto-detected from ${digits} digit${digits === 1 ? "" : "s"} (choose a unit to override)`
-        : " · unit chosen manually";
+        ? fmt(digits === 1 ? ui.metaAutoOne : ui.metaAutoMany, { n: digits })
+        : ui.metaManual;
 
     setText(byId("ut-ts-utc"), human(instant, "UTC"));
     setText(byId("ut-ts-iso"), instant.toISOString());
@@ -351,10 +413,10 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     const zone = zoneSelect.value;
     if (!isValidTimeZone(zone)) {
       if (dateError) {
-        dateError.textContent = "Choose a valid timezone for the date and time.";
+        dateError.textContent = ui.errBadZone;
         dateError.hidden = false;
       }
-      setText(dateEmptyMsg, "Fix the highlighted field to see the timestamp.");
+      setText(dateEmptyMsg, ui.fixFieldMsg);
       setDateState("empty");
       return;
     }
@@ -363,10 +425,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     const timeRaw = timeInput.value;
 
     if (!dateRaw || !timeRaw) {
-      setText(
-        dateEmptyMsg,
-        "Enter a date and time — or press “Use current time in this timezone” — to see the Unix timestamp.",
-      );
+      setText(dateEmptyMsg, ui.emptyDatePrompt);
       setDateState("empty");
       return;
     }
@@ -375,10 +434,10 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     if (!date) {
       setInvalid(dateInput, true);
       if (dateError) {
-        dateError.textContent = "That date isn't valid. Check the day and month and try again.";
+        dateError.textContent = ui.errBadDate;
         dateError.hidden = false;
       }
-      setText(dateEmptyMsg, "Fix the highlighted date to see the timestamp.");
+      setText(dateEmptyMsg, ui.fixDateMsg);
       setDateState("empty");
       return;
     }
@@ -387,10 +446,10 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     if (!time) {
       setInvalid(timeInput, true);
       if (dateError) {
-        dateError.textContent = "Enter a valid time in 24-hour format (HH:MM or HH:MM:SS).";
+        dateError.textContent = ui.errBadTime;
         dateError.hidden = false;
       }
-      setText(dateEmptyMsg, "Fix the highlighted time to see the timestamp.");
+      setText(dateEmptyMsg, ui.fixTimeMsg);
       setDateState("empty");
       return;
     }
@@ -412,14 +471,18 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     if (resolved.status === "nonexistent") {
       setInvalid(timeInput, true);
       if (dateError) {
-        dateError.textContent = `${clock} on ${formatCivilDate(date, {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        })} doesn't exist in ${zoneTitle} — clocks jump forward and skip that hour when daylight saving starts. Pick a time outside the skipped hour.`;
+        dateError.textContent = fmt(ui.errNonexistent, {
+          clock,
+          date: formatCivilDate(date, {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          }),
+          zone: zoneTitle,
+        });
         dateError.hidden = false;
       }
-      setText(dateEmptyMsg, "That local time is skipped by a daylight-saving change. Choose another time.");
+      setText(dateEmptyMsg, ui.emptySkippedMsg);
       setDateState("empty");
       return;
     }
@@ -433,20 +496,27 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     setText(byId("ut-out-iso"), instant.toISOString());
     setText(
       byId("ut-out-meta"),
-      `${clock} on ${formatCivilDate(date, {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })} in ${zoneTitle} (${zone}, ${formatOffsetLabel(offsetMinutes)}).`,
+      fmt(ui.metaInterpretation, {
+        clock,
+        date: formatCivilDate(date, {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }),
+        zone: zoneTitle,
+        id: zone,
+        offset: formatOffsetLabel(offsetMinutes),
+      }),
     );
 
     if (resolved.status === "ambiguous" && dateNote) {
-      dateNote.textContent = `This local time happens twice in ${zoneTitle} when clocks go back (${formatOffsetLabel(
-        resolved.candidates[0].offsetMinutes,
-      )} and ${formatOffsetLabel(
-        resolved.candidates[1].offsetMinutes,
-      )} offsets both produce ${clock}). The timestamp shown uses the first occurrence.`;
+      dateNote.textContent = fmt(ui.noteAmbiguous, {
+        zone: zoneTitle,
+        off1: formatOffsetLabel(resolved.candidates[0].offsetMinutes),
+        off2: formatOffsetLabel(resolved.candidates[1].offsetMinutes),
+        clock,
+      });
       dateNote.hidden = false;
     }
 

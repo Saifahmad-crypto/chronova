@@ -1,5 +1,24 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "retirement-calculator", {
+  dob: "Date of birth",
+  retAge: "Retirement age",
+  retirementDate: "Retirement date",
+  enterDob: "Enter your date of birth to see when you reach your target age.",
+  yearsLeft: "Years left",
+  monthsDays: "Months + days",
+  totalDays: "Total days",
+  weeksLeft: "Weeks left",
+  ageRange: "Enter an age between 40 and 80.",
+  alreadyReached: "You've already reached that age — pick a higher target.",
+  leadOne: "You reach age {age} on {date} — that's {n} year away.",
+  leadMany: "You reach age {age} on {date} — that's {n} years away.",
+  monthsDaysShort: "{m} mo {d} d",
+});
 ---
 
 <ToolLayout
@@ -29,50 +48,51 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["age-calculator", "birthday-countdown", "time-until"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-3">
       <div>
-        <label for="rc-birth" class="field-label">Date of birth</label>
+        <label for="rc-birth" class="field-label">{ui.dob}</label>
         <input id="rc-birth" type="date" class="input" min="1900-01-01" />
       </div>
       <div>
-        <label for="rc-age" class="field-label">Retirement age</label>
+        <label for="rc-age" class="field-label">{ui.retAge}</label>
         <input id="rc-age" type="number" class="input tabular-nums" min="40" max="80" value="65" />
       </div>
       <div>
-        <label for="rc-today" class="field-label">Today</label>
+        <label for="rc-today" class="field-label">{ui.today}</label>
         <input id="rc-today" type="date" class="input" />
       </div>
     </div>
     <p id="rc-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.result}>
     <div id="rc-empty" class="result-box">
-      <p class="result-label">Retirement date</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter your date of birth to see when you reach your target age.</p>
+      <p class="result-label">{ui.retirementDate}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.enterDob}</p>
     </div>
     <div id="rc-valid" hidden>
       <div class="result-box">
-        <p class="result-label">Retirement date</p>
+        <p class="result-label">{ui.retirementDate}</p>
         <p id="rc-date" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl">--</p>
         <p id="rc-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-4">
         <div class="result-stat">
-          <dt class="result-label">Years left</dt>
+          <dt class="result-label">{ui.yearsLeft}</dt>
           <dd id="rc-years" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Months + days</dt>
+          <dt class="result-label">{ui.monthsDays}</dt>
           <dd id="rc-months" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Total days</dt>
+          <dt class="result-label">{ui.totalDays}</dt>
           <dd id="rc-days" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Weeks left</dt>
+          <dt class="result-label">{ui.weeksLeft}</dt>
           <dd id="rc-weeks" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -83,7 +103,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
 <script>
   import { retirementDate } from "../lib/retirement";
   import { formatCivilDate, parseISODate, type DateParts } from "../lib/date-math";
-  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+  import { byId, fmt, getToolUi, localISODate, setInvalid, setText } from "../lib/tool-ui";
+
+  const ui = getToolUi();
 
   const birthInput = byId<HTMLInputElement>("rc-birth");
   const ageInput = byId<HTMLInputElement>("rc-age");
@@ -116,7 +139,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const result = retirementDate(birth, targetAge, today);
     if (!result) {
       setInvalid(birthInput, true);
-      setError(targetAge <= 0 || targetAge > 120 ? "Enter an age between 40 and 80." : "You've already reached that age — pick a higher target.");
+      setError(targetAge <= 0 || targetAge > 120 ? ui.ageRange : ui.alreadyReached);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -126,12 +149,12 @@ import ToolLayout from "@/components/ToolLayout.astro";
     setText(byId("rc-date"), dateText);
     setText(
       byId("rc-lead"),
-      `You reach age ${targetAge} on ${dateText} — that's ${result.yearsRemaining} year${result.yearsRemaining === 1 ? "" : "s"} away.`,
+      fmt(result.yearsRemaining === 1 ? ui.leadOne : ui.leadMany, { age: targetAge, date: dateText, n: result.yearsRemaining }),
     );
     setText(byId("rc-years"), String(result.yearsRemaining));
-    setText(byId("rc-months"), `${result.monthsRemaining} mo ${result.daysPart} d`);
-    setText(byId("rc-days"), result.daysRemaining.toLocaleString());
-    setText(byId("rc-weeks"), result.weeksRemaining.toLocaleString());
+    setText(byId("rc-months"), fmt(ui.monthsDaysShort, { m: result.monthsRemaining, d: result.daysPart }));
+    setText(byId("rc-days"), result.daysRemaining.toLocaleString(siteLocaleTag()));
+    setText(byId("rc-weeks"), result.weeksRemaining.toLocaleString(siteLocaleTag()));
 
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;

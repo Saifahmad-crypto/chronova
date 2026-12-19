@@ -1,19 +1,56 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "cron-expression-explainer", {
+  presetEvery15: "Every 15 min, weekdays 9–5",
+  presetWeekdays0900: "Weekdays at 09:00",
+  presetEvery6h: "Every 6 hours",
+  presetFirstOfMonth: "1st of the month, midnight",
+  presetSundays0230: "Sundays at 02:30",
+  presetDaily0800: "Daily at 08:00",
+  presetWeekdayMidnight: "Every weekday midnight",
+  presetHourlyWeekdays: "Hourly on weekdays",
+  presetFirstMonday: "First Monday of month",
+  presetEvery10min: "Every 10 minutes",
+  presetWeekendsMidnight: "Weekends at midnight",
+  presetQuarterly: "Quarterly on the 1st",
+  inputLabel: "Cron expression (5 fields)",
+  fieldsHint:
+    "Fields: minute · hour · day of month · month · day of week. Supports * , - / and names (JAN–DEC, SUN–SAT).",
+  presetsAria: "Cron presets",
+  examplesLabel: "Examples:",
+  tzGroupAria: "Timezone for next runs",
+  localTimeBtn: "Local time",
+  englishDesc: "English description",
+  resultAria: "Cron expression result",
+  cronSchedule: "Cron schedule",
+  emptyMsg: "Enter a valid 5-field cron expression to see it explained.",
+  plainEnglish: "In plain English",
+  fieldBreakdown: "Field breakdown",
+  nextRuns: "Next 5 runs (your local time)",
+  emptyEnter: "Enter a cron expression to see it explained.",
+  errEnter: "Enter a cron expression.",
+  emptyFix: "Fix the expression to see the schedule.",
+  noRuns: "No matching run time found within the next year.",
+  nextNote: "Times shown in {tz}. Leap-day or impossible dates (like 31 February) are skipped.",
+});
 
 const presets = [
-  { label: "Every 15 min, weekdays 9–5", value: "*/15 9-17 * * 1-5" },
-  { label: "Weekdays at 09:00", value: "0 9 * * 1-5" },
-  { label: "Every 6 hours", value: "0 */6 * * *" },
-  { label: "1st of the month, midnight", value: "0 0 1 * *" },
-  { label: "Sundays at 02:30", value: "30 2 * * 0" },
-  { label: "Daily at 08:00", value: "0 8 * * *" },
-  { label: "Every weekday midnight", value: "0 0 * * 1-5" },
-  { label: "Hourly on weekdays", value: "0 9-17 * * 1-5" },
-  { label: "First Monday of month", value: "0 9 1-7 * 1" },
-  { label: "Every 10 minutes", value: "*/10 * * * *" },
-  { label: "Weekends at midnight", value: "0 0 * * 0,6" },
-  { label: "Quarterly on the 1st", value: "0 0 1 1,4,7,10 *" },
+  { label: ui.presetEvery15, value: "*/15 9-17 * * 1-5" },
+  { label: ui.presetWeekdays0900, value: "0 9 * * 1-5" },
+  { label: ui.presetEvery6h, value: "0 */6 * * *" },
+  { label: ui.presetFirstOfMonth, value: "0 0 1 * *" },
+  { label: ui.presetSundays0230, value: "30 2 * * 0" },
+  { label: ui.presetDaily0800, value: "0 8 * * *" },
+  { label: ui.presetWeekdayMidnight, value: "0 0 * * 1-5" },
+  { label: ui.presetHourlyWeekdays, value: "0 9-17 * * 1-5" },
+  { label: ui.presetFirstMonday, value: "0 9 1-7 * 1" },
+  { label: ui.presetEvery10min, value: "*/10 * * * *" },
+  { label: ui.presetWeekendsMidnight, value: "0 0 * * 0,6" },
+  { label: ui.presetQuarterly, value: "0 0 1 1,4,7,10 *" },
 ];
 ---
 
@@ -51,8 +88,9 @@ const presets = [
   ]}
   related={["unix-timestamp-converter", "timestamp-to-date", "iso-8601-converter"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
-    <label for="cron-input" class="field-label">Cron expression (5 fields)</label>
+    <label for="cron-input" class="field-label">{ui.inputLabel}</label>
     <input
       id="cron-input"
       type="text"
@@ -64,10 +102,10 @@ const presets = [
       value="*/15 9-17 * * 1-5"
     />
     <p class="mt-2 text-xs text-ink-muted">
-      Fields: minute · hour · day of month · month · day of week. Supports * , - / and names (JAN–DEC, SUN–SAT).
+      {ui.fieldsHint}
     </p>
-    <div class="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Cron presets">
-      <span class="text-xs font-medium text-ink-muted">Examples:</span>
+    <div class="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label={ui.presetsAria}>
+      <span class="text-xs font-medium text-ink-muted">{ui.examplesLabel}</span>
       {
         presets.map((preset) => (
           <button
@@ -83,34 +121,34 @@ const presets = [
     <p id="cron-error" class="field-error" role="alert" hidden></p>
 
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
-      <div class="segmented" role="group" aria-label="Timezone for next runs">
-        <button type="button" data-cron-mode="local" aria-pressed="true">Local time</button>
+      <div class="segmented" role="group" aria-label={ui.tzGroupAria}>
+        <button type="button" data-cron-mode="local" aria-pressed="true">{ui.localTimeBtn}</button>
         <button type="button" data-cron-mode="utc" aria-pressed="false">UTC</button>
       </div>
       <button type="button" id="cron-hindi" class="btn-ghost px-2.5 py-1.5 text-xs">हिन्दी विवरण</button>
     </div>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Cron expression result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="cron-empty" class="result-box" hidden>
-      <p class="result-label">Cron schedule</p>
+      <p class="result-label">{ui.cronSchedule}</p>
       <p id="cron-empty-text" class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Enter a valid 5-field cron expression to see it explained.
+        {ui.emptyMsg}
       </p>
     </div>
     <div id="cron-valid">
       <div class="result-box">
-        <p class="result-label">In plain English</p>
+        <p class="result-label">{ui.plainEnglish}</p>
         <p id="cron-summary" class="mt-2 text-[15px] leading-relaxed text-ink"></p>
       </div>
 
       <div class="mt-4 grid gap-5 lg:grid-cols-2">
         <div class="panel">
-          <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">Field breakdown</h2>
+          <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">{ui.fieldBreakdown}</h2>
           <dl id="cron-fields" class="mt-3 space-y-2.5 text-sm"></dl>
         </div>
         <div class="panel">
-          <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">Next 5 runs (your local time)</h2>
+          <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">{ui.nextRuns}</h2>
           <ol id="cron-next" class="mt-3 space-y-2 text-sm"></ol>
           <p id="cron-next-note" class="mt-3 text-xs leading-relaxed text-ink-muted"></p>
         </div>
@@ -120,7 +158,7 @@ const presets = [
 </ToolLayout>
 
 <script>
-  import { byId, el } from "../lib/tool-ui";
+  import { byId, el, fmt, getToolUi } from "../lib/tool-ui";
   import {
     SPECS,
     parseCron,
@@ -131,6 +169,7 @@ const presets = [
     formatRun,
   } from "../lib/cron";
 
+  const ui = getToolUi();
   const input = byId<HTMLInputElement>("cron-input");
   const errorEl = byId("cron-error");
   const emptyEl = byId("cron-empty");
@@ -162,13 +201,13 @@ const presets = [
     setError(null);
     const raw = input?.value.trim() ?? "";
     if (!raw) {
-      showEmpty("Enter a cron expression to see it explained.");
-      setError("Enter a cron expression.");
+      showEmpty(ui.emptyEnter);
+      setError(ui.errEnter);
       return;
     }
     const result = parseCron(raw);
     if (!result.ok) {
-      showEmpty("Fix the expression to see the schedule.");
+      showEmpty(ui.emptyFix);
       setError(result.error);
       return;
     }
@@ -202,7 +241,7 @@ const presets = [
     if (nextEl) {
       nextEl.replaceChildren();
       if (runs.length === 0) {
-        nextEl.append(el("li", "text-sm text-ink-muted", "No matching run time found within the next year."));
+        nextEl.append(el("li", "text-sm text-ink-muted", ui.noRuns));
       } else {
         runs.forEach((run) => {
           nextEl.append(el("li", "rounded-control border border-line bg-surface px-3 py-2 font-medium text-ink tabular-nums", formatRun(run, useUtc)));
@@ -211,7 +250,7 @@ const presets = [
     }
     const tzLabel = useUtc ? "UTC" : (Intl.DateTimeFormat().resolvedOptions().timeZone || "local");
     if (nextNote) {
-      nextNote.textContent = `Times shown in ${tzLabel}. Leap-day or impossible dates (like 31 February) are skipped.`;
+      nextNote.textContent = fmt(ui.nextNote, { tz: tzLabel });
     }
   }
 
@@ -253,7 +292,7 @@ const presets = [
 
   hindiBtn?.addEventListener("click", () => {
     useHindi = !useHindi;
-    hindiBtn.textContent = useHindi ? "English description" : "हिन्दी विवरण";
+    hindiBtn.textContent = useHindi ? ui.englishDesc : "हिन्दी विवरण";
     compute();
   });
 

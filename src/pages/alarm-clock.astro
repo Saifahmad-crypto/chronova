@@ -1,5 +1,36 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "alarm-clock", {
+  alarmTime: "Alarm time",
+  setAlarmHint: "Set an alarm to start the countdown.",
+  timeUntilAlarm: "Time until alarm",
+  setAlarm: "Set alarm",
+  updateAlarm: "Update alarm",
+  snooze9m: "Snooze 9m",
+  dismiss: "Dismiss",
+  enableNotifications: "Enable notifications",
+  tabHint: "Keep this tab open for the alarm to fire. Times are your device's local time.",
+  notifUnsupported: "Notifications not supported in this browser.",
+  notifEnabled: "Notifications enabled.",
+  notifBlocked: "Notifications blocked — allow them in site settings.",
+  notifTitle: "Chronova alarm",
+  notifBody: "It's {time} — alarm time.",
+  ringingStatus: "⏰ Alarm is ringing!",
+  ringingAnnounce: "Alarm ringing. Snooze or dismiss.",
+  pickTime: "Pick a valid time first.",
+  setFor: "Alarm set for {time}.",
+  setAnnounce: "Alarm set.",
+  snoozedStatus: "Snoozed — ringing again in 9 minutes.",
+  snoozedAnnounce: "Alarm snoozed for 9 minutes.",
+  dismissedStatus: "Alarm dismissed. Set another one whenever you like.",
+  dismissedAnnounce: "Alarm dismissed.",
+  cleared: "Alarm cleared.",
+  toastNotifEnabled: "Notifications enabled",
+});
 ---
 
 <ToolLayout
@@ -28,21 +59,22 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["timer", "pomodoro-timer", "countdown"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="flex flex-col items-center py-6 text-center sm:py-8">
-      <p class="result-label">Alarm time</p>
+      <p class="result-label">{ui.alarmTime}</p>
       <input
         id="ac-time"
         type="time"
         value="07:30"
         class="mt-3 w-56 text-center font-mono text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl"
-        aria-label="Alarm time"
+        aria-label={ui.alarmTime}
       />
-      <p id="ac-status" class="mt-4 text-sm text-ink-muted">Set an alarm to start the countdown.</p>
+      <p id="ac-status" class="mt-4 text-sm text-ink-muted">{ui.setAlarmHint}</p>
       <p
         id="ac-countdown"
         role="timer"
-        aria-label="Time until alarm"
+        aria-label={ui.timeUntilAlarm}
         class="mt-3 hidden font-mono text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl"
       >
         0:00:00
@@ -50,27 +82,29 @@ import ToolLayout from "@/components/ToolLayout.astro";
     </div>
 
     <div class="flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
-      <button type="button" id="ac-set" class="btn-primary min-w-32">Set alarm</button>
-      <button type="button" id="ac-snooze" class="btn-secondary min-w-28" hidden>Snooze 9m</button>
-      <button type="button" id="ac-dismiss" class="btn-secondary min-w-28" hidden>Dismiss</button>
-      <button type="button" id="ac-clear" class="btn-ghost min-w-24" hidden>Clear</button>
+      <button type="button" id="ac-set" class="btn-primary min-w-32">{ui.setAlarm}</button>
+      <button type="button" id="ac-snooze" class="btn-secondary min-w-28" hidden>{ui.snooze9m}</button>
+      <button type="button" id="ac-dismiss" class="btn-secondary min-w-28" hidden>{ui.dismiss}</button>
+      <button type="button" id="ac-clear" class="btn-ghost min-w-24" hidden>{ui.clear}</button>
     </div>
 
     <div class="mt-4 flex flex-wrap items-center justify-center gap-3 border-t border-line pt-4 text-sm text-ink-secondary">
-      <button type="button" id="ac-notify" class="btn-ghost text-xs">Enable notifications</button>
+      <button type="button" id="ac-notify" class="btn-ghost text-xs">{ui.enableNotifications}</button>
       <span id="ac-notify-state" class="text-xs text-ink-muted"></span>
     </div>
 
     <p class="mt-3 text-center text-xs text-ink-muted">
-      Keep this tab open for the alarm to fire. Times are your device's local time.
+      {ui.tabHint}
     </p>
   </div>
 </ToolLayout>
 
 <script>
   import { formatHms, isDue, msUntil, nextOccurrence, snoozeFrom } from "../lib/alarm";
-  import { announce, byId, notifyUser, pageSignal, playAlarm, showToast } from "../lib/tool-ui";
+  import { announce, byId, fmt, getToolUi, notifyUser, pageSignal, playAlarm, showToast } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
 
+  const ui = getToolUi();
   const timeInput = byId<HTMLInputElement>("ac-time");
   const setBtn = byId<HTMLButtonElement>("ac-set");
   const snoozeBtn = byId<HTMLButtonElement>("ac-snooze");
@@ -91,13 +125,13 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (!notifyState) return;
     const supported = "Notification" in window;
     if (!supported) {
-      notifyState.textContent = "Notifications not supported in this browser.";
+      notifyState.textContent = ui.notifUnsupported;
       if (notifyBtn) notifyBtn.hidden = true;
       return;
     }
     const perm = Notification.permission;
     notifyState.textContent =
-      perm === "granted" ? "Notifications enabled." : perm === "denied" ? "Notifications blocked — allow them in site settings." : "";
+      perm === "granted" ? ui.notifEnabled : perm === "denied" ? ui.notifBlocked : "";
     if (notifyBtn) notifyBtn.hidden = perm !== "default";
   }
 
@@ -115,10 +149,15 @@ import ToolLayout from "@/components/ToolLayout.astro";
     ringing = true;
     window.clearInterval(intervalId);
     playAlarm();
-    notifyUser("Chronova alarm", `It's ${(target ?? new Date()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} — alarm time.`);
+    notifyUser(
+      ui.notifTitle,
+      fmt(ui.notifBody, {
+        time: (target ?? new Date()).toLocaleTimeString(siteLocaleTag(), { hour: "2-digit", minute: "2-digit" }),
+      }),
+    );
     if (countdown) countdown.textContent = "0:00:00";
-    if (status) status.textContent = "⏰ Alarm is ringing!";
-    announce("Alarm ringing. Snooze or dismiss.");
+    if (status) status.textContent = ui.ringingStatus;
+    announce(ui.ringingAnnounce);
     setButtons(true);
   }
 
@@ -126,14 +165,14 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (snoozeBtn) snoozeBtn.hidden = !isRinging;
     if (dismissBtn) dismissBtn.hidden = !isRinging;
     if (clearBtn) clearBtn.hidden = isRinging || !target;
-    if (setBtn) setBtn.textContent = target && !isRinging ? "Update alarm" : "Set alarm";
+    if (setBtn) setBtn.textContent = target && !isRinging ? ui.updateAlarm : ui.setAlarm;
   }
 
   function setAlarm(): void {
     const value = timeInput?.value ?? "";
     const match = /^(\d{2}):(\d{2})$/.exec(value);
     if (!match) {
-      if (status) status.textContent = "Pick a valid time first.";
+      if (status) status.textContent = ui.pickTime;
       return;
     }
     const hour = Number(match[1]);
@@ -144,8 +183,12 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (countdown) countdown.classList.remove("hidden");
     intervalId = window.setInterval(tick, 250);
     tick();
-    if (status) status.textContent = `Alarm set for ${target.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`;
-    announce("Alarm set.");
+    if (status) {
+      status.textContent = fmt(ui.setFor, {
+        time: target.toLocaleTimeString(siteLocaleTag(), { hour: "2-digit", minute: "2-digit" }),
+      });
+    }
+    announce(ui.setAnnounce);
     setButtons(false);
   }
 
@@ -168,25 +211,25 @@ import ToolLayout from "@/components/ToolLayout.astro";
     window.clearInterval(intervalId);
     intervalId = window.setInterval(tick, 250);
     if (countdown) countdown.classList.remove("hidden");
-    if (status) status.textContent = "Snoozed — ringing again in 9 minutes.";
-    announce("Alarm snoozed for 9 minutes.");
+    if (status) status.textContent = ui.snoozedStatus;
+    announce(ui.snoozedAnnounce);
     setButtons(false);
     tick();
   });
   dismissBtn?.addEventListener("click", () => {
     window.clearInterval(intervalId);
-    stop("Alarm dismissed. Set another one whenever you like.");
-    announce("Alarm dismissed.");
+    stop(ui.dismissedStatus);
+    announce(ui.dismissedAnnounce);
   });
   clearBtn?.addEventListener("click", () => {
-    stop("Alarm cleared.");
-    announce("Alarm cleared.");
+    stop(ui.cleared);
+    announce(ui.cleared);
   });
   notifyBtn?.addEventListener("click", async () => {
     if (!("Notification" in window)) return;
     const result = await Notification.requestPermission();
     updateNotifyState();
-    if (result === "granted") showToast("Notifications enabled", "success");
+    if (result === "granted") showToast(ui.toastNotifEnabled, "success");
   });
 
   timeInput?.addEventListener("keydown", (event) => {

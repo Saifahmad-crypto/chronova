@@ -1,22 +1,50 @@
 ---
 import { ChevronLeft, ChevronRight } from "@lucide/astro";
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath, localeTag } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
 
-const months = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const locale = localeFromPath(Astro.url.pathname);
+const tag = localeTag[locale];
+
+// 1 January 2001 is a Monday — used only to name the twelve months / seven weekdays.
+const months = Array.from({ length: 12 }, (_, index) =>
+  new Intl.DateTimeFormat(tag, { month: "long" }).format(new Date(Date.UTC(2001, index, 1))),
+);
+const weekdays = Array.from({ length: 7 }, (_, index) =>
+  new Intl.DateTimeFormat(tag, { weekday: "short" }).format(new Date(Date.UTC(2001, 0, 1 + index))),
+);
+
+const ui = useToolUi(locale, "monthly-calendar", {
+  prevMonth: "Previous month",
+  nextMonth: "Next month",
+  jumpToMonth: "Jump to month",
+  jumpToYear: "Jump to year",
+  yearPlaceholder: "Year",
+  wkHeader: "Wk",
+  weekNoteMon: "Week numbers follow ISO 8601 (weeks run Monday to Sunday). Arrow keys move the selected date while the calendar has focus.",
+  weekNoteSun: "Weeks start on Sunday (from your preferences); week numbers still follow ISO 8601. Arrow keys move the selected date while the calendar has focus.",
+  selectedDatePanel: "Selected date details",
+  selectedDate: "Selected date",
+  openWeekTool: "Open week number tool",
+  isoWeekLabel: "ISO week",
+  dayOfYearLabel: "Day of the year",
+  daysInMonthLabel: "Days in this month",
+  weekOf: "Week {week} · {year}",
+  dayOfTotal: "Day {doy} of {total}",
+  daysOne: "{n} day",
+  daysMany: "{n} days",
+  relativeToday: "That's today.",
+  relativeTomorrow: "Tomorrow.",
+  relativeYesterday: "Yesterday.",
+  relativeInOne: "In {n} day.",
+  relativeInMany: "In {n} days.",
+  relativeAgoOne: "{n} day ago.",
+  relativeAgoMany: "{n} days ago.",
+  yearRange: "Enter a whole year between {min} and {max}.",
+  isoWeekAria: "ISO week {week}",
+  todaySuffix: " (today)",
+});
 ---
 
 <ToolLayout
@@ -54,10 +82,11 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   ]}
   related={["week-number", "days-between-dates", "leap-year"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2">
-        <button type="button" id="mc-prev" class="btn-secondary px-2.5 py-2" aria-label="Previous month">
+        <button type="button" id="mc-prev" class="btn-secondary px-2.5 py-2" aria-label={ui.prevMonth}>
           <ChevronLeft class="size-4" aria-hidden="true" />
         </button>
         <h2
@@ -67,17 +96,17 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
         >
           --
         </h2>
-        <button type="button" id="mc-next" class="btn-secondary px-2.5 py-2" aria-label="Next month">
+        <button type="button" id="mc-next" class="btn-secondary px-2.5 py-2" aria-label={ui.nextMonth}>
           <ChevronRight class="size-4" aria-hidden="true" />
         </button>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <label for="mc-month" class="sr-only">Jump to month</label>
+        <label for="mc-month" class="sr-only">{ui.jumpToMonth}</label>
         <select id="mc-month" class="input w-auto py-2 text-sm">
           {months.map((name, index) => <option value={index + 1}>{name}</option>)}
         </select>
-        <label for="mc-year" class="sr-only">Jump to year</label>
+        <label for="mc-year" class="sr-only">{ui.jumpToYear}</label>
         <input
           id="mc-year"
           type="number"
@@ -86,9 +115,9 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
           max="9999"
           step="1"
           inputmode="numeric"
-          placeholder="Year"
+          placeholder={ui.yearPlaceholder}
         />
-        <button type="button" id="mc-today" class="btn-secondary px-3 py-2 text-sm">Today</button>
+        <button type="button" id="mc-today" class="btn-secondary px-3 py-2 text-sm">{ui.today}</button>
       </div>
     </div>
 
@@ -100,28 +129,27 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
           class="grid grid-cols-[2rem_repeat(7,minmax(0,1fr))] gap-1 pb-1 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted"
           aria-hidden="true"
         >
-          <span class="py-1.5">Wk</span>
+          <span class="py-1.5">{ui.wkHeader}</span>
           {weekdays.map((day, index) => <span class="py-1.5" data-mc-weekday={index}>{day}</span>)}
         </div>
         <div id="mc-grid" role="grid" aria-labelledby="mc-title"></div>
       </div>
     </div>
     <p class="mt-3 text-xs text-ink-muted" data-mc-weeknote>
-      Week numbers follow ISO 8601 (weeks run Monday to Sunday). Arrow keys move the selected date
-      while the calendar has focus.
+      {ui.weekNoteMon}
     </p>
   </div>
 
-  <div class="panel mt-5" aria-live="polite" aria-label="Selected date details">
+  <div class="panel mt-5" aria-live="polite" aria-label={ui.selectedDatePanel}>
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <p class="result-label">Selected date</p>
+        <p class="result-label">{ui.selectedDate}</p>
         <p id="mc-detail-date" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">
           --
         </p>
         <p id="mc-detail-relative" class="mt-1 text-sm text-ink-secondary"></p>
       </div>
-      <a href="/week-number/" class="btn-ghost px-2.5 py-1.5 text-xs">Open week number tool</a>
+      <a href="/week-number/" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.openWeekTool}</a>
     </div>
 
     <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -130,15 +158,15 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
         <dd id="mc-detail-iso" class="mt-1 font-mono text-sm font-medium text-ink"></dd>
       </div>
       <div class="result-stat">
-        <dt class="result-label">ISO week</dt>
+        <dt class="result-label">{ui.isoWeekLabel}</dt>
         <dd id="mc-detail-week" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
       </div>
       <div class="result-stat">
-        <dt class="result-label">Day of the year</dt>
+        <dt class="result-label">{ui.dayOfYearLabel}</dt>
         <dd id="mc-detail-doy" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
       </div>
       <div class="result-stat">
-        <dt class="result-label">Days in this month</dt>
+        <dt class="result-label">{ui.daysInMonthLabel}</dt>
         <dd id="mc-detail-monthdays" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
       </div>
     </dl>
@@ -159,25 +187,16 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     weekdayIndex,
     type DateParts,
   } from "../lib/date-math";
-  import { byId, el, pageSignal, setInvalid, setText } from "../lib/tool-ui";
-  import { getPrefs, onPrefsChange } from "../lib/prefs";
+  import { byId, el, fmt, getToolUi, pageSignal, setInvalid, setText } from "../lib/tool-ui";
+  import { getPrefs, onPrefsChange, siteLocaleTag } from "../lib/prefs";
 
+  const ui = getToolUi();
   const pageAbort = pageSignal();
 
-  const MONTH_NAMES = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ];
+  /** Month names in the site language. */
+  const MONTH_NAMES = Array.from({ length: 12 }, (_, index) =>
+    new Intl.DateTimeFormat(siteLocaleTag(), { month: "long" }).format(new Date(Date.UTC(2001, index, 1))),
+  );
   const MIN_YEAR = 1;
   const MAX_YEAR = 9999;
 
@@ -201,8 +220,10 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   let viewMonth = today.month;
   let weekStartsOn: 0 | 1 = getPrefs().weekStart === "sun" ? 0 : 1;
 
-  const WEEKDAYS_MON = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-  const WEEKDAYS_SUN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const WEEKDAYS_MON = Array.from({ length: 7 }, (_, index) =>
+    new Intl.DateTimeFormat(siteLocaleTag(), { weekday: "short" }).format(new Date(Date.UTC(2001, 0, 1 + index))),
+  );
+  const WEEKDAYS_SUN = [WEEKDAYS_MON[6] ?? "", ...WEEKDAYS_MON.slice(0, 6)];
   const weekNoteEl = document.querySelector<HTMLElement>("[data-mc-weeknote]");
 
   function syncWeekStartUi(): void {
@@ -211,18 +232,15 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
       span.textContent = labels[index] ?? "";
     });
     if (weekNoteEl) {
-      weekNoteEl.textContent =
-        weekStartsOn === 1
-          ? "Week numbers follow ISO 8601 (weeks run Monday to Sunday). Arrow keys move the selected date while the calendar has focus."
-          : "Weeks start on Sunday (from your preferences); week numbers still follow ISO 8601. Arrow keys move the selected date while the calendar has focus.";
+      weekNoteEl.textContent = weekStartsOn === 1 ? ui.weekNoteMon : ui.weekNoteSun;
     }
   }
 
   const longDate = (parts: DateParts) =>
     formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-  function plural(count: number, unit: string): string {
-    return `${count.toLocaleString("en-US")} ${unit}${count === 1 ? "" : "s"}`;
+  function plural(count: number): string {
+    return fmt(count === 1 ? ui.daysOne : ui.daysMany, { n: count.toLocaleString(siteLocaleTag()) });
   }
 
   function sameDate(a: DateParts, b: DateParts): boolean {
@@ -247,11 +265,12 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   function relativeLabel(date: DateParts): string {
     const delta = diffDays(today, date);
-    if (delta === 0) return "That's today.";
-    if (delta === 1) return "Tomorrow.";
-    if (delta === -1) return "Yesterday.";
-    if (delta > 0) return `In ${plural(delta, "day")}.`;
-    return `${plural(Math.abs(delta), "day")} ago.`;
+    if (delta === 0) return ui.relativeToday;
+    if (delta === 1) return ui.relativeTomorrow;
+    if (delta === -1) return ui.relativeYesterday;
+    if (delta > 0) return fmt(delta === 1 ? ui.relativeInOne : ui.relativeInMany, { n: delta.toLocaleString(siteLocaleTag()) });
+    const ago = Math.abs(delta);
+    return fmt(ago === 1 ? ui.relativeAgoOne : ui.relativeAgoMany, { n: ago.toLocaleString(siteLocaleTag()) });
   }
 
   function renderDetails(): void {
@@ -261,9 +280,9 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     setText(byId("mc-detail-date"), longDate(selected));
     setText(byId("mc-detail-relative"), relativeLabel(selected));
     setText(byId("mc-detail-iso"), toISO(selected));
-    setText(byId("mc-detail-week"), `Week ${week} · ${weekYear}`);
-    setText(byId("mc-detail-doy"), `Day ${doy} of ${totalDays}`);
-    setText(byId("mc-detail-monthdays"), plural(daysInMonth(selected.year, selected.month), "day"));
+    setText(byId("mc-detail-week"), fmt(ui.weekOf, { week: String(week), year: String(weekYear) }));
+    setText(byId("mc-detail-doy"), fmt(ui.dayOfTotal, { doy: String(doy), total: String(totalDays) }));
+    setText(byId("mc-detail-monthdays"), plural(daysInMonth(selected.year, selected.month)));
   }
 
   function dayClasses(date: DateParts): string {
@@ -316,8 +335,8 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
       const week = isoWeek(weekAnchor).week;
       const weekCell = el("div", "flex items-center justify-center text-[11px] font-medium text-ink-muted tabular-nums");
       weekCell.setAttribute("role", "rowheader");
-      weekCell.setAttribute("aria-label", `ISO week ${week}`);
-      weekCell.title = `ISO week ${week}`;
+      weekCell.setAttribute("aria-label", fmt(ui.isoWeekAria, { week: String(week) }));
+      weekCell.title = fmt(ui.isoWeekAria, { week: String(week) });
       weekCell.textContent = String(week);
       rowEl.append(weekCell);
 
@@ -337,7 +356,7 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
         button.setAttribute(
           "aria-label",
           `${formatCivilDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${
-            isToday ? " (today)" : ""
+            isToday ? ui.todaySuffix : ""
           }`,
         );
         if (isToday) button.setAttribute("aria-current", "date");
@@ -380,7 +399,7 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
   function goToMonth(year: number, month: number, moveFocus = false): void {
     if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
-      setError(`Enter a whole year between ${MIN_YEAR} and ${MAX_YEAR}.`);
+      setError(fmt(ui.yearRange, { min: String(MIN_YEAR), max: String(MAX_YEAR) }));
       setInvalid(yearInput, true);
       return;
     }
@@ -414,7 +433,7 @@ const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     const year = Number(raw);
     if (raw === "" || !Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
       setInvalid(yearInput, true);
-      setError(`Enter a whole year between ${MIN_YEAR} and ${MAX_YEAR}.`);
+      setError(fmt(ui.yearRange, { min: String(MIN_YEAR), max: String(MAX_YEAR) }));
       return;
     }
     goToMonth(year, viewMonth);

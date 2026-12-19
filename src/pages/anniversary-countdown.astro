@@ -1,5 +1,25 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "anniversary-countdown", {
+  labelOptional: "Label (optional)",
+  labelPlaceholder: "e.g. Wedding day",
+  anniversaryDate: "Anniversary date",
+  addAnniversary: "Add anniversary",
+  countdownsAria: "Anniversary countdowns",
+  anniversaryCountdown: "Anniversary countdown",
+  noAnniversaries: "No saved anniversaries yet — add one above.",
+  todayCelebration: "Today! 🎉",
+  remaining: "{d}d {h}h {m}m {s}s",
+  defaultName: "Anniversary",
+  metaOne: "{date}, {year} · {n} year together",
+  metaMany: "{date}, {year} · {n} years together",
+  deleteBtn: "Delete",
+  pickAnniversaryDate: "Pick a valid anniversary date.",
+});
 ---
 
 <ToolLayout
@@ -29,33 +49,36 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["birthday-countdown", "event-countdown", "days-between-dates"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
       <div>
-        <label for="ac-name" class="field-label">Label (optional)</label>
-        <input id="ac-name" type="text" class="input" placeholder="e.g. Wedding day" maxlength="60" />
+        <label for="ac-name" class="field-label">{ui.labelOptional}</label>
+        <input id="ac-name" type="text" class="input" placeholder={ui.labelPlaceholder} maxlength="60" />
       </div>
       <div>
-        <label for="ac-date" class="field-label">Anniversary date</label>
+        <label for="ac-date" class="field-label">{ui.anniversaryDate}</label>
         <input id="ac-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
-      <button type="button" id="ac-add" class="btn-primary">Add anniversary</button>
+      <button type="button" id="ac-add" class="btn-primary">{ui.addAnniversary}</button>
     </div>
     <p id="ac-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Anniversary countdowns">
+  <section class="mt-5" aria-live="polite" aria-label={ui.countdownsAria}>
     <div id="ac-list" class="grid gap-3"></div>
     <div id="ac-empty" class="result-box">
-      <p class="result-label">Anniversary countdown</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved anniversaries yet — add one above.</p>
+      <p class="result-label">{ui.anniversaryCountdown}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.noAnniversaries}</p>
     </div>
   </section>
 </ToolLayout>
 
 <script>
   import { compareDates, daysInMonth, formatCivilDate, parseISODate, type DateParts } from "../lib/date-math";
-  import { byId, el, splitDuration } from "../lib/tool-ui";
+  import { byId, el, fmt, getToolUi, splitDuration } from "../lib/tool-ui";
+
+  const ui = getToolUi();
 
   type SavedAnniversary = { id: string; name: string; startYear: number; month: number; day: number };
   const KEY = "chronova-anniversaries";
@@ -115,9 +138,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
   }
 
   function formatRemaining(ms: number): string {
-    if (ms <= 0) return "Today! 🎉";
+    if (ms <= 0) return ui.todayCelebration;
     const { days, hours, minutes, seconds } = splitDuration(ms);
-    return `${days}d ${hours}h ${minutes}m ${seconds}s`;
+    return fmt(ui.remaining, { d: days, h: hours, m: minutes, s: seconds });
   }
 
   function tick() {
@@ -138,10 +161,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
       const card = el("div", "rounded-card border border-line bg-surface p-4");
       const top = el("div", "flex flex-wrap items-start justify-between gap-2");
       const left = el("div", "min-w-0");
-      left.append(el("p", "text-sm font-semibold text-ink", item.name || "Anniversary"));
+      left.append(el("p", "text-sm font-semibold text-ink", item.name || ui.defaultName));
       const dateLabel = formatCivilDate(next, { weekday: "long", day: "numeric", month: "long" });
-      left.append(el("p", "text-xs text-ink-muted", `${dateLabel}, ${next.year} · ${years} year${years === 1 ? "" : "s"} together`));
-      const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Delete");
+      left.append(el("p", "text-xs text-ink-muted", fmt(years === 1 ? ui.metaOne : ui.metaMany, { date: dateLabel, year: next.year, n: years })));
+      const remove = el("button", "btn-ghost px-2 py-1 text-xs", ui.deleteBtn);
       remove.addEventListener("click", () => {
         anniversaries = anniversaries.filter((entry) => entry.id !== item.id);
         save();
@@ -162,7 +185,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (!dateInput) return;
     const parts = parseISODate(dateInput.value);
     if (!parts) {
-      setError("Pick a valid anniversary date.");
+      setError(ui.pickAnniversaryDate);
       dateInput.focus();
       return;
     }

@@ -2,6 +2,32 @@
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "shareable-event-time", {
+  eventName: "Event name",
+  namePlaceholder: "e.g. Team planning meeting",
+  dateLabel: "Date",
+  timeLabel: "Time",
+  eventZone: "Event timezone",
+  detailsAria: "Shareable event details",
+  shareableDetails: "Shareable details",
+  fillDetails: "Fill in the event details to generate a shareable summary.",
+  shareableSummary: "Shareable summary",
+  copyDetails: "Copy details",
+  downloadIcs: "Download .ics",
+  validTime: "Enter a valid time.",
+  outOfRange: "That date and time is out of range.",
+  nonexistent: "That local time doesn't exist in this timezone (daylight saving gap).",
+  defaultEvent: "Event",
+  lineEvent: "Event: {name}",
+  lineDate: "Date: {date}",
+  lineTime: "Time: {time} ({zone}, {offset})",
+  lineUtc: "UTC: {value}",
+  lineIso: "ISO 8601: {value}",
+});
 ---
 
 <ToolLayout
@@ -33,40 +59,41 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["event-countdown", "meeting-time-converter", "timezone-converter"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div class="sm:col-span-2">
-        <label for="set-name" class="field-label">Event name</label>
-        <input id="set-name" type="text" class="input" placeholder="e.g. Team planning meeting" maxlength="100" />
+        <label for="set-name" class="field-label">{ui.eventName}</label>
+        <input id="set-name" type="text" class="input" placeholder={ui.namePlaceholder} maxlength="100" />
       </div>
       <div>
-        <label for="set-date" class="field-label">Date</label>
+        <label for="set-date" class="field-label">{ui.dateLabel}</label>
         <input id="set-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <div>
-        <label for="set-time" class="field-label">Time</label>
+        <label for="set-time" class="field-label">{ui.timeLabel}</label>
         <input id="set-time" type="time" class="input" value="10:00" />
       </div>
       <div class="sm:col-span-2">
-        <label for="set-zone" class="field-label">Event timezone</label>
+        <label for="set-zone" class="field-label">{ui.eventZone}</label>
         <ZoneSelect id="set-zone" selected="UTC" />
       </div>
     </div>
     <p id="set-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Shareable event details">
+  <section class="mt-5" aria-live="polite" aria-label={ui.detailsAria}>
     <div id="set-empty" class="result-box">
-      <p class="result-label">Shareable details</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Fill in the event details to generate a shareable summary.</p>
+      <p class="result-label">{ui.shareableDetails}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.fillDetails}</p>
     </div>
     <div id="set-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-2">
-          <p class="result-label">Shareable summary</p>
+          <p class="result-label">{ui.shareableSummary}</p>
           <div class="flex gap-2">
-            <CopyButton target="#set-text" label="Copy details" />
-            <button type="button" id="set-ics" class="btn-secondary px-2.5 py-1.5 text-xs">Download .ics</button>
+            <CopyButton target="#set-text" label={ui.copyDetails} />
+            <button type="button" id="set-ics" class="btn-secondary px-2.5 py-1.5 text-xs">{ui.downloadIcs}</button>
           </div>
         </div>
         <pre id="set-text" class="mt-3 whitespace-pre-wrap break-words font-mono text-sm leading-relaxed text-ink"></pre>
@@ -84,8 +111,9 @@ import CopyButton from "@/components/CopyButton.astro";
     getZonedParts,
     resolveWallTime,
   } from "../lib/timezone";
-  import { byId, localISODate, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const nameInput = byId<HTMLInputElement>("set-name");
   const dateInput = byId<HTMLInputElement>("set-date");
   const timeInput = byId<HTMLInputElement>("set-time");
@@ -120,7 +148,7 @@ import CopyButton from "@/components/CopyButton.astro";
     }
     const tm = /^(\d{2}):(\d{2})/.exec(timeInput.value);
     if (!tm) {
-      setError("Enter a valid time.");
+      setError(ui.validTime);
       currentInstant = null;
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
@@ -131,14 +159,14 @@ import CopyButton from "@/components/CopyButton.astro";
     try {
       resolution = resolveWallTime({ ...date, hour: Number(tm[1]), minute: Number(tm[2]) }, zone);
     } catch {
-      setError("That date and time is out of range.");
+      setError(ui.outOfRange);
       currentInstant = null;
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
     }
     if (resolution.status === "nonexistent") {
-      setError("That local time doesn't exist in this timezone (daylight saving gap).");
+      setError(ui.nonexistent);
       currentInstant = null;
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
@@ -146,7 +174,7 @@ import CopyButton from "@/components/CopyButton.astro";
     }
     const instant = resolution.status === "ambiguous" ? resolution.candidates[0].date : resolution.date;
     currentInstant = instant;
-    currentName = nameInput?.value.trim() || "Event";
+    currentName = nameInput?.value.trim() || ui.defaultEvent;
 
     const zoned = getZonedParts(instant, zone);
     const zonedParts: DateParts = { year: zoned.year, month: zoned.month, day: zoned.day };
@@ -156,11 +184,15 @@ import CopyButton from "@/components/CopyButton.astro";
     const offset = formatOffsetLabel(Math.round((Date.UTC(zoned.year, zoned.month - 1, zoned.day, zoned.hour, zoned.minute, zoned.second) - instant.getTime()) / 60000));
 
     const lines = [
-      `Event: ${currentName}`,
-      `Date: ${localDate}`,
-      `Time: ${pad(zoned.hour)}:${pad(zoned.minute)} (${formatZoneLabel(zone)}, ${offset})`,
-      `UTC: ${utcHuman}`,
-      `ISO 8601: ${utcDate}`,
+      fmt(ui.lineEvent, { name: currentName }),
+      fmt(ui.lineDate, { date: localDate }),
+      fmt(ui.lineTime, {
+        time: `${pad(zoned.hour)}:${pad(zoned.minute)}`,
+        zone: formatZoneLabel(zone),
+        offset,
+      }),
+      fmt(ui.lineUtc, { value: utcHuman }),
+      fmt(ui.lineIso, { value: utcDate }),
     ];
     setText(textEl, lines.join("\n"));
     if (empty) empty.hidden = true;

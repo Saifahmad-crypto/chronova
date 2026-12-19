@@ -1,5 +1,27 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "event-countdown", {
+  eventName: "Event name",
+  eventPlaceholder: "e.g. Product launch",
+  dateTime: "Date & time",
+  addEvent: "Add event",
+  yourCountdowns: "Your countdowns",
+  noEvents: "No saved events yet — add one above to get started.",
+  passed: "Event has passed",
+  dayOne: "{n} day",
+  dayMany: "{n} days",
+  hrOne: "{n} hr",
+  hrMany: "{n} hrs",
+  minPart: "{n} min",
+  secPart: "{n} sec",
+  deleteBtn: "Delete",
+  giveName: "Give the event a name.",
+  pickDateTime: "Pick a valid date and time for the event.",
+});
 ---
 
 <ToolLayout
@@ -29,32 +51,36 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["birthday-countdown", "time-until", "time-since"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
       <div>
-        <label for="ec-name" class="field-label">Event name</label>
-        <input id="ec-name" type="text" class="input" placeholder="e.g. Product launch" maxlength="80" />
+        <label for="ec-name" class="field-label">{ui.eventName}</label>
+        <input id="ec-name" type="text" class="input" placeholder={ui.eventPlaceholder} maxlength="80" />
       </div>
       <div>
-        <label for="ec-at" class="field-label">Date &amp; time</label>
+        <label for="ec-at" class="field-label">{ui.dateTime}</label>
         <input id="ec-at" type="datetime-local" class="input" />
       </div>
-      <button type="button" id="ec-add" class="btn-primary">Add event</button>
+      <button type="button" id="ec-add" class="btn-primary">{ui.addEvent}</button>
     </div>
     <p id="ec-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Your countdowns">
+  <section class="mt-5" aria-live="polite" aria-label={ui.yourCountdowns}>
     <div id="ec-list" class="grid gap-3"></div>
     <div id="ec-empty" class="result-box">
-      <p class="result-label">Your countdowns</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved events yet — add one above to get started.</p>
+      <p class="result-label">{ui.yourCountdowns}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.noEvents}</p>
     </div>
   </section>
 </ToolLayout>
 
 <script>
-  import { byId, el, localDateTimeValue, splitDuration } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+  import { byId, el, fmt, getToolUi, localDateTimeValue, splitDuration } from "../lib/tool-ui";
+
+  const ui = getToolUi();
 
   type SavedEvent = { id: string; name: string; at: string };
   const KEY = "chronova-events";
@@ -98,13 +124,13 @@ import ToolLayout from "@/components/ToolLayout.astro";
   }
 
   function formatRemaining(ms: number): string {
-    if (ms <= 0) return "Event has passed";
+    if (ms <= 0) return ui.passed;
     const { days, hours, minutes, seconds } = splitDuration(ms);
     const parts: string[] = [];
-    if (days > 0) parts.push(`${days} day${days === 1 ? "" : "s"}`);
-    if (hours > 0) parts.push(`${hours} hr${hours === 1 ? "" : "s"}`);
-    if (minutes > 0) parts.push(`${minutes} min`);
-    parts.push(`${seconds} sec`);
+    if (days > 0) parts.push(fmt(days === 1 ? ui.dayOne : ui.dayMany, { n: days }));
+    if (hours > 0) parts.push(fmt(hours === 1 ? ui.hrOne : ui.hrMany, { n: hours }));
+    if (minutes > 0) parts.push(fmt(ui.minPart, { n: minutes }));
+    parts.push(fmt(ui.secPart, { n: seconds }));
     return parts.join(" ");
   }
 
@@ -127,8 +153,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
       const top = el("div", "flex flex-wrap items-start justify-between gap-2");
       const left = el("div", "min-w-0");
       left.append(el("p", "text-sm font-semibold text-ink", item.name));
-      left.append(el("p", "text-xs text-ink-muted", new Date(item.at).toLocaleString()));
-      const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Delete");
+      left.append(el("p", "text-xs text-ink-muted", new Date(item.at).toLocaleString(siteLocaleTag())));
+      const remove = el("button", "btn-ghost px-2 py-1 text-xs", ui.deleteBtn);
       remove.addEventListener("click", () => {
         events = events.filter((entry) => entry.id !== item.id);
         save();
@@ -150,12 +176,12 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const name = nameInput.value.trim();
     const at = atInput.value;
     if (!name) {
-      setError("Give the event a name.");
+      setError(ui.giveName);
       nameInput.focus();
       return;
     }
     if (!at || !Number.isFinite(new Date(at).getTime())) {
-      setError("Pick a valid date and time for the event.");
+      setError(ui.pickDateTime);
       atInput.focus();
       return;
     }

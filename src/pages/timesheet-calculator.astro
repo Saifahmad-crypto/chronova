@@ -1,15 +1,54 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath, localeTag } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+import { fmt } from "@/lib/tool-ui";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "timesheet-calculator", {
+  caption: "Weekly timesheet entries",
+  colDay: "Day",
+  colStart: "Start",
+  colEnd: "End",
+  colBreak: "Break (min)",
+  colHours: "Hours",
+  startAria: "{day} start time",
+  endAria: "{day} end time",
+  breakAria: "{day} unpaid break in minutes",
+  rateLabel: "Hourly rate (USD, optional)",
+  ratePlaceholder: "e.g. 25",
+  resetWeek: "Reset week",
+  resultAria: "Weekly timesheet result",
+  weeklyTotal: "Weekly total",
+  enterTimes: "Enter start and end times for at least one day to see your weekly total.",
+  totalThisWeek: "Total hours this week",
+  enterRate: "Enter a rate to estimate",
+  daysWorked: "Days worked",
+  unpaidBreaks: "Unpaid breaks",
+  estGrossPay: "Estimated gross pay",
+  hm: "{h}h {m}m",
+  hoursValue: "{v} hours",
+  dayOne: "{n} day",
+  dayMany: "{n} days",
+  ratePositive: "Hourly rate must be a positive number.",
+  breakNegative: "Break minutes can't be negative.",
+  copyBaseOne: "Weekly timesheet: {hm} ({dec} h) across {n} day, unpaid breaks {brk}",
+  copyBaseMany: "Weekly timesheet: {hm} ({dec} h) across {n} days, unpaid breaks {brk}",
+  copyPay: ", estimated gross pay {pay} at ${rate}/hour",
+});
+
+const dayName = (index: number, weekday: "long" | "short") =>
+  new Intl.DateTimeFormat(localeTag[locale], { weekday }).format(new Date(Date.UTC(2024, 0, 1 + index)));
 
 const days = [
-  { label: "Monday", short: "Mon", start: "09:00", end: "17:00", pause: "30" },
-  { label: "Tuesday", short: "Tue", start: "09:00", end: "17:00", pause: "30" },
-  { label: "Wednesday", short: "Wed", start: "09:00", end: "17:00", pause: "30" },
-  { label: "Thursday", short: "Thu", start: "09:00", end: "17:00", pause: "30" },
-  { label: "Friday", short: "Fri", start: "09:00", end: "17:00", pause: "30" },
-  { label: "Saturday", short: "Sat", start: "", end: "", pause: "0" },
-  { label: "Sunday", short: "Sun", start: "", end: "", pause: "0" },
+  { label: dayName(0, "long"), short: dayName(0, "short"), start: "09:00", end: "17:00", pause: "30" },
+  { label: dayName(1, "long"), short: dayName(1, "short"), start: "09:00", end: "17:00", pause: "30" },
+  { label: dayName(2, "long"), short: dayName(2, "short"), start: "09:00", end: "17:00", pause: "30" },
+  { label: dayName(3, "long"), short: dayName(3, "short"), start: "09:00", end: "17:00", pause: "30" },
+  { label: dayName(4, "long"), short: dayName(4, "short"), start: "09:00", end: "17:00", pause: "30" },
+  { label: dayName(5, "long"), short: dayName(5, "short"), start: "", end: "", pause: "0" },
+  { label: dayName(6, "long"), short: dayName(6, "short"), start: "", end: "", pause: "0" },
 ];
 ---
 
@@ -48,17 +87,18 @@ const days = [
   ]}
   related={["time-card-calculator", "working-hours-calculator", "add-days"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="overflow-x-auto">
       <table class="w-full min-w-[560px] border-collapse text-left text-sm">
-        <caption class="sr-only">Weekly timesheet entries</caption>
+        <caption class="sr-only">{ui.caption}</caption>
         <thead>
           <tr class="border-b border-line">
-            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">Day</th>
-            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">Start</th>
-            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">End</th>
-            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">Break (min)</th>
-            <th scope="col" class="px-2 py-2.5 text-right text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">Hours</th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{ui.colDay}</th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{ui.colStart}</th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{ui.colEnd}</th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{ui.colBreak}</th>
+            <th scope="col" class="px-2 py-2.5 text-right text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{ui.colHours}</th>
           </tr>
         </thead>
         <tbody>
@@ -75,7 +115,7 @@ const days = [
                     class="input w-full py-1.5 text-sm tabular-nums"
                     value={day.start}
                     data-ts-field="start"
-                    aria-label={`${day.label} start time`}
+                    aria-label={fmt(ui.startAria, { day: day.label })}
                   />
                 </td>
                 <td class="px-2 py-2">
@@ -84,7 +124,7 @@ const days = [
                     class="input w-full py-1.5 text-sm tabular-nums"
                     value={day.end}
                     data-ts-field="end"
-                    aria-label={`${day.label} end time`}
+                    aria-label={fmt(ui.endAria, { day: day.label })}
                   />
                 </td>
                 <td class="px-2 py-2">
@@ -97,7 +137,7 @@ const days = [
                     inputmode="numeric"
                     value={day.pause}
                     data-ts-field="break"
-                    aria-label={`${day.label} unpaid break in minutes`}
+                    aria-label={fmt(ui.breakAria, { day: day.label })}
                   />
                 </td>
                 <td class="whitespace-nowrap px-2 py-2.5 text-right text-sm font-medium text-ink tabular-nums" data-ts-day-hours>
@@ -112,45 +152,45 @@ const days = [
 
     <div class="mt-4 flex flex-wrap items-end justify-between gap-4 border-t border-line pt-4">
       <div class="w-full max-w-[15rem]">
-        <label for="ts-rate" class="field-label">Hourly rate (USD, optional)</label>
-        <input id="ts-rate" type="number" class="input tabular-nums" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 25" />
+        <label for="ts-rate" class="field-label">{ui.rateLabel}</label>
+        <input id="ts-rate" type="number" class="input tabular-nums" min="0" step="0.01" inputmode="decimal" placeholder={ui.ratePlaceholder} />
       </div>
-      <button type="button" id="ts-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset week</button>
+      <button type="button" id="ts-reset" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.resetWeek}</button>
     </div>
     <p id="ts-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Weekly timesheet result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="ts-empty" class="result-box">
-      <p class="result-label">Weekly total</p>
+      <p class="result-label">{ui.weeklyTotal}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Enter start and end times for at least one day to see your weekly total.
+        {ui.enterTimes}
       </p>
     </div>
     <div id="ts-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Total hours this week</p>
-            <p id="ts-total" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">0h 0m</p>
-            <p id="ts-total-decimal" class="mt-2 text-sm text-ink-secondary tabular-nums">0.00 hours</p>
+            <p class="result-label">{ui.totalThisWeek}</p>
+            <p id="ts-total" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">{fmt(ui.hm, { h: 0, m: 0 })}</p>
+            <p id="ts-total-decimal" class="mt-2 text-sm text-ink-secondary tabular-nums">{fmt(ui.hoursValue, { v: "0.00" })}</p>
           </div>
-          <CopyButton target="#ts-copy-summary" label="Copy summary" />
+          <CopyButton target="#ts-copy-summary" label={ui.copySummary} />
         </div>
         <p id="ts-copy-summary" class="sr-only"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
-          <dt class="result-label">Days worked</dt>
+          <dt class="result-label">{ui.daysWorked}</dt>
           <dd id="ts-days" class="mt-1 text-sm font-medium text-ink tabular-nums">0</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Unpaid breaks</dt>
-          <dd id="ts-break" class="mt-1 text-sm font-medium text-ink tabular-nums">0h 0m</dd>
+          <dt class="result-label">{ui.unpaidBreaks}</dt>
+          <dd id="ts-break" class="mt-1 text-sm font-medium text-ink tabular-nums">{fmt(ui.hm, { h: 0, m: 0 })}</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Estimated gross pay</dt>
-          <dd id="ts-pay" class="mt-1 text-sm font-medium text-ink tabular-nums">Enter a rate to estimate</dd>
+          <dt class="result-label">{ui.estGrossPay}</dt>
+          <dd id="ts-pay" class="mt-1 text-sm font-medium text-ink tabular-nums">{ui.enterRate}</dd>
         </div>
       </dl>
     </div>
@@ -158,9 +198,10 @@ const days = [
 </ToolLayout>
 
 <script>
-  import { byId, parseHHMM } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, parseHHMM } from "../lib/tool-ui";
   import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
 
+  const ui = getToolUi();
   const STATE_KEY = "chronova.timesheet.state";
   type SavedTimesheet = {
     rate: string;
@@ -205,7 +246,7 @@ const days = [
     const safe = Math.max(0, Math.round(minutes));
     const h = Math.floor(safe / 60);
     const m = safe % 60;
-    return `${h}h ${m}m`;
+    return fmt(ui.hm, { h, m });
   }
 
   function formatDecimal(minutes: number): string {

@@ -1,5 +1,19 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "milliseconds-converter", {
+  placeholder: "e.g. 3600000",
+  useUnixMsNow: "Use Unix ms now",
+  conversionAria: "Milliseconds conversion",
+  conversion: "Conversion",
+  emptyMsg: "Enter a number of milliseconds to convert it.",
+  humanDuration: "Human-readable duration",
+  errInvalid: "Enter a valid number of milliseconds.",
+  msNote: "{v} milliseconds",
+});
 ---
 
 <ToolLayout
@@ -28,47 +42,48 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["time-unit-converter", "time-duration-calculator", "timestamp-to-date"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
       <div>
-        <label for="ms-input" class="field-label">Milliseconds</label>
-        <input id="ms-input" type="number" class="input" step="any" inputmode="decimal" placeholder="e.g. 3600000" />
+        <label for="ms-input" class="field-label">{ui.milliseconds}</label>
+        <input id="ms-input" type="number" class="input" step="any" inputmode="decimal" placeholder={ui.placeholder} />
       </div>
-      <button type="button" id="ms-now" class="btn-secondary">Use Unix ms now</button>
+      <button type="button" id="ms-now" class="btn-secondary">{ui.useUnixMsNow}</button>
     </div>
     <p id="ms-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Milliseconds conversion">
+  <section class="mt-5" aria-live="polite" aria-label={ui.conversionAria}>
     <div id="ms-empty" class="result-box">
-      <p class="result-label">Conversion</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a number of milliseconds to convert it.</p>
+      <p class="result-label">{ui.conversion}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.emptyMsg}</p>
     </div>
     <div id="ms-valid" hidden>
       <div class="result-box">
-        <p class="result-label">Human-readable duration</p>
+        <p class="result-label">{ui.humanDuration}</p>
         <p id="ms-out-human" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">--</p>
         <p id="ms-out-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div class="result-stat">
-          <dt class="result-label">Seconds</dt>
+          <dt class="result-label">{ui.seconds}</dt>
           <dd id="ms-out-s" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Minutes</dt>
+          <dt class="result-label">{ui.minutes}</dt>
           <dd id="ms-out-min" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Hours</dt>
+          <dt class="result-label">{ui.hours}</dt>
           <dd id="ms-out-h" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Days</dt>
+          <dt class="result-label">{ui.days}</dt>
           <dd id="ms-out-d" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Weeks</dt>
+          <dt class="result-label">{ui.weeks}</dt>
           <dd id="ms-out-w" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -77,8 +92,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
 </ToolLayout>
 
 <script>
-  import { byId, setInvalid, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, setInvalid, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const input = byId<HTMLInputElement>("ms-input");
   const nowBtn = byId<HTMLButtonElement>("ms-now");
   const errorEl = byId("ms-error");
@@ -123,13 +139,13 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const value = Number(input.value);
     if (!Number.isFinite(value)) {
       setInvalid(input, true);
-      setError("Enter a valid number of milliseconds.");
+      setError(ui.errInvalid);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
     }
     setText(byId("ms-out-human"), humanize(value));
-    setText(byId("ms-out-note"), `${value.toLocaleString("en-US")} milliseconds`);
+    setText(byId("ms-out-note"), fmt(ui.msNote, { v: value.toLocaleString("en-US") }));
     setText(byId("ms-out-s"), (value / 1000).toLocaleString("en-US", { maximumFractionDigits: 6 }));
     setText(byId("ms-out-min"), (value / 60_000).toLocaleString("en-US", { maximumFractionDigits: 6 }));
     setText(byId("ms-out-h"), (value / 3_600_000).toLocaleString("en-US", { maximumFractionDigits: 6 }));

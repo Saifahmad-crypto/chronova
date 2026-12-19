@@ -1,6 +1,35 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "date-difference", {
+  startDate: "Start date",
+  endDate: "End date",
+  difference: "Difference",
+  emptyText: "Pick two dates to see the difference between them.",
+  calendarDifference: "Calendar difference",
+  totalDaysLabel: "Total days",
+  weeksDaysLabel: "Weeks + days",
+  totalHoursLabel: "Total hours",
+  totalMinutesLabel: "Total minutes",
+  invalidStart: "The start date isn't valid.",
+  invalidEnd: "The end date isn't valid.",
+  noteSwapped: "The end date was earlier than the start date, so the dates were swapped. Span: {from} → {to}.",
+  noteRange: "From {from} to {to}.",
+  dayOne: "{n} day",
+  dayMany: "{n} days",
+  weekOne: "{n} week",
+  weekMany: "{n} weeks",
+  monthOne: "{n} month",
+  monthMany: "{n} months",
+  yearOne: "{n} year",
+  yearMany: "{n} years",
+  weeksDays: "{weeks} weeks {days}",
+  summary: "{parts} — {total} total days.",
+});
 ---
 
 <ToolLayout
@@ -32,54 +61,55 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["days-between-dates", "date-calculator", "add-days"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="dd-start" class="field-label">Start date</label>
+        <label for="dd-start" class="field-label">{ui.startDate}</label>
         <input id="dd-start" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <div>
-        <label for="dd-end" class="field-label">End date</label>
+        <label for="dd-end" class="field-label">{ui.endDate}</label>
         <input id="dd-end" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
     </div>
     <p id="dd-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.result}>
     <div id="dd-empty" class="result-box">
-      <p class="result-label">Difference</p>
+      <p class="result-label">{ui.difference}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Pick two dates to see the difference between them.
+        {ui.emptyText}
       </p>
     </div>
     <div id="dd-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Calendar difference</p>
+            <p class="result-label">{ui.calendarDifference}</p>
             <p id="dd-out-lead" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">--</p>
             <p id="dd-out-note" class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-muted"></p>
           </div>
-          <CopyButton target="#dd-copy-summary" label="Copy result" />
+          <CopyButton target="#dd-copy-summary" label={ui.copyResult} />
         </div>
         <p id="dd-copy-summary" class="sr-only"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div class="result-stat">
-          <dt class="result-label">Total days</dt>
+          <dt class="result-label">{ui.totalDaysLabel}</dt>
           <dd id="dd-out-days" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Weeks + days</dt>
+          <dt class="result-label">{ui.weeksDaysLabel}</dt>
           <dd id="dd-out-weeks" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Total hours</dt>
+          <dt class="result-label">{ui.totalHoursLabel}</dt>
           <dd id="dd-out-hours" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Total minutes</dt>
+          <dt class="result-label">{ui.totalMinutesLabel}</dt>
           <dd id="dd-out-minutes" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -89,8 +119,9 @@ import CopyButton from "@/components/CopyButton.astro";
 
 <script>
   import { calendarSpan, compareDates, diffDays, formatCivilDate, parseISODate, type DateParts } from "../lib/date-math";
-  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setInvalid, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const startInput = byId<HTMLInputElement>("dd-start");
   const endInput = byId<HTMLInputElement>("dd-end");
   const errorEl = byId("dd-error");
@@ -103,8 +134,10 @@ import CopyButton from "@/components/CopyButton.astro";
     errorEl.hidden = !message;
   }
 
-  function plural(count: number, unit: string): string {
-    return `${count.toLocaleString("en-US")} ${unit}${count === 1 ? "" : "s"}`;
+  function plural(count: number, unit: "day" | "week" | "month" | "year"): string {
+    const one = unit === "day" ? ui.dayOne : unit === "week" ? ui.weekOne : unit === "month" ? ui.monthOne : ui.yearOne;
+    const many = unit === "day" ? ui.dayMany : unit === "week" ? ui.weekMany : unit === "month" ? ui.monthMany : ui.yearMany;
+    return fmt(count === 1 ? one : many, { n: count.toLocaleString("en-US") });
   }
 
   function calculate() {
@@ -123,14 +156,14 @@ import CopyButton from "@/components/CopyButton.astro";
     const end = parseISODate(endInput.value);
     if (!start) {
       setInvalid(startInput, true);
-      setError("The start date isn't valid.");
+      setError(ui.invalidStart);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
     }
     if (!end) {
       setInvalid(endInput, true);
-      setError("The end date isn't valid.");
+      setError(ui.invalidEnd);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -155,18 +188,22 @@ import CopyButton from "@/components/CopyButton.astro";
     if (span.months > 0) parts.push(plural(span.months, "month"));
     if (span.days > 0 || parts.length === 0) parts.push(plural(span.days, "day"));
 
+    const shortFrom = formatCivilDate(from, { day: "numeric", month: "short", year: "numeric" });
+    const shortTo = formatCivilDate(to, { day: "numeric", month: "short", year: "numeric" });
+
     setText(byId("dd-out-lead"), parts.join(", "));
     setText(
       byId("dd-out-note"),
-      swapped
-        ? `The end date was earlier than the start date, so the dates were swapped. Span: ${formatCivilDate(from, { day: "numeric", month: "short", year: "numeric" })} → ${formatCivilDate(to, { day: "numeric", month: "short", year: "numeric" })}.`
-        : `From ${formatCivilDate(from, { day: "numeric", month: "short", year: "numeric" })} to ${formatCivilDate(to, { day: "numeric", month: "short", year: "numeric" })}.`,
+      swapped ? fmt(ui.noteSwapped, { from: shortFrom, to: shortTo }) : fmt(ui.noteRange, { from: shortFrom, to: shortTo }),
     );
     setText(byId("dd-out-days"), totalDays.toLocaleString("en-US"));
-    setText(byId("dd-out-weeks"), `${weeks.toLocaleString("en-US")} weeks ${remDays} day${remDays === 1 ? "" : "s"}`);
+    setText(
+      byId("dd-out-weeks"),
+      fmt(ui.weeksDays, { weeks: weeks.toLocaleString("en-US"), days: plural(remDays, "day") }),
+    );
     setText(byId("dd-out-hours"), (totalDays * 24).toLocaleString("en-US"));
     setText(byId("dd-out-minutes"), (totalDays * 24 * 60).toLocaleString("en-US"));
-    setText(byId("dd-copy-summary"), `${parts.join(", ")} — ${totalDays.toLocaleString("en-US")} total days.`);
+    setText(byId("dd-copy-summary"), fmt(ui.summary, { parts: parts.join(", "), total: totalDays.toLocaleString("en-US") }));
 
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;

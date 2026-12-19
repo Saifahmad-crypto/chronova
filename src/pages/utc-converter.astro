@@ -2,6 +2,26 @@
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "utc-converter", {
+  sourceZone: "Source timezone",
+  localDateTime: "Local date & time",
+  resultAria: "UTC result",
+  emptyTitle: "UTC time",
+  emptyBody: "Choose a timezone and enter a local date and time to convert it to UTC.",
+  utcHeading: "Coordinated Universal Time (UTC)",
+  copyIso: "Copy ISO",
+  errorInvalidInput: "Enter a valid date and time.",
+  errorRange: "That date and time is out of the supported range.",
+  errorNonexistent: "That local time doesn't exist in this timezone — clocks jump forward over it for daylight saving.",
+  ambiguousNote:
+    "This local time occurs twice because daylight saving ends. The two possible UTC times are: {list}.",
+  listSeparator: " or ",
+  zoneOnDate: "{zone} is {offset} on this date.",
+});
 ---
 
 <ToolLayout
@@ -33,36 +53,37 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["timezone-converter", "utc-offset-finder", "timezone-search"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="uc-zone" class="field-label">Source timezone</label>
+        <label for="uc-zone" class="field-label">{ui.sourceZone}</label>
         <ZoneSelect id="uc-zone" selected="UTC" />
       </div>
       <div>
-        <label for="uc-dt" class="field-label">Local date &amp; time</label>
+        <label for="uc-dt" class="field-label">{ui.localDateTime}</label>
         <input id="uc-dt" type="datetime-local" class="input" />
       </div>
     </div>
     <p id="uc-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="UTC result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="uc-empty" class="result-box">
-      <p class="result-label">UTC time</p>
+      <p class="result-label">{ui.emptyTitle}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Choose a timezone and enter a local date and time to convert it to UTC.
+        {ui.emptyBody}
       </p>
     </div>
     <div id="uc-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Coordinated Universal Time (UTC)</p>
+            <p class="result-label">{ui.utcHeading}</p>
             <p id="uc-out-utc" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">--</p>
             <p id="uc-out-iso" class="mt-2 font-mono text-sm text-ink-secondary"></p>
           </div>
-          <CopyButton target="#uc-copy-summary" label="Copy ISO" />
+          <CopyButton target="#uc-copy-summary" label={ui.copyIso} />
         </div>
         <p id="uc-copy-summary" class="sr-only"></p>
         <p id="uc-out-note" class="mt-3 text-sm leading-relaxed text-ink-muted"></p>
@@ -73,8 +94,9 @@ import CopyButton from "@/components/CopyButton.astro";
 
 <script>
   import { formatZoneLabel, getLocalTimeZone, resolveWallTime } from "../lib/timezone";
-  import { byId, localDateTimeValue, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localDateTimeValue, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const zoneSelect = byId<HTMLSelectElement>("uc-zone");
   const dtInput = byId<HTMLInputElement>("uc-dt");
   const errorEl = byId("uc-error");
@@ -103,7 +125,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(dtInput.value);
     if (!match) {
       setInvalid(dtInput, true);
-      setError("Enter a valid date and time.");
+      setError(ui.errorInvalidInput);
       showEmpty();
       return;
     }
@@ -119,13 +141,13 @@ import CopyButton from "@/components/CopyButton.astro";
     try {
       resolution = resolveWallTime(input, fromZone);
     } catch {
-      setError("That date and time is out of the supported range.");
+      setError(ui.errorRange);
       showEmpty();
       return;
     }
 
     if (resolution.status === "nonexistent") {
-      setError("That local time doesn't exist in this timezone — clocks jump forward over it for daylight saving.");
+      setError(ui.errorNonexistent);
       showEmpty();
       return;
     }
@@ -149,7 +171,7 @@ import CopyButton from "@/components/CopyButton.astro";
       setText(byId("uc-copy-summary"), resolution.candidates[0].date.toISOString());
       setText(
         byId("uc-out-note"),
-        `This local time occurs twice because daylight saving ends. The two possible UTC times are: ${lines.join(" or ")}.`,
+        fmt(ui.ambiguousNote, { list: lines.join(ui.listSeparator) }),
       );
     } else {
       const info = build(resolution.date, resolution.offsetMinutes);
@@ -158,7 +180,7 @@ import CopyButton from "@/components/CopyButton.astro";
       setText(byId("uc-copy-summary"), info.iso);
       setText(
         byId("uc-out-note"),
-        `${formatZoneLabel(fromZone)} is ${info.offsetLabel} on this date.`,
+        fmt(ui.zoneOnDate, { zone: formatZoneLabel(fromZone), offset: info.offsetLabel }),
       );
     }
     if (empty) empty.hidden = true;

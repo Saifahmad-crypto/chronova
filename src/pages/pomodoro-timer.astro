@@ -1,5 +1,47 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+import { fmt } from "@/lib/tool-ui";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "pomodoro-timer", {
+  mode: "Mode",
+  pomodoroMode: "Pomodoro mode",
+  focus: "Focus",
+  shortBreak: "Short break",
+  longBreak: "Long break",
+  focusMin: "Focus (min)",
+  focusSprint: "Focus · Sprint {n}",
+  phaseTimeRemaining: "Time remaining in this Pomodoro phase",
+  pomodoroProgress: "Pomodoro progress",
+  sessionsOne: "{n} focus session completed",
+  sessionsMany: "{n} focus sessions completed",
+  skip: "Skip",
+  hint: "A gentle alarm sounds when each sprint or break ends. A long break follows every 4 focus sessions.",
+  timerReady: "{mode} timer ready",
+  focusDoneNotifTitle: "Pomodoro focus complete",
+  focusDoneNotifBody: "Nice work! Time for a {mode}.",
+  focusDoneToast: "Focus session complete — time for a {mode}",
+  focusDoneAnnounceOne: "Focus session complete. {n} session done. {mode} ready.",
+  focusDoneAnnounceMany: "Focus session complete. {n} sessions done. {mode} ready.",
+  breakDoneNotifTitle: "Break finished",
+  breakDoneNotifBody: "Ready for the next focus sprint?",
+  breakDoneToast: "Break finished — ready to focus?",
+  breakDoneAnnounce: "Break finished. Focus timer ready.",
+  pausedWith: "Paused with {time} remaining",
+  resumed: "Resumed",
+  focusSprintStarted: "Focus sprint started",
+  phaseStarted: "{mode} started",
+  skippedFocus: "Skipped focus — break timer ready",
+  skippedToBreak: "Skipped to break",
+  skippedBreak: "Skipped break — focus timer ready",
+  skippedToFocus: "Skipped to focus",
+  resetDone: "Pomodoro timer reset",
+  durationRange: "{label} must be between {min} and {max} minutes.",
+  tabRunning: "{time} · {mode} — Chronova",
+  tabPaused: "Paused · {time} · {mode} — Chronova",
+});
 ---
 
 <ToolLayout
@@ -37,27 +79,28 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["timer", "stopwatch", "countdown"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="field-label mb-0">Mode</p>
-      <div class="segmented" role="group" aria-label="Pomodoro mode">
-        <button type="button" data-pomo-mode="focus" aria-pressed="true">Focus</button>
-        <button type="button" data-pomo-mode="short" aria-pressed="false">Short break</button>
-        <button type="button" data-pomo-mode="long" aria-pressed="false">Long break</button>
+      <p class="field-label mb-0">{ui.mode}</p>
+      <div class="segmented" role="group" aria-label={ui.pomodoroMode}>
+        <button type="button" data-pomo-mode="focus" aria-pressed="true">{ui.focus}</button>
+        <button type="button" data-pomo-mode="short" aria-pressed="false">{ui.shortBreak}</button>
+        <button type="button" data-pomo-mode="long" aria-pressed="false">{ui.longBreak}</button>
       </div>
     </div>
 
     <div class="mt-4 grid grid-cols-3 gap-3">
       <div>
-        <label for="pomo-focus" class="mb-1 block text-xs font-medium text-ink-muted">Focus (min)</label>
+        <label for="pomo-focus" class="mb-1 block text-xs font-medium text-ink-muted">{ui.focusMin}</label>
         <input id="pomo-focus" type="number" class="input tabular-nums" min="1" max="180" step="1" inputmode="numeric" value="25" />
       </div>
       <div>
-        <label for="pomo-short" class="mb-1 block text-xs font-medium text-ink-muted">Short break</label>
+        <label for="pomo-short" class="mb-1 block text-xs font-medium text-ink-muted">{ui.shortBreak}</label>
         <input id="pomo-short" type="number" class="input tabular-nums" min="1" max="120" step="1" inputmode="numeric" value="5" />
       </div>
       <div>
-        <label for="pomo-long" class="mb-1 block text-xs font-medium text-ink-muted">Long break</label>
+        <label for="pomo-long" class="mb-1 block text-xs font-medium text-ink-muted">{ui.longBreak}</label>
         <input id="pomo-long" type="number" class="input tabular-nums" min="1" max="180" step="1" inputmode="numeric" value="15" />
       </div>
     </div>
@@ -66,11 +109,11 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
   <div class="panel mt-5">
     <div class="flex flex-col items-center py-5 text-center sm:py-7">
-      <p id="pomo-status" class="result-label">Focus · Sprint 1</p>
+      <p id="pomo-status" class="result-label">{fmt(ui.focusSprint, { n: 1 })}</p>
       <p
         id="pomo-display"
         role="timer"
-        aria-label="Time remaining in this Pomodoro phase"
+        aria-label={ui.phaseTimeRemaining}
         class="mt-3 font-mono text-5xl font-semibold leading-none tracking-[-0.04em] text-ink tabular-nums sm:text-7xl"
       >
         25:00
@@ -79,29 +122,29 @@ import ToolLayout from "@/components/ToolLayout.astro";
         id="pomo-progress"
         class="mt-6 h-2 w-full max-w-md overflow-hidden rounded-full bg-surface-subtle"
         role="progressbar"
-        aria-label="Pomodoro progress"
+        aria-label={ui.pomodoroProgress}
         aria-valuemin="0"
         aria-valuemax="100"
         aria-valuenow="0"
       >
         <div id="pomo-progress-bar" class="h-full w-0 rounded-full bg-accent transition-[width] duration-150 ease-linear"></div>
       </div>
-      <p id="pomo-cycles" class="mt-3 text-sm text-ink-secondary">0 focus sessions completed</p>
+      <p id="pomo-cycles" class="mt-3 text-sm text-ink-secondary">{fmt(ui.sessionsMany, { n: 0 })}</p>
     </div>
 
     <div class="flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
-      <button type="button" id="pomo-toggle" class="btn-primary min-w-28">Start</button>
-      <button type="button" id="pomo-skip" class="btn-secondary min-w-28">Skip</button>
-      <button type="button" id="pomo-reset" class="btn-secondary min-w-28">Reset</button>
+      <button type="button" id="pomo-toggle" class="btn-primary min-w-28">{ui.start}</button>
+      <button type="button" id="pomo-skip" class="btn-secondary min-w-28">{ui.skip}</button>
+      <button type="button" id="pomo-reset" class="btn-secondary min-w-28">{ui.reset}</button>
     </div>
     <p class="mt-3 text-center text-xs text-ink-muted">
-      A gentle alarm sounds when each sprint or break ends. A long break follows every 4 focus sessions.
+      {ui.hint}
     </p>
   </div>
 </ToolLayout>
 
 <script>
-  import { announce, basePageTitle, byId, pad2, playAlarm, showToast } from "../lib/tool-ui";
+  import { announce, basePageTitle, byId, fmt, getToolUi, pad2, playAlarm, showToast } from "../lib/tool-ui";
   import { notifyUser } from "../lib/tool-ui";
   import { loadToolState, saveToolState } from "../lib/prefs";
   import { bindTimerKeys } from "../lib/timer-keys";
@@ -112,6 +155,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
   const STATE_KEY = "chronova.pomodoro.state";
   const LONG_BREAK_EVERY = 4;
+  const ui = getToolUi();
   const baseTitle = basePageTitle();
 
   const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-pomo-mode]"));
@@ -187,9 +231,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
   }
 
   function modeLabel(target: PomoMode): string {
-    if (target === "focus") return "Focus";
-    if (target === "short") return "Short break";
-    return "Long break";
+    if (target === "focus") return ui.focus;
+    if (target === "short") return ui.shortBreak;
+    return ui.longBreak;
   }
 
   function stopInterval(): void {
@@ -216,20 +260,24 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
     if (displayEl) displayEl.textContent = formatRemaining(remainingMs);
     if (statusEl) {
-      statusEl.textContent = mode === "focus" ? `Focus · Sprint ${cycles + 1}` : modeLabel(mode);
+      statusEl.textContent = mode === "focus" ? fmt(ui.focusSprint, { n: cycles + 1 }) : modeLabel(mode);
     }
     if (cyclesEl) {
-      cyclesEl.textContent = `${cycles} focus session${cycles === 1 ? "" : "s"} completed`;
+      cyclesEl.textContent = fmt(cycles === 1 ? ui.sessionsOne : ui.sessionsMany, { n: cycles });
     }
     const progress = totalMs > 0 ? Math.min(100, Math.max(0, ((totalMs - remainingMs) / totalMs) * 100)) : 0;
     if (progressBar) progressBar.style.width = `${progress}%`;
     if (progressEl) progressEl.setAttribute("aria-valuenow", String(Math.round(progress)));
     if (toggleBtn) {
-      toggleBtn.textContent = state === "running" ? "Pause" : state === "paused" ? "Resume" : "Start";
+      toggleBtn.textContent = state === "running" ? ui.pause : state === "paused" ? ui.resume : ui.start;
     }
     if (state === "running" || state === "paused") {
       const clock = formatRemaining(remainingMs);
-      setTabTitle(`${state === "paused" ? "Paused · " : ""}${clock} · ${modeLabel(mode)} — Chronova`);
+      setTabTitle(
+        state === "paused"
+          ? fmt(ui.tabPaused, { time: clock, mode: modeLabel(mode) })
+          : fmt(ui.tabRunning, { time: clock, mode: modeLabel(mode) }),
+      );
     } else {
       setTabTitle(baseTitle);
     }
@@ -242,7 +290,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     totalMs = durationFor(mode);
     remainingMs = totalMs;
     render();
-    if (announceChange) announce(`${modeLabel(mode)} timer ready`);
+    if (announceChange) announce(fmt(ui.timerReady, { mode: modeLabel(mode) }));
   }
 
   function complete(): void {
@@ -254,14 +302,19 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (finishedMode === "focus") {
       cycles += 1;
       const next: PomoMode = cycles % LONG_BREAK_EVERY === 0 ? "long" : "short";
-      notifyUser("Pomodoro focus complete", `Nice work! Time for a ${modeLabel(next).toLowerCase()}.`);
-      showToast(`Focus session complete — time for a ${modeLabel(next).toLowerCase()}`, "success");
-      announce(`Focus session complete. ${cycles} session${cycles === 1 ? "" : "s"} done. ${modeLabel(next)} ready.`);
+      notifyUser(ui.focusDoneNotifTitle, fmt(ui.focusDoneNotifBody, { mode: modeLabel(next).toLowerCase() }));
+      showToast(fmt(ui.focusDoneToast, { mode: modeLabel(next).toLowerCase() }), "success");
+      announce(
+        fmt(cycles === 1 ? ui.focusDoneAnnounceOne : ui.focusDoneAnnounceMany, {
+          n: cycles,
+          mode: modeLabel(next),
+        }),
+      );
       setMode(next);
     } else {
-      notifyUser("Break finished", "Ready for the next focus sprint?");
-      showToast("Break finished — ready to focus?", "success");
-      announce("Break finished. Focus timer ready.");
+      notifyUser(ui.breakDoneNotifTitle, ui.breakDoneNotifBody);
+      showToast(ui.breakDoneToast, "success");
+      announce(ui.breakDoneAnnounce);
       setMode("focus");
     }
     persist();
@@ -283,7 +336,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       state = "paused";
       stopInterval();
       render();
-      announce(`Paused with ${formatRemaining(remainingMs)} remaining`);
+      announce(fmt(ui.pausedWith, { time: formatRemaining(remainingMs) }));
       return;
     }
     if (state === "paused") {
@@ -291,7 +344,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       state = "running";
       startInterval();
       render();
-      announce("Resumed");
+      announce(ui.resumed);
       return;
     }
     setError(null);
@@ -300,19 +353,19 @@ import ToolLayout from "@/components/ToolLayout.astro";
     state = "running";
     startInterval();
     render();
-    announce(mode === "focus" ? "Focus sprint started" : `${modeLabel(mode)} started`);
+    announce(mode === "focus" ? ui.focusSprintStarted : fmt(ui.phaseStarted, { mode: modeLabel(mode) }));
   });
 
   skipBtn?.addEventListener("click", () => {
     stopInterval();
     if (mode === "focus") {
       setMode(cycles > 0 && (cycles + 1) % LONG_BREAK_EVERY === 0 ? "long" : "short", false);
-      announce("Skipped focus — break timer ready");
-      showToast("Skipped to break");
+      announce(ui.skippedFocus);
+      showToast(ui.skippedToBreak);
     } else {
       setMode("focus", false);
-      announce("Skipped break — focus timer ready");
-      showToast("Skipped to focus");
+      announce(ui.skippedBreak);
+      showToast(ui.skippedToFocus);
     }
   });
 
@@ -321,8 +374,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
     cycles = 0;
     setMode("focus", false);
     persist();
-    announce("Pomodoro timer reset");
-    showToast("Pomodoro timer reset");
+    announce(ui.resetDone);
+    showToast(ui.resetDone);
   });
 
   bindTimerKeys(
@@ -345,13 +398,13 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (state !== "idle") return;
     setError(null);
     for (const [input, label, min, max] of [
-      [focusInput, "Focus", 1, 180],
-      [shortInput, "Short break", 1, 120],
-      [longInput, "Long break", 1, 180],
+      [focusInput, ui.focus, 1, 180],
+      [shortInput, ui.shortBreak, 1, 120],
+      [longInput, ui.longBreak, 1, 180],
     ] as const) {
       const value = Number(input?.value);
       if (!Number.isFinite(value) || value < min || value > max) {
-        setError(`${label} must be between ${min} and ${max} minutes.`);
+        setError(fmt(ui.durationRange, { label, min, max }));
         return;
       }
     }

@@ -1,15 +1,57 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+import { fmt } from "@/lib/tool-ui";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "timer", {
+  timerDuration: "Timer duration",
+  quickPresets: "Quick presets",
+  saveCurrentDuration: "+ Save current duration",
+  timerPresets: "Timer presets",
+  presetMin: "{n} min",
+  presetHour: "{n} hour",
+  savedLabel: "Saved:",
+  ready: "Ready",
+  timeRemaining: "Time remaining",
+  timerProgress: "Timer progress",
+  timeUp: "Time's up! The timer has finished.",
+  timestampHint: "Remaining time is computed from the finish timestamp, so it stays accurate in inactive tabs.",
+  wholeNumbers: "Use whole numbers of hours, minutes, and seconds — 0 or more.",
+  greaterThanZero: "Enter a duration greater than zero, or choose a preset.",
+  maxDuration: "Timers can be at most 99 hours, 59 minutes, and 59 seconds long.",
+  pause: "Pause",
+  resume: "Resume",
+  startAgain: "Start again",
+  countingDown: "Counting down",
+  paused: "Paused",
+  finished: "Finished",
+  finishedAnnounce: "Timer finished. Time's up!",
+  pausedWith: "Timer paused with {time} remaining",
+  resumed: "Timer resumed",
+  restartedFor: "Timer restarted for {time}",
+  startedFor: "Timer started for {time}",
+  resetDone: "Timer reset",
+  setFor: "{time} timer set",
+  removeSavedPreset: "Remove saved preset {label}",
+  alreadySaved: "That duration is already saved",
+  maxPresets: "Up to 6 custom presets — remove one first",
+  savedPreset: "Saved preset {label}",
+  tabRunning: "{time} · Timer — Chronova",
+  tabPaused: "Paused · {time} · Timer — Chronova",
+  tabFinished: "Time's up! · Timer — Chronova",
+});
 
 const presets = [
-  { label: "1 min", seconds: 60 },
-  { label: "3 min", seconds: 180 },
-  { label: "5 min", seconds: 300 },
-  { label: "10 min", seconds: 600 },
-  { label: "15 min", seconds: 900 },
-  { label: "25 min", seconds: 1500 },
-  { label: "30 min", seconds: 1800 },
-  { label: "1 hour", seconds: 3600 },
+  { label: fmt(ui.presetMin, { n: 1 }), seconds: 60 },
+  { label: fmt(ui.presetMin, { n: 3 }), seconds: 180 },
+  { label: fmt(ui.presetMin, { n: 5 }), seconds: 300 },
+  { label: fmt(ui.presetMin, { n: 10 }), seconds: 600 },
+  { label: fmt(ui.presetMin, { n: 15 }), seconds: 900 },
+  { label: fmt(ui.presetMin, { n: 25 }), seconds: 1500 },
+  { label: fmt(ui.presetMin, { n: 30 }), seconds: 1800 },
+  { label: fmt(ui.presetHour, { n: 1 }), seconds: 3600 },
 ];
 ---
 
@@ -49,20 +91,21 @@ const presets = [
   ]}
   related={["countdown", "stopwatch", "meeting-planner"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <fieldset>
-      <legend class="field-label">Timer duration</legend>
+      <legend class="field-label">{ui.timerDuration}</legend>
       <div class="grid grid-cols-3 gap-3">
         <div>
-          <label for="tm-hours" class="mb-1 block text-xs font-medium text-ink-muted">Hours</label>
+          <label for="tm-hours" class="mb-1 block text-xs font-medium text-ink-muted">{ui.hours}</label>
           <input id="tm-hours" type="number" class="input tabular-nums" min="0" max="99" step="1" inputmode="numeric" value="0" />
         </div>
         <div>
-          <label for="tm-minutes" class="mb-1 block text-xs font-medium text-ink-muted">Minutes</label>
+          <label for="tm-minutes" class="mb-1 block text-xs font-medium text-ink-muted">{ui.minutes}</label>
           <input id="tm-minutes" type="number" class="input tabular-nums" min="0" max="9999" step="1" inputmode="numeric" value="5" />
         </div>
         <div>
-          <label for="tm-seconds" class="mb-1 block text-xs font-medium text-ink-muted">Seconds</label>
+          <label for="tm-seconds" class="mb-1 block text-xs font-medium text-ink-muted">{ui.seconds}</label>
           <input id="tm-seconds" type="number" class="input tabular-nums" min="0" max="9999" step="1" inputmode="numeric" value="0" />
         </div>
       </div>
@@ -70,16 +113,16 @@ const presets = [
 
     <div class="mt-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <p class="field-label mb-0">Quick presets</p>
+        <p class="field-label mb-0">{ui.quickPresets}</p>
         <button
           type="button"
           data-tm-save-preset
           class="rounded-md text-xs font-medium text-ink-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
         >
-          + Save current duration
+          {ui.saveCurrentDuration}
         </button>
       </div>
-      <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Timer presets">
+      <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label={ui.timerPresets}>
         {
           presets.map((preset) => (
             <button
@@ -93,7 +136,7 @@ const presets = [
         }
       </div>
       <div class="mt-2 hidden flex-wrap items-center gap-2" data-tm-custom-wrap>
-        <span class="text-xs text-ink-muted">Saved:</span>
+        <span class="text-xs text-ink-muted">{ui.savedLabel}</span>
         <div class="flex flex-wrap gap-2" data-tm-custom-list></div>
       </div>
     </div>
@@ -103,11 +146,11 @@ const presets = [
 
   <div class="panel mt-5">
     <div class="flex flex-col items-center py-5 text-center sm:py-7">
-      <p id="tm-status" class="result-label">Ready</p>
+      <p id="tm-status" class="result-label">{ui.ready}</p>
       <p
         id="tm-display"
         role="timer"
-        aria-label="Time remaining"
+        aria-label={ui.timeRemaining}
         class="mt-3 font-mono text-5xl font-semibold leading-none tracking-[-0.04em] text-ink tabular-nums sm:text-7xl"
       >
         00:05:00
@@ -116,7 +159,7 @@ const presets = [
         id="tm-progress"
         class="mt-6 h-2 w-full max-w-md overflow-hidden rounded-full bg-surface-subtle"
         role="progressbar"
-        aria-label="Timer progress"
+        aria-label={ui.timerProgress}
         aria-valuemin="0"
         aria-valuemax="100"
         aria-valuenow="0"
@@ -124,26 +167,27 @@ const presets = [
         <div id="tm-progress-bar" class="h-full w-0 rounded-full bg-accent transition-[width] duration-150 ease-linear"></div>
       </div>
       <p id="tm-finished" class="mt-4 rounded-control border border-accent-line bg-accent-soft px-4 py-2 text-sm font-medium text-accent-strong" role="status" hidden>
-        Time's up! The timer has finished.
+        {ui.timeUp}
       </p>
     </div>
 
     <div class="flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
-      <button type="button" id="tm-toggle" class="btn-primary min-w-28">Start</button>
-      <button type="button" id="tm-reset" class="btn-secondary min-w-28">Reset</button>
-      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
+      <button type="button" id="tm-toggle" class="btn-primary min-w-28">{ui.start}</button>
+      <button type="button" id="tm-reset" class="btn-secondary min-w-28">{ui.reset}</button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>{ui.copyLink}</button>
     </div>
     <p class="mt-3 text-center text-xs text-ink-muted">
-      Remaining time is computed from the finish timestamp, so it stays accurate in inactive tabs.
+      {ui.timestampHint}
     </p>
   </div>
 </ToolLayout>
 
 <script>
-  import { basePageTitle, byId, pad2, pageSignal, playAlarm, showToast } from "../lib/tool-ui";
+  import { basePageTitle, byId, fmt, getToolUi, pad2, pageSignal, playAlarm, showToast } from "../lib/tool-ui";
   import { bindTimerKeys } from "../lib/timer-keys";
   import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
 
+  const ui = getToolUi();
   const STATE_KEY = "chronova.timer.state";
   const PRESETS_KEY = "chronova.timer.presets";
   type SavedTimer = {
@@ -243,7 +287,7 @@ const presets = [
 
     if (badFields.length > 0) {
       return {
-        error: "Use whole numbers of hours, minutes, and seconds — 0 or more.",
+        error: ui.wholeNumbers,
         fields: badFields,
       };
     }
@@ -252,13 +296,13 @@ const presets = [
     const totalSeconds = hours * 3600 + minutes * 60 + seconds;
     if (totalSeconds <= 0) {
       return {
-        error: "Enter a duration greater than zero, or choose a preset.",
+        error: ui.greaterThanZero,
         fields: durationInputs,
       };
     }
     if (totalSeconds > MAX_TOTAL_SECONDS) {
       return {
-        error: "Timers can be at most 99 hours, 59 minutes, and 59 seconds long.",
+        error: ui.maxDuration,
         fields: durationInputs,
       };
     }
@@ -288,17 +332,17 @@ const presets = [
 
     if (toggleBtn) {
       toggleBtn.textContent =
-        state === "running" ? "Pause" : state === "paused" ? "Resume" : state === "finished" ? "Start again" : "Start";
+        state === "running" ? ui.pause : state === "paused" ? ui.resume : state === "finished" ? ui.startAgain : ui.start;
     }
     if (statusEl) {
       statusEl.textContent =
         state === "running"
-          ? "Counting down"
+          ? ui.countingDown
           : state === "paused"
-            ? "Paused"
+            ? ui.paused
             : state === "finished"
-              ? "Finished"
-              : "Ready";
+              ? ui.finished
+              : ui.ready;
       statusEl.classList.toggle("status-dot", state === "running");
     }
     if (finishedEl) finishedEl.hidden = state !== "finished";
@@ -306,11 +350,11 @@ const presets = [
     // Live tab title while the timer runs or is paused.
     const nextTitle =
       state === "running"
-        ? `${text} · Timer — Chronova`
+        ? fmt(ui.tabRunning, { time: text })
         : state === "paused"
-          ? `Paused · ${text} · Timer — Chronova`
+          ? fmt(ui.tabPaused, { time: text })
           : state === "finished"
-            ? "Time's up! · Timer — Chronova"
+            ? ui.tabFinished
             : baseTitle;
     if (nextTitle !== lastTitle) {
       document.title = nextTitle;
@@ -374,7 +418,7 @@ const presets = [
     render();
     persistTimer();
     playAlarm();
-    announce(`Timer finished. Time's up!`);
+    announce(ui.finishedAnnounce);
   }
 
   function tick(): void {
@@ -407,20 +451,20 @@ const presets = [
       state = "paused";
       render();
       persistTimer();
-      announce(`Timer paused with ${formatRemaining(remainingMs)} remaining`);
+      announce(fmt(ui.pausedWith, { time: formatRemaining(remainingMs) }));
       return;
     }
 
     if (state === "paused") {
       beginRunning();
-      announce("Timer resumed");
+      announce(ui.resumed);
       return;
     }
 
     if (state === "finished") {
       remainingMs = totalMs;
       beginRunning();
-      announce(`Timer restarted for ${formatRemaining(totalMs)}`);
+      announce(fmt(ui.restartedFor, { time: formatRemaining(totalMs) }));
       return;
     }
 
@@ -434,7 +478,7 @@ const presets = [
     totalMs = duration.seconds * 1000;
     remainingMs = totalMs;
     beginRunning();
-    announce(`Timer started for ${formatRemaining(totalMs)}`);
+    announce(fmt(ui.startedFor, { time: formatRemaining(totalMs) }));
   });
 
   bindTimerKeys(
@@ -461,8 +505,8 @@ const presets = [
     render();
     syncUrl();
     persistTimer();
-    announce("Timer reset");
-    showToast("Timer reset");
+    announce(ui.resetDone);
+    showToast(ui.resetDone);
   }
 
   resetBtn?.addEventListener("click", resetTimer);
@@ -483,7 +527,7 @@ const presets = [
     render();
     syncUrl();
     persistTimer();
-    if (announceSet) announce(`${formatRemaining(totalMs)} timer set`);
+    if (announceSet) announce(fmt(ui.setFor, { time: formatRemaining(totalMs) }));
   }
 
   presetButtons.forEach((button) => {
@@ -523,7 +567,7 @@ const presets = [
       removeBtn.type = "button";
       removeBtn.className =
         "rounded-r-full px-2 py-1.5 text-ink-muted transition-colors hover:text-ink disabled:opacity-50";
-      removeBtn.setAttribute("aria-label", `Remove saved preset ${preset.label}`);
+      removeBtn.setAttribute("aria-label", fmt(ui.removeSavedPreset, { label: preset.label }));
       removeBtn.textContent = "×";
       removeBtn.addEventListener("click", () => {
         const next = loadSavedPresets().filter((_, i) => i !== index);
@@ -544,11 +588,11 @@ const presets = [
     const seconds = duration.seconds;
     const list = loadSavedPresets();
     if (list.some((item) => item.seconds === seconds)) {
-      showToast("That duration is already saved");
+      showToast(ui.alreadySaved);
       return;
     }
     if (list.length >= 6) {
-      showToast("Up to 6 custom presets — remove one first");
+      showToast(ui.maxPresets);
       return;
     }
     const h = Math.floor(seconds / 3600);
@@ -558,7 +602,7 @@ const presets = [
     list.push({ label, seconds });
     saveToolState(PRESETS_KEY, list);
     renderSavedPresets();
-    showToast(`Saved preset ${label}`, "success");
+    showToast(fmt(ui.savedPreset, { label }), "success");
   });
 
   // Editing the fields while idle or finished updates the previewed duration.

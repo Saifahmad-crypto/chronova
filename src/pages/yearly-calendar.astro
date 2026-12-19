@@ -1,5 +1,16 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "yearly-calendar", {
+  yearLabel: "Year",
+  yearPlaceholder: "e.g. 2026",
+  thisYear: "This year",
+  yearRegion: "Yearly calendar",
+  yearRange: "Enter a whole year between {min} and {max}.",
+});
 ---
 
 <ToolLayout
@@ -30,27 +41,29 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["monthly-calendar", "calendar-generator", "printable-calendar"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
       <div>
-        <label for="ycal-year" class="field-label">Year</label>
-        <input id="ycal-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder="e.g. 2026" />
+        <label for="ycal-year" class="field-label">{ui.yearLabel}</label>
+        <input id="ycal-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder={ui.yearPlaceholder} />
       </div>
-      <button type="button" id="ycal-this" class="btn-secondary">This year</button>
+      <button type="button" id="ycal-this" class="btn-secondary">{ui.thisYear}</button>
     </div>
     <p id="ycal-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Yearly calendar">
+  <section class="mt-5" aria-live="polite" aria-label={ui.yearRegion}>
     <div id="ycal-grid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
   </section>
 </ToolLayout>
 
 <script>
   import { buildMonthCalendar, localToday } from "../lib/calendar-grid";
-  import { byId, readInteger, setInvalid } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, readInteger, setInvalid } from "../lib/tool-ui";
   import { weekStartsOnPref } from "../lib/prefs";
 
+  const ui = getToolUi();
   const yearInput = byId<HTMLInputElement>("ycal-year");
   const thisBtn = byId<HTMLButtonElement>("ycal-this");
   const errorEl = byId("ycal-error");
@@ -69,7 +82,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const year = readInteger(yearInput);
     if (year === null || year < 1 || year > 9999) {
       setInvalid(yearInput, true);
-      setError(yearInput.value.trim() === "" ? null : "Enter a whole year between 1 and 9999.");
+      setError(yearInput.value.trim() === "" ? null : fmt(ui.yearRange, { min: "1", max: "9999" }));
       grid.replaceChildren();
       return;
     }

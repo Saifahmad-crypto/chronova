@@ -1,5 +1,24 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "time-unit-converter", {
+  value: "Value",
+  valuePlaceholder: "e.g. 1.5",
+  convertedTimeAria: "Converted time",
+  convertedValue: "Converted value",
+  enterValue: "Enter a value to convert it between time units.",
+  invalidNumber: "Enter a valid number.",
+  resultPattern: "{n} {unit}",
+  unitMs: "milliseconds",
+  unitS: "seconds",
+  unitMin: "minutes",
+  unitH: "hours",
+  unitD: "days",
+  unitW: "weeks",
+});
 ---
 
 <ToolLayout
@@ -30,71 +49,72 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["milliseconds-converter", "time-duration-calculator", "time-format-converter"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-3">
       <div>
-        <label for="tuc-value" class="field-label">Value</label>
-        <input id="tuc-value" type="number" class="input" step="any" inputmode="decimal" placeholder="e.g. 1.5" />
+        <label for="tuc-value" class="field-label">{ui.value}</label>
+        <input id="tuc-value" type="number" class="input" step="any" inputmode="decimal" placeholder={ui.valuePlaceholder} />
       </div>
       <div>
-        <label for="tuc-from" class="field-label">From</label>
+        <label for="tuc-from" class="field-label">{ui.from}</label>
         <select id="tuc-from" class="input">
-          <option value="ms">Milliseconds</option>
-          <option value="s" selected>Seconds</option>
-          <option value="min">Minutes</option>
-          <option value="h">Hours</option>
-          <option value="d">Days</option>
-          <option value="w">Weeks</option>
+          <option value="ms">{ui.milliseconds}</option>
+          <option value="s" selected>{ui.seconds}</option>
+          <option value="min">{ui.minutes}</option>
+          <option value="h">{ui.hours}</option>
+          <option value="d">{ui.days}</option>
+          <option value="w">{ui.weeks}</option>
         </select>
       </div>
       <div>
-        <label for="tuc-to" class="field-label">To</label>
+        <label for="tuc-to" class="field-label">{ui.to}</label>
         <select id="tuc-to" class="input">
-          <option value="ms">Milliseconds</option>
-          <option value="s">Seconds</option>
-          <option value="min">Minutes</option>
-          <option value="h" selected>Hours</option>
-          <option value="d">Days</option>
-          <option value="w">Weeks</option>
+          <option value="ms">{ui.milliseconds}</option>
+          <option value="s">{ui.seconds}</option>
+          <option value="min">{ui.minutes}</option>
+          <option value="h" selected>{ui.hours}</option>
+          <option value="d">{ui.days}</option>
+          <option value="w">{ui.weeks}</option>
         </select>
       </div>
     </div>
     <p id="tuc-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Converted time">
+  <section class="mt-5" aria-live="polite" aria-label={ui.convertedTimeAria}>
     <div id="tuc-empty" class="result-box">
-      <p class="result-label">Converted value</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a value to convert it between time units.</p>
+      <p class="result-label">{ui.convertedValue}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.enterValue}</p>
     </div>
     <div id="tuc-valid" hidden>
       <div class="result-box">
-        <p class="result-label">Result</p>
+        <p class="result-label">{ui.result}</p>
         <p id="tuc-out-main" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">--</p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div class="result-stat">
-          <dt class="result-label">Milliseconds</dt>
+          <dt class="result-label">{ui.milliseconds}</dt>
           <dd id="tuc-out-ms" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Seconds</dt>
+          <dt class="result-label">{ui.seconds}</dt>
           <dd id="tuc-out-s" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Minutes</dt>
+          <dt class="result-label">{ui.minutes}</dt>
           <dd id="tuc-out-min" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Hours</dt>
+          <dt class="result-label">{ui.hours}</dt>
           <dd id="tuc-out-h" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Days</dt>
+          <dt class="result-label">{ui.days}</dt>
           <dd id="tuc-out-d" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Weeks</dt>
+          <dt class="result-label">{ui.weeks}</dt>
           <dd id="tuc-out-w" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -103,7 +123,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
 </ToolLayout>
 
 <script>
-  import { byId, setInvalid, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+  import { byId, fmt as fmtT, getToolUi, setInvalid, setText } from "../lib/tool-ui";
+
+  const ui = getToolUi();
 
   const FACTORS: Record<string, number> = {
     ms: 1,
@@ -114,12 +137,12 @@ import ToolLayout from "@/components/ToolLayout.astro";
     w: 604_800_000,
   };
   const LABELS: Record<string, string> = {
-    ms: "milliseconds",
-    s: "seconds",
-    min: "minutes",
-    h: "hours",
-    d: "days",
-    w: "weeks",
+    ms: "unitMs",
+    s: "unitS",
+    min: "unitMin",
+    h: "unitH",
+    d: "unitD",
+    w: "unitW",
   };
 
   const valueInput = byId<HTMLInputElement>("tuc-value");
@@ -139,7 +162,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (Math.abs(value) >= 1e15 || (value !== 0 && Math.abs(value) < 1e-6)) {
       return value.toExponential(6);
     }
-    return value.toLocaleString("en-US", { maximumFractionDigits: 8 });
+    return value.toLocaleString(siteLocaleTag(), { maximumFractionDigits: 8 });
   }
 
   function calculate() {
@@ -154,7 +177,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const value = Number(valueInput.value);
     if (!Number.isFinite(value)) {
       setInvalid(valueInput, true);
-      setError("Enter a valid number.");
+      setError(ui.invalidNumber);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -162,7 +185,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const from = fromSelect.value;
     const to = toSelect.value;
     const ms = value * FACTORS[from];
-    setText(byId("tuc-out-main"), `${fmt(ms / FACTORS[to])} ${LABELS[to]}`);
+    setText(byId("tuc-out-main"), fmtT(ui.resultPattern, { n: fmt(ms / FACTORS[to]), unit: ui[LABELS[to]] ?? "" }));
     setText(byId("tuc-out-ms"), fmt(ms));
     setText(byId("tuc-out-s"), fmt(ms / FACTORS.s));
     setText(byId("tuc-out-min"), fmt(ms / FACTORS.min));

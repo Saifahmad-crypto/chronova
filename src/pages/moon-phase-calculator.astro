@@ -1,5 +1,31 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "moon-phase-calculator", {
+  dateLabel: "Date",
+  useToday: "Use today",
+  phaseLabel: "Phase",
+  phaseLead: "Pick a date to see the phase.",
+  illuminationLabel: "Illumination",
+  lunarAgeLabel: "Lunar age",
+  nextFullMoonLabel: "Next full moon",
+  nextNewMoonLabel: "Next new moon",
+  phaseNewMoon: "New moon",
+  phaseWaxingCrescent: "Waxing crescent",
+  phaseFirstQuarter: "First quarter",
+  phaseWaxingGibbous: "Waxing gibbous",
+  phaseFullMoon: "Full moon",
+  phaseWaningGibbous: "Waning gibbous",
+  phaseLastQuarter: "Last quarter",
+  phaseWaningCrescent: "Waning crescent",
+  todayShort: "today",
+  inDays: "in {n} d",
+  lead: "On {date} the moon is {pct}% lit.",
+  ageDays: "{n} d",
+});
 ---
 
 <ToolLayout
@@ -28,41 +54,42 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["holiday-finder", "season-calculator", "day-of-week"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="mp-date" class="field-label">Date</label>
+        <label for="mp-date" class="field-label">{ui.dateLabel}</label>
         <input id="mp-date" type="date" class="input" />
       </div>
       <div class="flex items-end">
-        <button type="button" id="mp-today" class="btn-secondary w-full">Use today</button>
+        <button type="button" id="mp-today" class="btn-secondary w-full">{ui.useToday}</button>
       </div>
     </div>
 
     <div class="mt-5 flex flex-col items-center gap-4 border-t border-line pt-6 sm:flex-row sm:items-center sm:gap-6">
       <div id="mp-disc" class="moon-disc" aria-hidden="true"></div>
       <div class="flex-1 text-center sm:text-left">
-        <p class="result-label">Phase</p>
+        <p class="result-label">{ui.phaseLabel}</p>
         <p id="mp-name" class="mt-1 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">—</p>
-        <p id="mp-lead" class="mt-2 text-sm text-ink-secondary">Pick a date to see the phase.</p>
+        <p id="mp-lead" class="mt-2 text-sm text-ink-secondary">{ui.phaseLead}</p>
       </div>
     </div>
 
     <div class="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-4">
       <div class="result-stat">
-        <p class="result-label">Illumination</p>
+        <p class="result-label">{ui.illuminationLabel}</p>
         <p id="mp-illum" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Lunar age</p>
+        <p class="result-label">{ui.lunarAgeLabel}</p>
         <p id="mp-age" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Next full moon</p>
+        <p class="result-label">{ui.nextFullMoonLabel}</p>
         <p id="mp-full" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Next new moon</p>
+        <p class="result-label">{ui.nextNewMoonLabel}</p>
         <p id="mp-new" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
     </div>
@@ -84,7 +111,27 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
 <script>
   import { getMoonPhase, illuminationPercent } from "../lib/moon";
-  import { byId, localISODate, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+
+  const ui = getToolUi();
+
+  /** English phase names from `lib/moon` → localized `ui` keys. */
+  const PHASE_KEYS: Record<string, string> = {
+    "New moon": "phaseNewMoon",
+    "Waxing crescent": "phaseWaxingCrescent",
+    "First quarter": "phaseFirstQuarter",
+    "Waxing gibbous": "phaseWaxingGibbous",
+    "Full moon": "phaseFullMoon",
+    "Waning gibbous": "phaseWaningGibbous",
+    "Last quarter": "phaseLastQuarter",
+    "Waning crescent": "phaseWaningCrescent",
+  };
+
+  function phaseName(name: string): string {
+    const key = PHASE_KEYS[name];
+    return key ? (ui[key] ?? name) : name;
+  }
 
   const dateInput = byId<HTMLInputElement>("mp-date");
   const todayBtn = byId<HTMLButtonElement>("mp-today");
@@ -92,8 +139,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
   function daysLabel(days: number): string {
     const rounded = Math.round(days * 10) / 10;
-    if (rounded <= 0.1) return "today";
-    return `in ${rounded} d`;
+    if (rounded <= 0.1) return ui.todayShort;
+    return fmt(ui.inDays, { n: rounded.toLocaleString(siteLocaleTag()) });
   }
 
   /** Phase shading: 0=new (dark) → 0.5=full (bright) → 1=new again. */
@@ -116,13 +163,21 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const at = new Date(y, m - 1, d, 12);
     const result = getMoonPhase(at);
 
-    setText(byId("mp-name"), result.name);
+    setText(byId("mp-name"), phaseName(result.name));
     setText(
       byId("mp-lead"),
-      `On ${at.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" })} the moon is ${illuminationPercent(result)}% lit.`,
+      fmt(ui.lead, {
+        date: at.toLocaleDateString(siteLocaleTag(), {
+          weekday: "long",
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        }),
+        pct: String(illuminationPercent(result)),
+      }),
     );
     setText(byId("mp-illum"), `${illuminationPercent(result)}%`);
-    setText(byId("mp-age"), `${result.ageDays.toFixed(1)} d`);
+    setText(byId("mp-age"), fmt(ui.ageDays, { n: result.ageDays.toFixed(1) }));
     setText(byId("mp-full"), daysLabel(result.daysToFullMoon));
     setText(byId("mp-new"), daysLabel(result.daysToNewMoon));
     shadeDisc(result.phase);

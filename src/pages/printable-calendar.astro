@@ -1,5 +1,23 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath, localeTag } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const months = Array.from({ length: 12 }, (_, index) =>
+  new Intl.DateTimeFormat(localeTag[locale], { month: "long" }).format(new Date(Date.UTC(2001, index, 1))),
+);
+
+const ui = useToolUi(locale, "printable-calendar", {
+  monthLabel: "Month",
+  yearLabel: "Year",
+  weekStartLabel: "Week starts on",
+  sunday: "Sunday",
+  monday: "Monday",
+  printPdf: "Print / Save as PDF",
+  printableRegion: "Printable calendar",
+  yearRange: "Enter a whole year between {min} and {max}.",
+});
 ---
 
 <ToolLayout
@@ -29,53 +47,44 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["calendar-generator", "yearly-calendar", "monthly-calendar"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel print:hidden">
     <div class="grid gap-4 sm:grid-cols-3">
       <div>
-        <label for="pc-month" class="field-label">Month</label>
+        <label for="pc-month" class="field-label">{ui.monthLabel}</label>
         <select id="pc-month" class="input">
-          <option value="1">January</option>
-          <option value="2">February</option>
-          <option value="3">March</option>
-          <option value="4">April</option>
-          <option value="5">May</option>
-          <option value="6">June</option>
-          <option value="7">July</option>
-          <option value="8">August</option>
-          <option value="9">September</option>
-          <option value="10">October</option>
-          <option value="11">November</option>
-          <option value="12">December</option>
+          {months.map((name, index) => <option value={index + 1}>{name}</option>)}
         </select>
       </div>
       <div>
-        <label for="pc-year" class="field-label">Year</label>
+        <label for="pc-year" class="field-label">{ui.yearLabel}</label>
         <input id="pc-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" />
       </div>
       <div>
-        <label for="pc-weekstart" class="field-label">Week starts on</label>
+        <label for="pc-weekstart" class="field-label">{ui.weekStartLabel}</label>
         <select id="pc-weekstart" class="input">
-          <option value="0">Sunday</option>
-          <option value="1">Monday</option>
+          <option value="0">{ui.sunday}</option>
+          <option value="1">{ui.monday}</option>
         </select>
       </div>
     </div>
     <div class="mt-4">
-      <button type="button" id="pc-print" class="btn-primary">Print / Save as PDF</button>
+      <button type="button" id="pc-print" class="btn-primary">{ui.printPdf}</button>
     </div>
     <p id="pc-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Printable calendar">
+  <section class="mt-5" aria-live="polite" aria-label={ui.printableRegion}>
     <div id="pc-output" class="mx-auto max-w-2xl"></div>
   </section>
 </ToolLayout>
 
 <script>
   import { buildMonthCalendar, localToday } from "../lib/calendar-grid";
-  import { byId, readInteger, setInvalid } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, readInteger, setInvalid } from "../lib/tool-ui";
   import { weekStartsOnPref } from "../lib/prefs";
 
+  const ui = getToolUi();
   const monthSelect = byId<HTMLSelectElement>("pc-month");
   const yearInput = byId<HTMLInputElement>("pc-year");
   const weekStartSelect = byId<HTMLSelectElement>("pc-weekstart");
@@ -97,7 +106,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const year = readInteger(yearInput);
     if (year === null || year < 1 || year > 9999) {
       setInvalid(yearInput, true);
-      setError(yearInput.value.trim() === "" ? null : "Enter a whole year between 1 and 9999.");
+      setError(yearInput.value.trim() === "" ? null : fmt(ui.yearRange, { min: "1", max: "9999" }));
       output.replaceChildren();
       return;
     }

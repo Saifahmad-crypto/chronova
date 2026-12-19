@@ -1,6 +1,25 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "day-of-week", {
+  dateLabel: "Date",
+  dayOfWeek: "Day of the week",
+  emptyText: "Pick a date to find its weekday.",
+  invalidDate: "That date isn't valid. Check the day and month.",
+  doyLabel: "Day of the year",
+  isoWeekLabel: "ISO week",
+  leapLabel: "Leap year?",
+  lead: "{date} is a {weekday}.",
+  doyValue: "{doy} of {total}",
+  weekValue: "Week {week} ({year})",
+  leapYes: "Yes — 366 days",
+  leapNo: "No — 365 days",
+  summary: "{date} — {weekday}, day {doy} of {total}, ISO week {week} of {year}.",
+});
 ---
 
 <ToolLayout
@@ -30,45 +49,46 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["week-number", "calendar-week-converter", "leap-year"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
       <div>
-        <label for="dw-date" class="field-label">Date</label>
+        <label for="dw-date" class="field-label">{ui.dateLabel}</label>
         <input id="dw-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
-      <button type="button" id="dw-today" class="btn-secondary">Today</button>
+      <button type="button" id="dw-today" class="btn-secondary">{ui.today}</button>
     </div>
     <p id="dw-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.result}>
     <div id="dw-empty" class="result-box">
-      <p class="result-label">Day of the week</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Pick a date to find its weekday.</p>
+      <p class="result-label">{ui.dayOfWeek}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.emptyText}</p>
     </div>
     <div id="dw-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Day of the week</p>
+            <p class="result-label">{ui.dayOfWeek}</p>
             <p id="dw-out-day" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl">--</p>
             <p id="dw-out-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#dw-copy-summary" label="Copy result" />
+          <CopyButton target="#dw-copy-summary" label={ui.copyResult} />
         </div>
         <p id="dw-copy-summary" class="sr-only"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
-          <dt class="result-label">Day of the year</dt>
+          <dt class="result-label">{ui.doyLabel}</dt>
           <dd id="dw-out-doy" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">ISO week</dt>
+          <dt class="result-label">{ui.isoWeekLabel}</dt>
           <dd id="dw-out-week" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Leap year?</dt>
+          <dt class="result-label">{ui.leapLabel}</dt>
           <dd id="dw-out-leap" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -77,9 +97,10 @@ import CopyButton from "@/components/CopyButton.astro";
 </ToolLayout>
 
 <script>
-  import { dayOfYear, daysInYear, formatCivilDate, isLeapYear, isoWeek, parseISODate, weekdayName } from "../lib/date-math";
-  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+  import { dayOfYear, daysInYear, formatCivilDate, isLeapYear, isoWeek, parseISODate } from "../lib/date-math";
+  import { byId, fmt, getToolUi, localISODate, setInvalid, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const dateInput = byId<HTMLInputElement>("dw-date");
   const todayBtn = byId<HTMLButtonElement>("dw-today");
   const errorEl = byId("dw-error");
@@ -104,20 +125,37 @@ import CopyButton from "@/components/CopyButton.astro";
     const date = parseISODate(dateInput.value);
     if (!date) {
       setInvalid(dateInput, true);
-      setError("That date isn't valid. Check the day and month.");
+      setError(ui.invalidDate);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
     }
-    const dayName = weekdayName(date);
+    const dayName = formatCivilDate(date, { weekday: "long" });
     const longDate = formatCivilDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     const week = isoWeek(date);
+    const totalDays = daysInYear(date.year);
     setText(byId("dw-out-day"), dayName);
-    setText(byId("dw-out-lead"), `${formatCivilDate(date, { day: "numeric", month: "long", year: "numeric" })} is a ${dayName}.`);
-    setText(byId("dw-out-doy"), `${dayOfYear(date)} of ${daysInYear(date.year)}`);
-    setText(byId("dw-out-week"), `Week ${week.week} (${week.year})`);
-    setText(byId("dw-out-leap"), isLeapYear(date.year) ? "Yes — 366 days" : "No — 365 days");
-    setText(byId("dw-copy-summary"), `${longDate} — ${dayName}, day ${dayOfYear(date)} of ${daysInYear(date.year)}, ISO week ${week.week} of ${week.year}.`);
+    setText(
+      byId("dw-out-lead"),
+      fmt(ui.lead, {
+        date: formatCivilDate(date, { day: "numeric", month: "long", year: "numeric" }),
+        weekday: dayName,
+      }),
+    );
+    setText(byId("dw-out-doy"), fmt(ui.doyValue, { doy: dayOfYear(date), total: totalDays }));
+    setText(byId("dw-out-week"), fmt(ui.weekValue, { week: week.week, year: week.year }));
+    setText(byId("dw-out-leap"), isLeapYear(date.year) ? ui.leapYes : ui.leapNo);
+    setText(
+      byId("dw-copy-summary"),
+      fmt(ui.summary, {
+        date: longDate,
+        weekday: dayName,
+        doy: dayOfYear(date),
+        total: totalDays,
+        week: week.week,
+        year: week.year,
+      }),
+    );
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;
   }

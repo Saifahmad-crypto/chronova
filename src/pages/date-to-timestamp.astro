@@ -2,6 +2,24 @@
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "date-to-timestamp", {
+  dateLabel: "Date",
+  timeLabel: "Time",
+  timezone: "Timezone",
+  unixTimestamp: "Unix timestamp",
+  emptyMsg: "Pick a date to convert it to a Unix timestamp.",
+  isoInstant: "ISO 8601 instant",
+  unixSeconds: "Unix seconds",
+  unixMilliseconds: "Unix milliseconds",
+  errBadDate: "That date isn't valid.",
+  errOutOfRange: "That date and time is out of the supported range.",
+  errNonexistent: "That local time doesn't exist in this timezone — clocks jump forward for daylight saving.",
+  ambiguousNote: "ambiguous time, using the earlier occurrence",
+});
 ---
 
 <ToolLayout
@@ -32,48 +50,49 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["timestamp-to-date", "unix-timestamp-converter", "iso-8601-converter"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-3">
       <div>
-        <label for="dtt-date" class="field-label">Date</label>
+        <label for="dtt-date" class="field-label">{ui.dateLabel}</label>
         <input id="dtt-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <div>
-        <label for="dtt-time" class="field-label">Time (optional)</label>
+        <label for="dtt-time" class="field-label">{ui.timeLabel} {ui.optional}</label>
         <input id="dtt-time" type="time" class="input" />
       </div>
       <div>
-        <label for="dtt-zone" class="field-label">Timezone</label>
+        <label for="dtt-zone" class="field-label">{ui.timezone}</label>
         <ZoneSelect id="dtt-zone" selected="UTC" />
       </div>
     </div>
     <p id="dtt-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Unix timestamp">
+  <section class="mt-5" aria-live="polite" aria-label={ui.unixTimestamp}>
     <div id="dtt-empty" class="result-box">
-      <p class="result-label">Unix timestamp</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Pick a date to convert it to a Unix timestamp.</p>
+      <p class="result-label">{ui.unixTimestamp}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.emptyMsg}</p>
     </div>
     <div id="dtt-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">ISO 8601 instant</p>
+            <p class="result-label">{ui.isoInstant}</p>
             <p id="dtt-out-iso" class="mt-1.5 break-all font-mono text-lg font-semibold text-ink sm:text-xl">--</p>
             <p id="dtt-out-zone" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#dtt-copy-summary" label="Copy" />
+          <CopyButton target="#dtt-copy-summary" label={ui.copy} />
         </div>
         <p id="dtt-copy-summary" class="sr-only"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-2">
         <div class="result-stat">
-          <dt class="result-label">Unix seconds</dt>
+          <dt class="result-label">{ui.unixSeconds}</dt>
           <dd id="dtt-out-seconds" class="mt-1 font-mono text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Unix milliseconds</dt>
+          <dt class="result-label">{ui.unixMilliseconds}</dt>
           <dd id="dtt-out-ms" class="mt-1 font-mono text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -84,8 +103,9 @@ import CopyButton from "@/components/CopyButton.astro";
 <script>
   import { parseISODate } from "../lib/date-math";
   import { formatZoneLabel, getLocalTimeZone, resolveWallTime } from "../lib/timezone";
-  import { byId, localISODate, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+  import { byId, getToolUi, localISODate, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const dateInput = byId<HTMLInputElement>("dtt-date");
   const timeInput = byId<HTMLInputElement>("dtt-time");
   const zoneSelect = byId<HTMLSelectElement>("dtt-zone");
@@ -111,7 +131,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const date = parseISODate(dateInput.value);
     if (!date) {
       setInvalid(dateInput, true);
-      setError("That date isn't valid.");
+      setError(ui.errBadDate);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -130,13 +150,13 @@ import CopyButton from "@/components/CopyButton.astro";
     try {
       resolution = resolveWallTime({ ...date, hour, minute }, zone);
     } catch {
-      setError("That date and time is out of the supported range.");
+      setError(ui.errOutOfRange);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
     }
     if (resolution.status === "nonexistent") {
-      setError("That local time doesn't exist in this timezone — clocks jump forward for daylight saving.");
+      setError(ui.errNonexistent);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -147,7 +167,7 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(byId("dtt-out-seconds"), String(seconds));
     setText(byId("dtt-out-ms"), String(ms));
     setText(byId("dtt-out-iso"), instant.toISOString());
-    setText(byId("dtt-out-zone"), `${formatZoneLabel(zone)}${resolution.status === "ambiguous" ? " · ambiguous time, using the earlier occurrence" : ""}`);
+    setText(byId("dtt-out-zone"), `${formatZoneLabel(zone)}${resolution.status === "ambiguous" ? ` · ${ui.ambiguousNote}` : ""}`);
     setText(byId("dtt-copy-summary"), String(seconds));
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;

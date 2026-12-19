@@ -1,8 +1,24 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import { cities } from "@/lib/cities";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
 
 const sunCities = cities.filter((c) => typeof c.lat === "number" && typeof c.lon === "number");
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "sunrise-sunset-calculator", {
+  cityLabel: "City",
+  dateLabel: "Date",
+  sunTimes: "Sun times",
+  sunrise: "Sunrise",
+  sunset: "Sunset",
+  dayLength: "Day length",
+  polarDay: "Midnight sun — the sun stays above the horizon all day.",
+  polarNight: "Polar night — the sun stays below the horizon all day.",
+  lengthValue: "{h}h {m}m",
+  goldenHour: "Golden hour: {start}–{end} local (approx.)",
+});
 ---
 
 <ToolLayout
@@ -33,10 +49,11 @@ const sunCities = cities.filter((c) => typeof c.lat === "number" && typeof c.lon
   ]}
   related={["day-night-clock", "world-clock", "sunrise-sunset-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="ss-city" class="field-label">City</label>
+        <label for="ss-city" class="field-label">{ui.cityLabel}</label>
         <select id="ss-city" class="input">
           {sunCities.map((city) => (
             <option value={city.id}>
@@ -46,27 +63,27 @@ const sunCities = cities.filter((c) => typeof c.lat === "number" && typeof c.lon
         </select>
       </div>
       <div>
-        <label for="ss-date" class="field-label">Date</label>
+        <label for="ss-date" class="field-label">{ui.dateLabel}</label>
         <input id="ss-date" type="date" class="input" />
       </div>
     </div>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.result}>
     <div class="result-box">
-      <p class="result-label">Sun times</p>
+      <p class="result-label">{ui.sunTimes}</p>
       <p id="ss-city-label" class="mt-2 text-[15px] text-ink-secondary"></p>
       <div class="mt-4 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
-          <p class="result-label">Sunrise</p>
+          <p class="result-label">{ui.sunrise}</p>
           <p id="ss-sunrise" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--:--</p>
         </div>
         <div class="result-stat">
-          <p class="result-label">Sunset</p>
+          <p class="result-label">{ui.sunset}</p>
           <p id="ss-sunset" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--:--</p>
         </div>
         <div class="result-stat">
-          <p class="result-label">Day length</p>
+          <p class="result-label">{ui.dayLength}</p>
           <p id="ss-length" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--</p>
         </div>
       </div>
@@ -79,8 +96,10 @@ const sunCities = cities.filter((c) => typeof c.lat === "number" && typeof c.lon
 <script>
   import { cities } from "../lib/cities";
   import { dayLengthMinutes, getSunTimesUtc, utcMinutesToDate } from "../lib/sun";
-  import { byId, localISODate, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
 
+  const ui = getToolUi();
   const citySelect = byId<HTMLSelectElement>("ss-city");
   const dateInput = byId<HTMLInputElement>("ss-date");
   const cityLabel = byId("ss-city-label");
@@ -91,7 +110,7 @@ const sunCities = cities.filter((c) => typeof c.lat === "number" && typeof c.lon
   const windowEl = byId("ss-window");
 
   function formatInZone(date: Date, timeZone: string): string {
-    return new Intl.DateTimeFormat([], {
+    return new Intl.DateTimeFormat(siteLocaleTag(), {
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
@@ -114,10 +133,7 @@ const sunCities = cities.filter((c) => typeof c.lat === "number" && typeof c.lon
       setText(lengthEl, "—");
       if (noteEl) {
         noteEl.hidden = false;
-        noteEl.textContent =
-          times.kind === "polar-day"
-            ? "Midnight sun — the sun stays above the horizon all day."
-            : "Polar night — the sun stays below the horizon all day.";
+        noteEl.textContent = times.kind === "polar-day" ? ui.polarDay : ui.polarNight;
       }
       if (windowEl) windowEl.textContent = "";
       return;
@@ -131,14 +147,17 @@ const sunCities = cities.filter((c) => typeof c.lat === "number" && typeof c.lon
 
     const minutes = dayLengthMinutes(times);
     if (minutes !== null) {
-      setText(lengthEl, `${Math.floor(minutes / 60)}h ${minutes % 60}m`);
+      setText(lengthEl, fmt(ui.lengthValue, { h: Math.floor(minutes / 60), m: minutes % 60 }));
     }
 
     // Golden hour: first & last hour of daylight.
     const goldenStart = new Date(sunrise.getTime() + 60 * 60_000);
     const goldenEnd = new Date(sunset.getTime() - 60 * 60_000);
     if (windowEl) {
-      windowEl.textContent = `Golden hour: ${formatInZone(goldenStart, city.timeZone)}–${formatInZone(goldenEnd, city.timeZone)} local (approx.)`;
+      windowEl.textContent = fmt(ui.goldenHour, {
+        start: formatInZone(goldenStart, city.timeZone),
+        end: formatInZone(goldenEnd, city.timeZone),
+      });
     }
   }
 

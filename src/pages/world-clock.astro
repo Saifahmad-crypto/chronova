@@ -2,6 +2,42 @@
 import ToolLayout from "@/components/ToolLayout.astro";
 import { cities } from "@/lib/cities";
 import { formatZoneLabel, getTimeZones } from "@/lib/timezone";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "world-clock", {
+  addLabel: "Add a city or timezone",
+  popularCities: "Popular cities",
+  allZones: "All IANA timezones",
+  addCity: "Add city",
+  formatAria: "Time format",
+  hour24: "24-hour",
+  hour12: "12-hour",
+  resetDefaults: "Reset to defaults",
+  gridAria: "World clocks",
+  emptyBody: "No cities are being shown. Choose a city above and press Add city.",
+  rename: "Rename {label}",
+  renameTitle: "Rename",
+  labelUpdated: "Label updated for {label}",
+  moveUpAria: "Move {label} up",
+  moveUp: "Move up",
+  moveDownAria: "Move {label} down",
+  moveDown: "Move down",
+  removeAria: "Remove {label}",
+  removedAnnounce: "{label} removed from world clock",
+  movedUp: "{name} moved up",
+  movedDown: "{name} moved down",
+  tomorrow: "Tomorrow · ",
+  yesterday: "Yesterday · ",
+  daytime: "Daytime",
+  night: "Night",
+  errorDuplicate: "That city or timezone is already on your board.",
+  errorMax: "You can show up to {n} clocks at once. Remove one first.",
+  addedAnnounce: "{name} added",
+  resetAnnounce: "World clock reset to default cities",
+  resetToast: "World clock reset to defaults",
+});
 
 const zones = getTimeZones();
 const popularZoneSet = new Set<string>();
@@ -49,12 +85,13 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
   ]}
   related={["timezone-converter", "time-difference", "meeting-planner"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="flex flex-col gap-4 lg:flex-row lg:items-end">
       <div class="min-w-0 flex-1">
-        <label for="wc-add-zone" class="field-label">Add a city or timezone</label>
+        <label for="wc-add-zone" class="field-label">{ui.addLabel}</label>
         <select id="wc-add-zone" class="input">
-          <optgroup label="Popular cities">
+          <optgroup label={ui.popularCities}>
             {
               popularOptions.map((city) => (
                 <option value={city.timeZone}>
@@ -63,30 +100,30 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
               ))
             }
           </optgroup>
-          <optgroup label="All IANA timezones">
+          <optgroup label={ui.allZones}>
             {allOptions.map((zone) => <option value={zone}>{formatZoneLabel(zone)}</option>)}
           </optgroup>
         </select>
       </div>
-      <button type="button" id="wc-add-btn" class="btn-primary shrink-0">Add city</button>
+      <button type="button" id="wc-add-btn" class="btn-primary shrink-0">{ui.addCity}</button>
     </div>
 
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
       <p id="wc-error" class="field-error mt-0" role="alert" hidden></p>
       <div class="flex flex-wrap items-center gap-3">
-        <div class="segmented" role="group" aria-label="Time format">
-          <button type="button" data-wc-format="24" aria-pressed="true">24-hour</button>
-          <button type="button" data-wc-format="12" aria-pressed="false">12-hour</button>
+        <div class="segmented" role="group" aria-label={ui.formatAria}>
+          <button type="button" data-wc-format="24" aria-pressed="true">{ui.hour24}</button>
+          <button type="button" data-wc-format="12" aria-pressed="false">{ui.hour12}</button>
         </div>
-        <button type="button" id="wc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset to defaults</button>
-        <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
+        <button type="button" id="wc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.resetDefaults}</button>
+        <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>{ui.copyLink}</button>
       </div>
     </div>
   </div>
 
-  <div id="wc-grid" class="mt-5 grid gap-4 sm:grid-cols-2" aria-label="World clocks"></div>
+  <div id="wc-grid" class="mt-5 grid gap-4 sm:grid-cols-2" aria-label={ui.gridAria}></div>
   <p id="wc-empty" class="card mt-5 p-6 text-sm text-ink-secondary" hidden>
-    No cities are being shown. Choose a city above and press Add city.
+    {ui.emptyBody}
   </p>
 </ToolLayout>
 
@@ -100,14 +137,16 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     getZonedParts,
     isValidTimeZone,
   } from "../lib/timezone";
-  import { announce, byId, localISODate, pad2, pageSignal, setError, showToast } from "../lib/tool-ui";
+  import { announce, byId, fmt, getToolUi, localISODate, pad2, pageSignal, setError, showToast } from "../lib/tool-ui";
   import {
     applyDatePrefOptions,
     dateLocalePref,
     getPrefs,
     onPrefsChange,
+    siteLocaleTag,
   } from "../lib/prefs";
 
+  const ui = getToolUi();
   const pageAbort = pageSignal();
   const STORAGE_KEY = "chronova.world-clock.zones";
   const LABELS_KEY = "chronova.world-clock.labels";
@@ -260,12 +299,12 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     const labelBtn = document.createElement("button");
     labelBtn.type = "button";
     labelBtn.className = "flex size-9 items-center justify-center rounded-md border border-line text-[12px] text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink";
-    labelBtn.setAttribute("aria-label", `Rename ${displayLabel(timeZone)}`);
-    labelBtn.title = "Rename";
+    labelBtn.setAttribute("aria-label", fmt(ui.rename, { label: displayLabel(timeZone) }));
+    labelBtn.title = ui.renameTitle;
     labelBtn.textContent = "✎";
     labelBtn.addEventListener("click", () => {
       const current = labels[timeZone] ?? "";
-      const name = window.prompt(`Rename ${displayLabel(timeZone)}`, current);
+      const name = window.prompt(fmt(ui.rename, { label: displayLabel(timeZone) }), current);
       if (name === null) return;
       const trimmed = name.trim();
       if (trimmed === "") {
@@ -275,8 +314,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
       }
       saveLabels();
       title.textContent = displayLabel(timeZone);
-      labelBtn.setAttribute("aria-label", `Rename ${displayLabel(timeZone)}`);
-      announce(`Label updated for ${displayLabel(timeZone)}`);
+      labelBtn.setAttribute("aria-label", fmt(ui.rename, { label: displayLabel(timeZone) }));
+      announce(fmt(ui.labelUpdated, { label: displayLabel(timeZone) }));
     });
 
     const actions = document.createElement("div");
@@ -288,8 +327,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     const upBtn = document.createElement("button");
     upBtn.type = "button";
     upBtn.className = actionClass;
-    upBtn.setAttribute("aria-label", `Move ${displayLabel(timeZone)} up`);
-    upBtn.title = "Move up";
+    upBtn.setAttribute("aria-label", fmt(ui.moveUpAria, { label: displayLabel(timeZone) }));
+    upBtn.title = ui.moveUp;
     upBtn.textContent = "↑";
     upBtn.disabled = index <= 0;
     upBtn.addEventListener("click", () => moveZone(timeZone, -1));
@@ -297,8 +336,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     const downBtn = document.createElement("button");
     downBtn.type = "button";
     downBtn.className = actionClass;
-    downBtn.setAttribute("aria-label", `Move ${displayLabel(timeZone)} down`);
-    downBtn.title = "Move down";
+    downBtn.setAttribute("aria-label", fmt(ui.moveDownAria, { label: displayLabel(timeZone) }));
+    downBtn.title = ui.moveDown;
     downBtn.textContent = "↓";
     downBtn.disabled = index < 0 || index >= zones.length - 1;
     downBtn.addEventListener("click", () => moveZone(timeZone, 1));
@@ -306,8 +345,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     const removeBtn = document.createElement("button");
     removeBtn.type = "button";
     removeBtn.className = actionClass;
-    removeBtn.setAttribute("aria-label", `Remove ${displayLabel(timeZone)}`);
-    removeBtn.title = "Remove";
+    removeBtn.setAttribute("aria-label", fmt(ui.removeAria, { label: displayLabel(timeZone) }));
+    removeBtn.title = ui.remove;
     removeBtn.textContent = "×";
     removeBtn.addEventListener("click", () => {
       zones = zones.filter((zone) => zone !== timeZone);
@@ -316,7 +355,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
       saveLabels();
       syncUrl();
       render();
-      announce(`${displayLabel(timeZone)} removed from world clock`);
+      announce(fmt(ui.removedAnnounce, { label: displayLabel(timeZone) }));
     });
 
     actions.append(labelBtn, upBtn, downBtn, removeBtn);
@@ -375,7 +414,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     saveZones();
     syncUrl();
     render();
-    announce(`${labelForZone(timeZone).title} moved ${delta < 0 ? "up" : "down"}`);
+    const name = labelForZone(timeZone).title;
+    announce(delta < 0 ? fmt(ui.movedUp, { name }) : fmt(ui.movedDown, { name }));
   }
 
   let animateZone: string | null = null;
@@ -404,8 +444,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
       const rise = utcMinutesToDate(year, month, day, times.sunriseUtcMinutes);
       const set = utcMinutesToDate(year, month, day, times.sunsetUtcMinutes);
       result = {
-        sunrise: formatInZone(rise, zone, { hour: "2-digit", minute: "2-digit", hour12: use12Hour }),
-        sunset: formatInZone(set, zone, { hour: "2-digit", minute: "2-digit", hour12: use12Hour }),
+        sunrise: formatInZone(rise, zone, { hour: "2-digit", minute: "2-digit", hour12: use12Hour }, siteLocaleTag()),
+        sunset: formatInZone(set, zone, { hour: "2-digit", minute: "2-digit", hour12: use12Hour }, siteLocaleTag()),
       };
     }
     sunCache.set(cacheKey, result);
@@ -425,7 +465,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
       const parts = getZonedParts(now, zone);
       const zoneDate = `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
 
-      node.time.textContent = formatInZone(now, zone, timeOptions);
+      node.time.textContent = formatInZone(now, zone, timeOptions, siteLocaleTag());
       const datePref = sitePrefs.dateFormat;
       node.date.textContent = formatInZone(
         now,
@@ -440,8 +480,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
       );
 
       let relative = "";
-      if (zoneDate > localToday) relative = "Tomorrow · ";
-      else if (zoneDate < localToday) relative = "Yesterday · ";
+      if (zoneDate > localToday) relative = ui.tomorrow;
+      else if (zoneDate < localToday) relative = ui.yesterday;
 
       const offset = getOffsetMinutes(now, zone);
       node.offset.textContent = `${relative}${formatOffsetLabel(offset)}`;
@@ -449,7 +489,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
       const isDay = parts.hour >= 6 && parts.hour < 18;
       const phaseKey = isDay ? "day" : "night";
       const phaseChanged = node.phase.dataset.phase !== undefined && node.phase.dataset.phase !== phaseKey;
-      node.phase.textContent = isDay ? "Daytime" : "Night";
+      node.phase.textContent = isDay ? ui.daytime : ui.night;
       node.phase.className = isDay
         ? "badge border-accent-line bg-accent-soft px-2 py-0.5 text-[11px] text-accent-strong"
         : "badge bg-surface-subtle px-2 py-0.5 text-[11px] text-ink-secondary";
@@ -459,7 +499,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
         node.phase.classList.add("anim-pop");
       }
       node.phase.dataset.phase = phaseKey;
-      node.weekday.textContent = formatInZone(now, zone, { weekday: "long" });
+      node.weekday.textContent = formatInZone(now, zone, { weekday: "long" }, siteLocaleTag());
 
       const sunText = sunLabel(zone, parts.year, parts.month, parts.day);
       if (sunText) {
@@ -479,11 +519,11 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     const zone = select.value;
     if (!isValidTimeZone(zone)) return;
     if (zones.includes(zone)) {
-      setError(errorEl, "That city or timezone is already on your board.");
+      setError(errorEl, ui.errorDuplicate);
       return;
     }
     if (zones.length >= MAX_ZONES) {
-      setError(errorEl, `You can show up to ${MAX_ZONES} clocks at once. Remove one first.`);
+      setError(errorEl, fmt(ui.errorMax, { n: MAX_ZONES }));
       return;
     }
     setError(errorEl, null);
@@ -492,7 +532,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     saveZones();
     syncUrl();
     render();
-    announce(`${labelForZone(zone).title} added`);
+    announce(fmt(ui.addedAnnounce, { name: labelForZone(zone).title }));
   }
 
   addBtn?.addEventListener("click", addSelected);
@@ -503,8 +543,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     saveZones();
     syncUrl();
     render();
-    announce("World clock reset to default cities");
-    showToast("World clock reset to defaults");
+    announce(ui.resetAnnounce);
+    showToast(ui.resetToast);
   });
 
   document.querySelectorAll<HTMLButtonElement>("[data-wc-format]").forEach((button) => {

@@ -1,6 +1,39 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "working-hours-calculator", {
+  startDate: "Start date",
+  endDate: "End date",
+  dailyBreak: "Daily break (minutes)",
+  workStarts: "Work starts",
+  workEnds: "Work ends",
+  workingDays: "Working days",
+  resultAria: "Working hours result",
+  totalWorkingTime: "Total working time",
+  setRange: "Set a date range to calculate working hours.",
+  totalHoursDecimal: "Total hours (decimal)",
+  hoursPerDay: "Hours per day",
+  pickDates: "Pick valid start and end dates.",
+  endAfterStart: "The end date must be on or after the start date.",
+  maxRange: "Please choose a range of about 10 years or less.",
+  workEndAfterStart: "The work end time must be later than the work start time.",
+  selectDay: "Select at least one working day.",
+  hourOne: "{h} hour",
+  hourMany: "{h} hours",
+  minuteOne: "{m} minute",
+  minuteMany: "{m} minutes",
+  noteOne: "{n} working day across {days}, at {hm} per day.",
+  noteMany: "{n} working days across {days}, at {hm} per day.",
+  calendarDayOne: "{n} calendar day",
+  calendarDayMany: "{n} calendar days",
+  hm: "{h}h {m}m",
+  copyOne: "{hm} total working time over {n} working day.",
+  copyMany: "{hm} total working time over {n} working days.",
+});
 ---
 
 <ToolLayout
@@ -31,64 +64,65 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["business-days-calculator", "time-duration-calculator", "days-between-dates"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div>
-        <label for="whc-start" class="field-label">Start date</label>
+        <label for="whc-start" class="field-label">{ui.startDate}</label>
         <input id="whc-start" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <div>
-        <label for="whc-end" class="field-label">End date</label>
+        <label for="whc-end" class="field-label">{ui.endDate}</label>
         <input id="whc-end" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <div>
-        <label for="whc-break" class="field-label">Daily break (minutes)</label>
+        <label for="whc-break" class="field-label">{ui.dailyBreak}</label>
         <input id="whc-break" type="number" class="input" min="0" step="1" inputmode="numeric" value="0" />
       </div>
       <div>
-        <label for="whc-workstart" class="field-label">Work starts</label>
+        <label for="whc-workstart" class="field-label">{ui.workStarts}</label>
         <input id="whc-workstart" type="time" class="input" value="09:00" />
       </div>
       <div>
-        <label for="whc-workend" class="field-label">Work ends</label>
+        <label for="whc-workend" class="field-label">{ui.workEnds}</label>
         <input id="whc-workend" type="time" class="input" value="17:00" />
       </div>
     </div>
     <fieldset class="mt-4">
-      <legend class="field-label">Working days</legend>
+      <legend class="field-label">{ui.workingDays}</legend>
       <div id="whc-days" class="flex flex-wrap gap-2"></div>
     </fieldset>
     <p id="whc-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Working hours result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="whc-empty" class="result-box">
-      <p class="result-label">Total working time</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Set a date range to calculate working hours.</p>
+      <p class="result-label">{ui.totalWorkingTime}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.setRange}</p>
     </div>
     <div id="whc-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Total working time</p>
+            <p class="result-label">{ui.totalWorkingTime}</p>
             <p id="whc-out-main" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">--</p>
             <p id="whc-out-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#whc-copy-summary" label="Copy result" />
+          <CopyButton target="#whc-copy-summary" label={ui.copyResult} />
         </div>
         <p id="whc-copy-summary" class="sr-only"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
-          <dt class="result-label">Total hours (decimal)</dt>
+          <dt class="result-label">{ui.totalHoursDecimal}</dt>
           <dd id="whc-out-hours" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Working days</dt>
+          <dt class="result-label">{ui.workingDays}</dt>
           <dd id="whc-out-days" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Hours per day</dt>
+          <dt class="result-label">{ui.hoursPerDay}</dt>
           <dd id="whc-out-perday" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -98,9 +132,13 @@ import CopyButton from "@/components/CopyButton.astro";
 
 <script>
   import { addDays, compareDates, diffDays, parseISODate, weekdayIndex } from "../lib/date-math";
-  import { byId, el, localISODate, readInteger, setInvalid, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+  import { byId, el, fmt, getToolUi, localISODate, readInteger, setInvalid, setText } from "../lib/tool-ui";
 
-  const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const ui = getToolUi();
+  const DAY_LABELS = Array.from({ length: 7 }, (_, index) =>
+    new Intl.DateTimeFormat(siteLocaleTag(), { weekday: "short" }).format(new Date(Date.UTC(2024, 0, 7 + index))),
+  );
   const selectedDays = new Set<number>([1, 2, 3, 4, 5]);
 
   const startInput = byId<HTMLInputElement>("whc-start");
@@ -161,26 +199,26 @@ import CopyButton from "@/components/CopyButton.astro";
     const start = parseISODate(startInput.value);
     const end = parseISODate(endInput.value);
     if (!start || !end) {
-      setError("Pick valid start and end dates.");
+      setError(ui.pickDates);
       showEmpty();
       return;
     }
     if (compareDates(start, end) > 0) {
       setInvalid(endInput, true);
-      setError("The end date must be on or after the start date.");
+      setError(ui.endAfterStart);
       showEmpty();
       return;
     }
     const totalDays = diffDays(start, end) + 1;
     if (totalDays > 3660) {
-      setError("Please choose a range of about 10 years or less.");
+      setError(ui.maxRange);
       showEmpty();
       return;
     }
     const startMinutes = workStartInput ? toMinutes(workStartInput.value) : null;
     const endMinutes = workEndInput ? toMinutes(workEndInput.value) : null;
     if (startMinutes === null || endMinutes === null || endMinutes <= startMinutes) {
-      setError("The work end time must be later than the work start time.");
+      setError(ui.workEndAfterStart);
       showEmpty();
       return;
     }
@@ -188,7 +226,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const dailyRaw = endMinutes - startMinutes - breakMin;
     const dailyMinutes = Math.max(0, dailyRaw);
     if (selectedDays.size === 0) {
-      setError("Select at least one working day.");
+      setError(ui.selectDay);
       showEmpty();
       return;
     }
@@ -207,15 +245,28 @@ import CopyButton from "@/components/CopyButton.astro";
     const perDayH = Math.floor(dailyMinutes / 60);
     const perDayM = dailyMinutes % 60;
 
-    setText(byId("whc-out-main"), `${totalHours.toLocaleString("en-US")} hour${totalHours === 1 ? "" : "s"} ${remMinutes} minute${remMinutes === 1 ? "" : "s"}`);
+    const hourText = fmt(totalHours === 1 ? ui.hourOne : ui.hourMany, { h: totalHours.toLocaleString(siteLocaleTag()) });
+    const minuteText = fmt(remMinutes === 1 ? ui.minuteOne : ui.minuteMany, { m: remMinutes });
+    setText(byId("whc-out-main"), `${hourText} ${minuteText}`);
+    const calendarDays = fmt(totalDays === 1 ? ui.calendarDayOne : ui.calendarDayMany, {
+      n: totalDays.toLocaleString(siteLocaleTag()),
+    });
     setText(
       byId("whc-out-note"),
-      `${workingDayCount} working day${workingDayCount === 1 ? "" : "s"} across ${totalDays.toLocaleString("en-US")} calendar day${totalDays === 1 ? "" : "s"}, at ${perDayH}h ${perDayM}m per day.`,
+      fmt(workingDayCount === 1 ? ui.noteOne : ui.noteMany, {
+        n: workingDayCount,
+        days: calendarDays,
+        hm: fmt(ui.hm, { h: perDayH, m: perDayM }),
+      }),
     );
     setText(byId("whc-out-hours"), (totalMinutes / 60).toFixed(2));
     setText(byId("whc-out-days"), String(workingDayCount));
-    setText(byId("whc-out-perday"), `${perDayH}h ${perDayM}m`);
-    setText(byId("whc-copy-summary"), `${totalHours}h ${remMinutes}m total working time over ${workingDayCount} working day${workingDayCount === 1 ? "" : "s"}.`);
+    setText(byId("whc-out-perday"), fmt(ui.hm, { h: perDayH, m: perDayM }));
+    const hmText = fmt(ui.hm, { h: totalHours, m: remMinutes });
+    setText(
+      byId("whc-copy-summary"),
+      fmt(workingDayCount === 1 ? ui.copyOne : ui.copyMany, { hm: hmText, n: workingDayCount }),
+    );
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;
   }

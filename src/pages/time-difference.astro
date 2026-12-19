@@ -2,6 +2,35 @@
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "time-difference", {
+  zoneA: "Timezone A",
+  zoneB: "Timezone B",
+  dateLabel: "Date to compare",
+  swap: "Swap A ↔ B",
+  resultAria: "Time difference result",
+  emptyTitle: "Difference",
+  emptyBody: "Choose two timezones to see how many hours apart they are on a given date.",
+  validTitle: "Time difference",
+  statMinutes: "Difference in minutes",
+  errorZones: "Choose a valid timezone for both A and B.",
+  emptyFix: "Fix the highlighted field to see the time difference.",
+  errorDate: "Enter a valid date to compare.",
+  emptyPickDate: "Pick a valid date and the difference will appear here.",
+  sameTime: "Same time",
+  apart: "{amount} apart",
+  leadSame: "{a} and {b} are on the same clock offset ({offset}) on {date}.",
+  leadAhead: "{ahead} is {amount} ahead of {behind} on {date}.",
+  zoneOffset: "{zone} offset",
+  minuteOne: "{n} minute",
+  minuteMany: "{n} minutes",
+  sample: "At 12:00 UTC on this date it is {timeA} in {nameA} and {timeB} in {nameB}.",
+  summarySame: "{a} and {b} have the same offset ({offset}) on {date}. {sample}",
+  summaryDiff: "{lead} {a}: {offsetA}; {b}: {offsetB}. {sample}",
+});
 ---
 
 <ToolLayout
@@ -39,42 +68,43 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
   ]}
   related={["timezone-converter", "world-clock", "meeting-planner"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="td-a" class="field-label">Timezone A</label>
+        <label for="td-a" class="field-label">{ui.zoneA}</label>
         <ZoneSelect id="td-a" selected="America/New_York" />
       </div>
       <div>
-        <label for="td-b" class="field-label">Timezone B</label>
+        <label for="td-b" class="field-label">{ui.zoneB}</label>
         <ZoneSelect id="td-b" selected="Europe/London" />
       </div>
     </div>
 
     <div class="mt-4 grid gap-4 sm:grid-cols-[1fr_auto_auto] sm:items-end">
       <div>
-        <label for="td-date" class="field-label">Date to compare</label>
+        <label for="td-date" class="field-label">{ui.dateLabel}</label>
         <input id="td-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
-      <button type="button" id="td-today" class="btn-secondary">Today</button>
-      <button type="button" id="td-swap" class="btn-secondary">Swap A ↔ B</button>
+      <button type="button" id="td-today" class="btn-secondary">{ui.today}</button>
+      <button type="button" id="td-swap" class="btn-secondary">{ui.swap}</button>
     </div>
 
     <p id="td-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section id="td-result" class="mt-5" aria-live="polite" aria-label="Time difference result">
+  <section id="td-result" class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="td-empty" class="result-box">
-      <p class="result-label">Difference</p>
+      <p class="result-label">{ui.emptyTitle}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Choose two timezones to see how many hours apart they are on a given date.
+        {ui.emptyBody}
       </p>
     </div>
 
     <div id="td-valid" class="result-box" hidden>
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p class="result-label">Time difference</p>
+          <p class="result-label">{ui.validTitle}</p>
           <p
             id="td-out-value"
             class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl"
@@ -83,21 +113,21 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
           </p>
           <p id="td-out-lead" class="mt-2 text-[15px] leading-relaxed text-ink-secondary"></p>
         </div>
-        <CopyButton target="#td-copy-summary" label="Copy result" />
+        <CopyButton target="#td-copy-summary" label={ui.copyResult} />
       </div>
       <p id="td-copy-summary" class="sr-only"></p>
 
       <dl class="mt-5 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
-          <dt class="result-label" id="td-out-a-label">Timezone A</dt>
+          <dt class="result-label" id="td-out-a-label">{ui.zoneA}</dt>
           <dd id="td-out-a" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label" id="td-out-b-label">Timezone B</dt>
+          <dt class="result-label" id="td-out-b-label">{ui.zoneB}</dt>
           <dd id="td-out-b" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Difference in minutes</dt>
+          <dt class="result-label">{ui.statMinutes}</dt>
           <dd id="td-out-minutes" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -121,12 +151,15 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
   } from "../lib/timezone";
   import {
     byId,
+    fmt,
+    getToolUi,
     localISODate,
     setInvalid,
     setSelectValue,
     setText,
   } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const selectA = byId<HTMLSelectElement>("td-a");
   const selectB = byId<HTMLSelectElement>("td-b");
   const dateInput = byId<HTMLInputElement>("td-date");
@@ -165,15 +198,15 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     const zoneB = selectB.value;
 
     if (!isValidTimeZone(zoneA) || !isValidTimeZone(zoneB)) {
-      setError("Choose a valid timezone for both A and B.");
-      showEmpty("Fix the highlighted field to see the time difference.");
+      setError(ui.errorZones);
+      showEmpty(ui.emptyFix);
       return;
     }
 
     const date: DateParts | null = parseISODate(dateInput.value);
     if (!date) {
-      setError("Enter a valid date to compare.", dateInput);
-      showEmpty("Pick a valid date and the difference will appear here.");
+      setError(ui.errorDate, dateInput);
+      showEmpty(ui.emptyPickDate);
       return;
     }
 
@@ -199,38 +232,60 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     let lead: string;
 
     if (diff === 0) {
-      headline = "Same time";
-      lead = `${nameA} and ${nameB} are on the same clock offset (${formatOffsetLabel(offsetA)}) on ${dateText}.`;
+      headline = ui.sameTime;
+      lead = fmt(ui.leadSame, {
+        a: nameA,
+        b: nameB,
+        offset: formatOffsetLabel(offsetA),
+        date: dateText,
+      });
     } else {
       const amount = formatMinutesDuration(Math.abs(diff));
       const ahead = diff > 0 ? nameB : nameA;
       const behind = diff > 0 ? nameA : nameB;
-      headline = `${amount} apart`;
-      lead = `${ahead} is ${amount} ahead of ${behind} on ${dateText}.`;
+      headline = fmt(ui.apart, { amount });
+      lead = fmt(ui.leadAhead, { ahead, amount, behind, date: dateText });
     }
 
     setText(valueEl, headline);
     setText(leadEl, lead);
-    setText(aLabel, `${nameA} offset`);
-    setText(bLabel, `${nameB} offset`);
+    setText(aLabel, fmt(ui.zoneOffset, { zone: nameA }));
+    setText(bLabel, fmt(ui.zoneOffset, { zone: nameB }));
     setText(byId("td-out-a"), formatOffsetLabel(offsetA));
     setText(byId("td-out-b"), formatOffsetLabel(offsetB));
-    setText(byId("td-out-minutes"), `${Math.abs(diff)} ${Math.abs(diff) === 1 ? "minute" : "minutes"}`);
+    setText(
+      byId("td-out-minutes"),
+      Math.abs(diff) === 1 ? fmt(ui.minuteOne, { n: Math.abs(diff) }) : fmt(ui.minuteMany, { n: Math.abs(diff) }),
+    );
 
     const partsA = getZonedParts(reference, zoneA);
     const partsB = getZonedParts(reference, zoneB);
-    const sample = `At 12:00 UTC on this date it is ${formatClock(partsA.hour, partsA.minute, false)} in ${nameA} and ${formatClock(
-      partsB.hour,
-      partsB.minute,
-      false,
-    )} in ${nameB}.`;
+    const sample = fmt(ui.sample, {
+      timeA: formatClock(partsA.hour, partsA.minute, false),
+      nameA,
+      timeB: formatClock(partsB.hour, partsB.minute, false),
+      nameB,
+    });
     setText(byId("td-out-sample"), sample);
 
     setText(
       byId("td-copy-summary"),
       diff === 0
-        ? `${nameA} and ${nameB} have the same offset (${formatOffsetLabel(offsetA)}) on ${dateText}. ${sample}`
-        : `${lead} ${nameA}: ${formatOffsetLabel(offsetA)}; ${nameB}: ${formatOffsetLabel(offsetB)}. ${sample}`,
+        ? fmt(ui.summarySame, {
+            a: nameA,
+            b: nameB,
+            offset: formatOffsetLabel(offsetA),
+            date: dateText,
+            sample,
+          })
+        : fmt(ui.summaryDiff, {
+            lead,
+            a: nameA,
+            offsetA: formatOffsetLabel(offsetA),
+            b: nameB,
+            offsetB: formatOffsetLabel(offsetB),
+            sample,
+          }),
     );
 
     if (empty) empty.hidden = true;

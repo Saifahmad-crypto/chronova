@@ -1,5 +1,26 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "flight-time-calculator", {
+  departureDate: "Departure date",
+  departureTime: "Departure time (local)",
+  originZone: "Origin timezone",
+  destZone: "Destination timezone",
+  durationHours: "Duration hours",
+  arrivesAt: "Arrives at (destination local time)",
+  fillDetails: "Fill in the details above.",
+  arrivalDate: "Arrival date",
+  dayShift: "Day shift",
+  destOffset: "Destination offset",
+  errorInvalid: "Enter a valid departure date and time.",
+  errorNonexistent: "That departure time doesn't exist in the origin timezone (DST jump). Try a different time.",
+  leadDuration: "{duration} flight from {from} to {dest}.",
+  sameDay: "Same day",
+  shiftDay: "{n} day",
+});
 ---
 
 <ToolLayout
@@ -28,53 +49,54 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["timezone-converter", "time-difference", "meeting-planner"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="ft-date" class="field-label">Departure date</label>
+        <label for="ft-date" class="field-label">{ui.departureDate}</label>
         <input id="ft-date" type="date" class="input" />
       </div>
       <div>
-        <label for="ft-time" class="field-label">Departure time (local)</label>
+        <label for="ft-time" class="field-label">{ui.departureTime}</label>
         <input id="ft-time" type="time" class="input" value="22:00" />
       </div>
       <div>
-        <label for="ft-origin" class="field-label">Origin timezone</label>
+        <label for="ft-origin" class="field-label">{ui.originZone}</label>
         <select id="ft-origin" class="input"></select>
       </div>
       <div>
-        <label for="ft-dest" class="field-label">Destination timezone</label>
+        <label for="ft-dest" class="field-label">{ui.destZone}</label>
         <select id="ft-dest" class="input"></select>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label for="ft-hours" class="field-label">Duration hours</label>
+          <label for="ft-hours" class="field-label">{ui.durationHours}</label>
           <input id="ft-hours" type="number" class="input tabular-nums" min="0" max="48" value="8" />
         </div>
         <div>
-          <label for="ft-mins" class="field-label">Minutes</label>
+          <label for="ft-mins" class="field-label">{ui.minutes}</label>
           <input id="ft-mins" type="number" class="input tabular-nums" min="0" max="59" value="30" />
         </div>
       </div>
     </div>
 
     <div class="result-box mt-4">
-      <p class="result-label">Arrives at (destination local time)</p>
+      <p class="result-label">{ui.arrivesAt}</p>
       <p id="ft-out" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">—</p>
-      <p id="ft-lead" class="mt-2 text-sm text-ink-secondary">Fill in the details above.</p>
+      <p id="ft-lead" class="mt-2 text-sm text-ink-secondary">{ui.fillDetails}</p>
     </div>
 
     <div class="mt-4 grid gap-3 sm:grid-cols-3">
       <div class="result-stat">
-        <p class="result-label">Arrival date</p>
+        <p class="result-label">{ui.arrivalDate}</p>
         <p id="ft-arr-date" class="mt-1 text-lg font-semibold text-ink">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Day shift</p>
+        <p class="result-label">{ui.dayShift}</p>
         <p id="ft-shift" class="mt-1 text-lg font-semibold text-ink tabular-nums">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Destination offset</p>
+        <p class="result-label">{ui.destOffset}</p>
         <p id="ft-offset" class="mt-1 text-lg font-semibold text-ink tabular-nums">—</p>
       </div>
     </div>
@@ -84,8 +106,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
 <script>
   import { computeArrival, formatFlightDuration } from "../lib/flight";
   import { formatOffsetLabel, getLocalTimeZone, getTimeZones, isValidTimeZone } from "../lib/timezone";
-  import { byId, localISODate, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
 
+  const ui = getToolUi();
   const dateInput = byId<HTMLInputElement>("ft-date");
   const timeInput = byId<HTMLInputElement>("ft-time");
   const originSelect = byId<HTMLSelectElement>("ft-origin");
@@ -122,7 +146,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !/^\d{2}:\d{2}$/.test(time)) {
       setText(byId("ft-out"), "—");
-      setText(byId("ft-lead"), "Enter a valid departure date and time.");
+      setText(byId("ft-lead"), ui.errorInvalid);
       return;
     }
     if (!isValidTimeZone(origin) || !isValidTimeZone(dest)) return;
@@ -133,7 +157,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const result = computeArrival({ year: y, month: m, day: d, hour: hh, minute: mm }, origin, dest, duration);
     if (!result) {
       setText(byId("ft-out"), "—");
-      setText(byId("ft-lead"), "That departure time doesn't exist in the origin timezone (DST jump). Try a different time.");
+      setText(byId("ft-lead"), ui.errorNonexistent);
       return;
     }
 
@@ -143,11 +167,15 @@ import ToolLayout from "@/components/ToolLayout.astro";
     setText(byId("ft-out"), arrivalText);
     setText(
       byId("ft-lead"),
-      `${formatFlightDuration(duration)} flight from ${origin.replaceAll("_", " ")} to ${dest.replaceAll("_", " ")}.`,
+      fmt(ui.leadDuration, {
+        duration: formatFlightDuration(duration),
+        from: origin.replaceAll("_", " "),
+        dest: dest.replaceAll("_", " "),
+      }),
     );
     setText(
       byId("ft-arr-date"),
-      new Date(Date.UTC(result.arrival.year, result.arrival.month - 1, result.arrival.day)).toLocaleDateString(undefined, {
+      new Date(Date.UTC(result.arrival.year, result.arrival.month - 1, result.arrival.day)).toLocaleDateString(siteLocaleTag(), {
         weekday: "short",
         year: "numeric",
         month: "short",
@@ -157,7 +185,11 @@ import ToolLayout from "@/components/ToolLayout.astro";
     );
     setText(
       byId("ft-shift"),
-      result.dayShift === 0 ? "Same day" : result.dayShift > 0 ? `+${result.dayShift} day` : `${result.dayShift} day`,
+      result.dayShift === 0
+        ? ui.sameDay
+        : result.dayShift > 0
+          ? fmt(ui.shiftDay, { n: `+${result.dayShift}` })
+          : fmt(ui.shiftDay, { n: result.dayShift }),
     );
     setText(byId("ft-offset"), formatOffsetLabel(result.arrivalOffsetMinutes));
   }

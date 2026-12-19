@@ -1,5 +1,33 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "stopwatch", {
+  elapsedTime: "Elapsed time",
+  ready: "Ready — press Start",
+  lap: "Lap",
+  timestampHint: "Elapsed time is computed from real timestamps, so background tabs can't cause drift.",
+  laps: "Laps",
+  exportCsv: "Export CSV",
+  lapTime: "Lap time",
+  totalTime: "Total time",
+  pause: "Pause",
+  resume: "Resume",
+  running: "Running",
+  runningLap: "Running — lap {n} in progress",
+  paused: "Paused",
+  lapCountOne: "{n} lap",
+  lapCountMany: "{n} laps",
+  started: "Stopwatch started",
+  resumed: "Stopwatch resumed",
+  pausedAt: "Stopwatch paused at {time}",
+  resetDone: "Stopwatch reset",
+  lapRecorded: "Lap {n}: {time} — total {total}",
+  exported: "Exported {file}",
+  tabRunning: "{time} · Stopwatch — Chronova",
+});
 ---
 
 <ToolLayout
@@ -37,46 +65,45 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["timer", "countdown", "world-clock"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="flex flex-col items-center py-6 text-center sm:py-8">
-      <p class="result-label">Elapsed time</p>
+      <p class="result-label">{ui.elapsedTime}</p>
       <p
         id="sw-display"
         role="timer"
-        aria-label="Elapsed time"
+        aria-label={ui.elapsedTime}
         class="mt-3 font-mono text-[2.6rem] font-semibold leading-none tracking-[-0.04em] text-ink tabular-nums sm:text-7xl"
       >
         00:00:00.00
       </p>
-      <p id="sw-status" class="mt-4 text-sm text-ink-muted">Ready — press Start</p>
+      <p id="sw-status" class="mt-4 text-sm text-ink-muted">{ui.ready}</p>
     </div>
 
     <div class="flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
-      <button type="button" id="sw-toggle" class="btn-primary min-w-28">Start</button>
-      <button type="button" id="sw-lap" class="btn-secondary min-w-28" disabled>Lap</button>
-      <button type="button" id="sw-reset" class="btn-secondary min-w-28" disabled>Reset</button>
+      <button type="button" id="sw-toggle" class="btn-primary min-w-28">{ui.start}</button>
+      <button type="button" id="sw-lap" class="btn-secondary min-w-28" disabled>{ui.lap}</button>
+      <button type="button" id="sw-reset" class="btn-secondary min-w-28" disabled>{ui.reset}</button>
     </div>
-    <p class="mt-3 text-center text-xs text-ink-muted">
-      Elapsed time is computed from real timestamps, so background tabs can't cause drift.
-    </p>
+    <p class="mt-3 text-center text-xs text-ink-muted">{ui.timestampHint}</p>
   </div>
 
   <section id="sw-laps-section" class="mt-5" aria-labelledby="sw-laps-heading" hidden>
     <div class="panel">
       <div class="flex items-baseline justify-between gap-3">
-        <h2 id="sw-laps-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">Laps</h2>
+        <h2 id="sw-laps-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">{ui.laps}</h2>
         <div class="flex items-center gap-3">
           <span id="sw-laps-count" class="text-xs text-ink-muted"></span>
-          <button type="button" id="sw-export" class="btn-ghost text-xs">Export CSV</button>
+          <button type="button" id="sw-export" class="btn-ghost text-xs">{ui.exportCsv}</button>
         </div>
       </div>
       <div class="mt-3 max-h-80 overflow-y-auto">
         <table class="w-full text-sm">
           <thead class="sticky top-0 bg-surface">
             <tr class="border-b border-line text-left text-xs uppercase tracking-[0.08em] text-ink-muted">
-              <th scope="col" class="py-2 pr-3 font-semibold">Lap</th>
-              <th scope="col" class="py-2 pr-3 text-right font-semibold">Lap time</th>
-              <th scope="col" class="py-2 text-right font-semibold">Total time</th>
+              <th scope="col" class="py-2 pr-3 font-semibold">{ui.lap}</th>
+              <th scope="col" class="py-2 pr-3 text-right font-semibold">{ui.lapTime}</th>
+              <th scope="col" class="py-2 text-right font-semibold">{ui.totalTime}</th>
             </tr>
           </thead>
           <tbody id="sw-laps"></tbody>
@@ -87,11 +114,12 @@ import ToolLayout from "@/components/ToolLayout.astro";
 </ToolLayout>
 
 <script>
-  import { basePageTitle, formatStopwatch, pageSignal, showToast } from "../lib/tool-ui";
+  import { basePageTitle, fmt, formatStopwatch, getToolUi, pageSignal, showToast } from "../lib/tool-ui";
   import { downloadCsv } from "../lib/export";
   import { bindTimerKeys } from "../lib/timer-keys";
   import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
 
+  const ui = getToolUi();
   const STATE_KEY = "chronova.stopwatch.state";
   type SavedStopwatch = {
     running: boolean;
@@ -146,7 +174,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       lastRendered = text;
     }
     // Live tab title, updated once per second while running.
-    const nextTitle = running ? `${text.slice(0, 8)} · Stopwatch — Chronova` : baseTitle;
+    const nextTitle = running ? fmt(ui.tabRunning, { time: text.slice(0, 8) }) : baseTitle;
     if (nextTitle !== lastTitle) {
       document.title = nextTitle;
       lastTitle = nextTitle;
@@ -156,18 +184,18 @@ import ToolLayout from "@/components/ToolLayout.astro";
   function renderControls(): void {
     const current = elapsed();
     if (toggleBtn) {
-      toggleBtn.textContent = running ? "Pause" : current > 0 ? "Resume" : "Start";
+      toggleBtn.textContent = running ? ui.pause : current > 0 ? ui.resume : ui.start;
     }
     if (lapBtn) lapBtn.disabled = !running;
     if (resetBtn) resetBtn.disabled = current === 0 && laps.length === 0;
     if (statusEl) {
       statusEl.textContent = running
         ? laps.length > 0
-          ? `Running — lap ${laps.length + 1} in progress`
-          : "Running"
+          ? fmt(ui.runningLap, { n: laps.length + 1 })
+          : ui.running
         : current > 0
-          ? "Paused"
-          : "Ready — press Start";
+          ? ui.paused
+          : ui.ready;
       statusEl.classList.toggle("status-dot", running);
     }
   }
@@ -180,7 +208,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
   function renderLaps(): void {
     if (!lapsSection || !lapsBody || !lapsCount) return;
     lapsSection.hidden = laps.length === 0;
-    lapsCount.textContent = laps.length === 0 ? "" : `${laps.length} ${laps.length === 1 ? "lap" : "laps"}`;
+    lapsCount.textContent =
+      laps.length === 0 ? "" : fmt(laps.length === 1 ? ui.lapCountOne : ui.lapCountMany, { n: laps.length });
     lapsBody.replaceChildren();
 
     // Newest lap on top so it is always visible.
@@ -229,7 +258,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     rafId = window.requestAnimationFrame(frame);
     renderControls();
     persistState();
-    announce(accumulated > 0 ? "Stopwatch resumed" : "Stopwatch started");
+    announce(accumulated > 0 ? ui.resumed : ui.started);
   }
 
   function pause(): void {
@@ -240,7 +269,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     renderDisplay();
     renderControls();
     persistState();
-    announce(`Stopwatch paused at ${formatStopwatch(accumulated)}`);
+    announce(fmt(ui.pausedAt, { time: formatStopwatch(accumulated) }));
   }
 
   function reset(): void {
@@ -253,7 +282,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     renderLaps();
     renderControls();
     clearToolState(STATE_KEY);
-    announce("Stopwatch reset");
+    announce(ui.resetDone);
   }
 
   function recordLap(): void {
@@ -265,7 +294,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
     renderLaps();
     renderControls();
     persistState();
-    announce(`Lap ${laps.length}: ${formatStopwatch(lapMs)} — total ${formatStopwatch(total)}`);
+    announce(
+      fmt(ui.lapRecorded, { n: laps.length, time: formatStopwatch(lapMs), total: formatStopwatch(total) }),
+    );
   }
 
   toggleBtn?.addEventListener("click", () => {
@@ -288,11 +319,11 @@ import ToolLayout from "@/components/ToolLayout.astro";
   exportBtn?.addEventListener("click", () => {
     if (laps.length === 0) return;
     const rows: (string | number)[][] = [
-      ["Lap", "Lap time", "Total time"],
+      [ui.lap, ui.lapTime, ui.totalTime],
       ...laps.map((lap) => [lap.index, formatStopwatch(lap.lapMs), formatStopwatch(lap.totalMs)]),
     ];
     const filename = downloadCsv("stopwatch-laps", rows);
-    showToast(`Exported ${filename}`, "success");
+    showToast(fmt(ui.exported, { file: filename }), "success");
   });
 
   document.addEventListener(

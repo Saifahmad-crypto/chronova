@@ -1,5 +1,18 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "timezone-search", {
+  searchLabel: "Search timezones",
+  searchPlaceholder: "e.g. New York, Europe, Tokyo, Asia/Kolkata",
+  listAria: "Timezone list",
+  noMatches: "No timezones match your search.",
+  showFirst: "Showing the first {max} of {n} matching timezones.",
+  foundOne: "{n} timezone found.",
+  foundMany: "{n} timezones found.",
+});
 ---
 
 <ToolLayout
@@ -31,21 +44,24 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["timezone-converter", "utc-offset-finder", "world-clock"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
-    <label for="tzs-search" class="field-label">Search timezones</label>
-    <input id="tzs-search" type="search" class="input" placeholder="e.g. New York, Europe, Tokyo, Asia/Kolkata" autocomplete="off" />
+    <label for="tzs-search" class="field-label">{ui.searchLabel}</label>
+    <input id="tzs-search" type="search" class="input" placeholder={ui.searchPlaceholder} autocomplete="off" />
     <p id="tzs-count" class="field-hint"></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Timezone list">
+  <section class="mt-5" aria-live="polite" aria-label={ui.listAria}>
     <div id="tzs-list" class="grid gap-2 sm:grid-cols-2"></div>
   </section>
 </ToolLayout>
 
 <script>
   import { formatInZone, formatOffsetLabel, formatZoneLabel, getOffsetMinutes, getTimeZones } from "../lib/timezone";
-  import { byId, el } from "../lib/tool-ui";
+  import { byId, el, fmt, getToolUi } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
 
+  const ui = getToolUi();
   const searchInput = byId<HTMLInputElement>("tzs-search");
   const countEl = byId("tzs-count");
   const listEl = byId("tzs-list");
@@ -71,20 +87,23 @@ import ToolLayout from "@/components/ToolLayout.astro";
       left.append(title, sub);
       const right = el("div", "shrink-0 text-right");
       const offset = getOffsetMinutes(now, zone);
-      right.append(el("p", "text-sm font-medium text-ink tabular-nums", formatInZone(now, zone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })));
+      right.append(el("p", "text-sm font-medium text-ink tabular-nums", formatInZone(now, zone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, siteLocaleTag())));
       right.append(el("p", "text-[11px] text-ink-muted tabular-nums", formatOffsetLabel(offset)));
       row.append(left, right);
       fragment.append(row);
     }
     listEl.replaceChildren(fragment);
     if (matches.length === 0) {
-      listEl.append(el("p", "text-sm text-ink-secondary sm:col-span-2", "No timezones match your search."));
+      listEl.append(el("p", "text-sm text-ink-secondary sm:col-span-2", ui.noMatches));
     }
     if (countEl) {
+      const total = matches.length.toLocaleString(siteLocaleTag());
       countEl.textContent =
         matches.length > MAX_RESULTS
-          ? `Showing the first ${MAX_RESULTS} of ${matches.length.toLocaleString("en-US")} matching timezones.`
-          : `${matches.length.toLocaleString("en-US")} timezone${matches.length === 1 ? "" : "s"} found.`;
+          ? fmt(ui.showFirst, { max: MAX_RESULTS.toLocaleString(siteLocaleTag()), n: total })
+          : matches.length === 1
+            ? fmt(ui.foundOne, { n: total })
+            : fmt(ui.foundMany, { n: total });
     }
   }
 

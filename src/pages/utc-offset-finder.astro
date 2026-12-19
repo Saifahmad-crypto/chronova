@@ -2,6 +2,36 @@
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "utc-offset-finder", {
+  timezoneLabel: "Timezone",
+  dateLabel: "Date",
+  resultAria: "UTC offset result",
+  emptyTitle: "UTC offset",
+  emptyBody: "Pick a timezone and date to see its UTC offset.",
+  offsetTitle: "Offset on this date",
+  statMinutes: "Offset in minutes",
+  statDst: "Daylight saving on this date",
+  statBoth: "Standard / DST offsets",
+  errorInvalidDate: "That date isn't valid.",
+  lead: "{zone} is {offset} on {date}. Local time is {local}.",
+  sameAsUtc: "the same as UTC",
+  aheadBehind: "{h}h {m}m {dir} UTC",
+  ahead: "ahead of",
+  behind: "behind",
+  minutesValue: "{n} minutes",
+  dstYes: "Yes — active",
+  dstNoStd: "No — standard time",
+  dstNoDst: "No — no DST observed",
+  noChange: "{offset} (no change)",
+  summaryText: "{zone} on {date}: {offset} ({n} minutes). DST: {dst}.",
+  dstActive: "active",
+  dstInactive: "not active",
+  dstNotObserved: "not observed",
+});
 ---
 
 <ToolLayout
@@ -33,48 +63,49 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["dst-checker", "timezone-search", "utc-converter"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="uof-zone" class="field-label">Timezone</label>
+        <label for="uof-zone" class="field-label">{ui.timezoneLabel}</label>
         <ZoneSelect id="uof-zone" selected="UTC" />
       </div>
       <div>
-        <label for="uof-date" class="field-label">Date</label>
+        <label for="uof-date" class="field-label">{ui.dateLabel}</label>
         <input id="uof-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
     </div>
     <p id="uof-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="UTC offset result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="uof-empty" class="result-box">
-      <p class="result-label">UTC offset</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Pick a timezone and date to see its UTC offset.</p>
+      <p class="result-label">{ui.emptyTitle}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.emptyBody}</p>
     </div>
     <div id="uof-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Offset on this date</p>
+            <p class="result-label">{ui.offsetTitle}</p>
             <p id="uof-out-offset" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl">--</p>
             <p id="uof-out-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#uof-copy-summary" label="Copy" />
+          <CopyButton target="#uof-copy-summary" label={ui.copy} />
         </div>
         <p id="uof-copy-summary" class="sr-only"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
-          <dt class="result-label">Offset in minutes</dt>
+          <dt class="result-label">{ui.statMinutes}</dt>
           <dd id="uof-out-minutes" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Daylight saving on this date</dt>
+          <dt class="result-label">{ui.statDst}</dt>
           <dd id="uof-out-dst" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Standard / DST offsets</dt>
+          <dt class="result-label">{ui.statBoth}</dt>
           <dd id="uof-out-both" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -90,8 +121,9 @@ import CopyButton from "@/components/CopyButton.astro";
     getOffsetMinutes,
     getLocalTimeZone,
   } from "../lib/timezone";
-  import { byId, localISODate, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const zoneSelect = byId<HTMLSelectElement>("uof-zone");
   const dateInput = byId<HTMLInputElement>("uof-date");
   const errorEl = byId("uof-error");
@@ -116,7 +148,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const date = parseISODate(dateInput.value);
     if (!date) {
       setInvalid(dateInput, true);
-      setError("That date isn't valid.");
+      setError(ui.errorInvalidDate);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -138,19 +170,40 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(byId("uof-out-offset"), formatOffsetLabel(offset));
     setText(
       byId("uof-out-lead"),
-      `${formatZoneLabel(zone)} is ${formatOffsetLabel(offset)} on ${dateInput.value}. Local time is ${offset === 0 ? "the same as UTC" : `${Math.abs(Math.floor(offset / 60))}h ${Math.abs(offset % 60)}m ${offset > 0 ? "ahead of" : "behind"} UTC`}.`,
+      fmt(ui.lead, {
+        zone: formatZoneLabel(zone),
+        offset: formatOffsetLabel(offset),
+        date: dateInput.value,
+        local:
+          offset === 0
+            ? ui.sameAsUtc
+            : fmt(ui.aheadBehind, {
+                h: Math.abs(Math.floor(offset / 60)),
+                m: Math.abs(offset % 60),
+                dir: offset > 0 ? ui.ahead : ui.behind,
+              }),
+      }),
     );
-    setText(byId("uof-out-minutes"), `${offset} minutes`);
-    setText(byId("uof-out-dst"), observesDst ? (isDst ? "Yes — active" : "No — standard time") : "No — no DST observed");
+    setText(byId("uof-out-minutes"), fmt(ui.minutesValue, { n: offset }));
+    setText(
+      byId("uof-out-dst"),
+      observesDst ? (isDst ? ui.dstYes : ui.dstNoStd) : ui.dstNoDst,
+    );
     setText(
       byId("uof-out-both"),
       observesDst
         ? `${formatOffsetLabel(standardOffset)} / ${formatOffsetLabel(daylightOffset)}`
-        : `${formatOffsetLabel(standardOffset)} (no change)`,
+        : fmt(ui.noChange, { offset: formatOffsetLabel(standardOffset) }),
     );
     setText(
       byId("uof-copy-summary"),
-      `${formatZoneLabel(zone)} on ${dateInput.value}: ${formatOffsetLabel(offset)} (${offset} minutes). DST: ${observesDst ? (isDst ? "active" : "not active") : "not observed"}.`,
+      fmt(ui.summaryText, {
+        zone: formatZoneLabel(zone),
+        date: dateInput.value,
+        offset: formatOffsetLabel(offset),
+        n: offset,
+        dst: observesDst ? (isDst ? ui.dstActive : ui.dstInactive) : ui.dstNotObserved,
+      }),
     );
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;

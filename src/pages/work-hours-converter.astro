@@ -1,5 +1,24 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "work-hours-converter", {
+  hoursPerWeek: "Hours per week",
+  weeksPerYear: "Weeks per year",
+  standardWeek: "Standard full-time week",
+  hourlyRate: "Hourly rate (optional)",
+  perDay: "Per day (avg)",
+  perMonth: "Per month",
+  perYear: "Per year",
+  summary: "Summary",
+  adjustInputs: "Adjust the inputs to see your conversion.",
+  invalid: "Enter valid hours to see the conversion.",
+  hoursShort: "{n} h",
+  lead: "{hours} hours a week × {weeks} weeks = {yearly} hours a year — about {daily} hours a working day.",
+  pay: "Estimated yearly pay: {amount}",
+});
 ---
 
 <ToolLayout
@@ -29,39 +48,40 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["timesheet-calculator", "decimal-hours-converter", "working-hours-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <div>
-        <label for="wh-weekly" class="field-label">Hours per week</label>
+        <label for="wh-weekly" class="field-label">{ui.hoursPerWeek}</label>
         <input id="wh-weekly" type="number" class="input tabular-nums" min="0" max="168" step="0.5" value="40" />
       </div>
       <div>
-        <label for="wh-weeks" class="field-label">Weeks per year</label>
+        <label for="wh-weeks" class="field-label">{ui.weeksPerYear}</label>
         <input id="wh-weeks" type="number" class="input tabular-nums" min="1" max="53" value="52" />
       </div>
       <div>
-        <label for="wh-standard" class="field-label">Standard full-time week</label>
+        <label for="wh-standard" class="field-label">{ui.standardWeek}</label>
         <input id="wh-standard" type="number" class="input tabular-nums" min="1" max="80" value="40" />
       </div>
       <div>
-        <label for="wh-rate" class="field-label">Hourly rate (optional)</label>
+        <label for="wh-rate" class="field-label">{ui.hourlyRate}</label>
         <input id="wh-rate" type="number" class="input tabular-nums" min="0" step="0.5" placeholder="0" />
       </div>
     </div>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.result}>
     <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div class="result-stat">
-        <dt class="result-label">Per day (avg)</dt>
+        <dt class="result-label">{ui.perDay}</dt>
         <dd id="wh-daily" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--</dd>
       </div>
       <div class="result-stat">
-        <dt class="result-label">Per month</dt>
+        <dt class="result-label">{ui.perMonth}</dt>
         <dd id="wh-monthly" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--</dd>
       </div>
       <div class="result-stat">
-        <dt class="result-label">Per year</dt>
+        <dt class="result-label">{ui.perYear}</dt>
         <dd id="wh-yearly" class="mt-1 text-2xl font-semibold text-ink tabular-nums">--</dd>
       </div>
       <div class="result-stat">
@@ -70,8 +90,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
       </div>
     </dl>
     <div class="result-box mt-4">
-      <p class="result-label">Summary</p>
-      <p id="wh-lead" class="mt-2 text-[15px] leading-relaxed text-ink-secondary">Adjust the inputs to see your conversion.</p>
+      <p class="result-label">{ui.summary}</p>
+      <p id="wh-lead" class="mt-2 text-[15px] leading-relaxed text-ink-secondary">{ui.adjustInputs}</p>
       <p id="wh-pay" class="mt-2 text-[15px] font-medium text-ink" hidden></p>
     </div>
   </section>
@@ -79,7 +99,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
 <script>
   import { convertWorkHours, decimalToHhMm } from "../lib/work-hours";
-  import { byId, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+  import { byId, fmt, getToolUi, setText } from "../lib/tool-ui";
+
+  const ui = getToolUi();
 
   const weeklyInput = byId<HTMLInputElement>("wh-weekly");
   const weeksInput = byId<HTMLInputElement>("wh-weeks");
@@ -100,24 +123,31 @@ import ToolLayout from "@/components/ToolLayout.astro";
     });
 
     if (!result) {
-      setText(byId("wh-lead"), "Enter valid hours to see the conversion.");
+      setText(byId("wh-lead"), ui.invalid);
       return;
     }
 
-    setText(byId("wh-daily"), `${decimalToHhMm(result.dailyHours)} h`);
-    setText(byId("wh-monthly"), `${Math.round(result.monthlyHours).toLocaleString()} h`);
-    setText(byId("wh-yearly"), `${Math.round(result.yearlyHours).toLocaleString()} h`);
+    setText(byId("wh-daily"), fmt(ui.hoursShort, { n: decimalToHhMm(result.dailyHours) }));
+    setText(byId("wh-monthly"), fmt(ui.hoursShort, { n: Math.round(result.monthlyHours).toLocaleString(siteLocaleTag()) }));
+    setText(byId("wh-yearly"), fmt(ui.hoursShort, { n: Math.round(result.yearlyHours).toLocaleString(siteLocaleTag()) }));
     setText(byId("wh-fte"), `${Math.round(result.ftePercent)}%`);
     setText(
       byId("wh-lead"),
-      `${decimalToHhMm(weekly)} hours a week × ${weeks} weeks = ${Math.round(result.yearlyHours).toLocaleString()} hours a year — about ${decimalToHhMm(result.dailyHours)} hours a working day.`,
+      fmt(ui.lead, {
+        hours: decimalToHhMm(weekly),
+        weeks,
+        yearly: Math.round(result.yearlyHours).toLocaleString(siteLocaleTag()),
+        daily: decimalToHhMm(result.dailyHours),
+      }),
     );
 
     const payEl = byId("wh-pay");
     if (payEl) {
       payEl.hidden = result.yearlyPay === null;
       if (result.yearlyPay !== null) {
-        payEl.textContent = `Estimated yearly pay: ${result.yearlyPay.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+        payEl.textContent = fmt(ui.pay, {
+          amount: result.yearlyPay.toLocaleString(siteLocaleTag(), { maximumFractionDigits: 2 }),
+        });
       }
     }
   }

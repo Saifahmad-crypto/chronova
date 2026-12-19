@@ -2,8 +2,40 @@
 import ToolLayout from "@/components/ToolLayout.astro";
 import { t } from "@/i18n/strings";
 import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+import { fmt } from "@/lib/tool-ui";
 
 const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "ics-event-generator", {
+  eventTitle: "Event title",
+  dateLabel: "Date",
+  repeatLabel: "Repeat",
+  repeatNone: "Does not repeat",
+  repeatDaily: "Daily",
+  repeatWeekly: "Weekly",
+  repeatMonthly: "Monthly",
+  repeatWeekdays: "Weekdays (Mon–Fri)",
+  startLabel: "Start time",
+  endLabel: "End time",
+  allDayLabel: "All-day event (times ignored)",
+  locationLabel: "Location (optional)",
+  reminderLabel: "Reminder",
+  reminderAtStart: "At start",
+  minutesBefore: "{n} minutes before",
+  hourBefore: "1 hour before",
+  noReminder: "No reminder",
+  descriptionLabel: "Description (optional)",
+  descriptionPlaceholder: "Agenda, notes, dial-in…",
+  downloadIcs: "Download .ics",
+  previewFile: "Preview file",
+  fileContents: "File contents",
+  titleRequired: "Give the event a title first.",
+  validDate: "Pick a valid date.",
+  validTimes: "Enter valid start and end times.",
+  endAfterStart: "End time must be after start time.",
+  buildFailed: "Could not build the event.",
+  downloaded: "Downloaded {file}",
+});
 ---
 
 <ToolLayout
@@ -32,70 +64,71 @@ const locale = localeFromPath(Astro.url.pathname);
   ]}
   related={["date-reminder", "calendar-generator", "recurring-date-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div class="sm:col-span-2">
-        <label for="ics-title" class="field-label">Event title</label>
+        <label for="ics-title" class="field-label">{ui.eventTitle}</label>
         <input id="ics-title" type="text" class="input" placeholder={t(locale, "ph.teamStandup")} maxlength="120" />
       </div>
       <div>
-        <label for="ics-date" class="field-label">Date</label>
+        <label for="ics-date" class="field-label">{ui.dateLabel}</label>
         <input id="ics-date" type="date" class="input" />
       </div>
       <div>
-        <label for="ics-repeat" class="field-label">Repeat</label>
+        <label for="ics-repeat" class="field-label">{ui.repeatLabel}</label>
         <select id="ics-repeat" class="input">
-          <option value="none">Does not repeat</option>
-          <option value="daily">Daily</option>
-          <option value="weekly">Weekly</option>
-          <option value="monthly">Monthly</option>
-          <option value="weekdays">Weekdays (Mon–Fri)</option>
+          <option value="none">{ui.repeatNone}</option>
+          <option value="daily">{ui.repeatDaily}</option>
+          <option value="weekly">{ui.repeatWeekly}</option>
+          <option value="monthly">{ui.repeatMonthly}</option>
+          <option value="weekdays">{ui.repeatWeekdays}</option>
         </select>
       </div>
       <div>
-        <label for="ics-start" class="field-label">Start time</label>
+        <label for="ics-start" class="field-label">{ui.startLabel}</label>
         <input id="ics-start" type="time" class="input" value="09:00" />
       </div>
       <div>
-        <label for="ics-end" class="field-label">End time</label>
+        <label for="ics-end" class="field-label">{ui.endLabel}</label>
         <input id="ics-end" type="time" class="input" value="10:00" />
       </div>
       <div class="sm:col-span-2">
         <label class="flex items-center gap-2 text-sm text-ink-secondary">
           <input id="ics-allday" type="checkbox" class="size-4 accent-accent" />
-          All-day event (times ignored)
+          {ui.allDayLabel}
         </label>
       </div>
       <div>
-        <label for="ics-loc" class="field-label">Location (optional)</label>
+        <label for="ics-loc" class="field-label">{ui.locationLabel}</label>
         <input id="ics-loc" type="text" class="input" placeholder={t(locale, "ph.meetingRoom")} maxlength="200" />
       </div>
       <div>
-        <label for="ics-reminder" class="field-label">Reminder</label>
+        <label for="ics-reminder" class="field-label">{ui.reminderLabel}</label>
         <select id="ics-reminder" class="input">
-          <option value="0">At start</option>
-          <option value="5">5 minutes before</option>
-          <option value="10">10 minutes before</option>
-          <option value="15" selected>15 minutes before</option>
-          <option value="30">30 minutes before</option>
-          <option value="60">1 hour before</option>
-          <option value="-1">No reminder</option>
+          <option value="0">{ui.reminderAtStart}</option>
+          <option value="5">{fmt(ui.minutesBefore, { n: "5" })}</option>
+          <option value="10">{fmt(ui.minutesBefore, { n: "10" })}</option>
+          <option value="15" selected>{fmt(ui.minutesBefore, { n: "15" })}</option>
+          <option value="30">{fmt(ui.minutesBefore, { n: "30" })}</option>
+          <option value="60">{ui.hourBefore}</option>
+          <option value="-1">{ui.noReminder}</option>
         </select>
       </div>
       <div class="sm:col-span-2">
-        <label for="ics-desc" class="field-label">Description (optional)</label>
-        <textarea id="ics-desc" class="input min-h-20 text-sm" placeholder="Agenda, notes, dial-in…"></textarea>
+        <label for="ics-desc" class="field-label">{ui.descriptionLabel}</label>
+        <textarea id="ics-desc" class="input min-h-20 text-sm" placeholder={ui.descriptionPlaceholder}></textarea>
       </div>
     </div>
 
     <div class="mt-4 flex flex-wrap gap-2.5">
-      <button type="button" id="ics-download" class="btn-primary">Download .ics</button>
-      <button type="button" id="ics-preview" class="btn-secondary">Preview file</button>
+      <button type="button" id="ics-download" class="btn-primary">{ui.downloadIcs}</button>
+      <button type="button" id="ics-preview" class="btn-secondary">{ui.previewFile}</button>
     </div>
     <p id="ics-error" class="mt-3 text-sm text-red-600 dark:text-red-400" hidden></p>
 
     <div id="ics-preview-box" class="mt-4" hidden>
-      <p class="field-label">File contents</p>
+      <p class="field-label">{ui.fileContents}</p>
       <pre id="ics-preview-text" class="max-h-64 overflow-auto rounded-xl border border-line bg-surface-2 p-3 font-mono text-xs text-ink-secondary"></pre>
     </div>
   </div>
@@ -103,8 +136,9 @@ const locale = localeFromPath(Astro.url.pathname);
 
 <script>
   import { buildIcs, downloadIcs, slugifyFilename, type IcsEvent } from "../lib/ics";
-  import { byId, localISODate, setError, showToast } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setError, showToast } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const titleInput = byId<HTMLInputElement>("ics-title");
   const dateInput = byId<HTMLInputElement>("ics-date");
   const startInput = byId<HTMLInputElement>("ics-start");
@@ -130,9 +164,9 @@ const locale = localeFromPath(Astro.url.pathname);
 
   function buildEvent(): { event: IcsEvent | null; error: string | null } {
     const title = titleInput?.value.trim() ?? "";
-    if (!title) return { event: null, error: "Give the event a title first." };
+    if (!title) return { event: null, error: ui.titleRequired };
     const date = dateInput?.value ?? "";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { event: null, error: "Pick a valid date." };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { event: null, error: ui.validDate };
 
     const allDay = allDayInput?.checked ?? false;
     const repeat = repeatSelect?.value ?? "none";
@@ -146,8 +180,8 @@ const locale = localeFromPath(Astro.url.pathname);
     } else {
       const startMin = timeToMinutes(startInput?.value ?? "");
       const endMin = timeToMinutes(endInput?.value ?? "");
-      if (startMin === null || endMin === null) return { event: null as never, error: "Enter valid start and end times." };
-      if (endMin <= startMin) return { event: null as never, error: "End time must be after start time." };
+      if (startMin === null || endMin === null) return { event: null as never, error: ui.validTimes };
+      if (endMin <= startMin) return { event: null as never, error: ui.endAfterStart };
       const [y, m, d] = date.split("-").map(Number);
       event.start = new Date(y, m - 1, d, Math.floor(startMin / 60), startMin % 60);
       event.end = new Date(y, m - 1, d, Math.floor(endMin / 60), endMin % 60);
@@ -179,18 +213,18 @@ const locale = localeFromPath(Astro.url.pathname);
   downloadBtn?.addEventListener("click", () => {
     const { event, error } = buildEvent();
     if (error || !event) {
-      showError(error ?? "Could not build the event.");
+      showError(error ?? ui.buildFailed);
       return;
     }
     showError(null);
     const filename = downloadIcs(slugifyFilename(event.title), [event]);
-    showToast(`Downloaded ${filename}`, "success");
+    showToast(fmt(ui.downloaded, { file: filename }), "success");
   });
 
   previewBtn?.addEventListener("click", () => {
     const { event, error } = buildEvent();
     if (error || !event) {
-      showError(error ?? "Could not build the event.");
+      showError(error ?? ui.buildFailed);
       return;
     }
     showError(null);

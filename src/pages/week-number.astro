@@ -1,6 +1,39 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "week-number", {
+  dateLabel: "Date",
+  isoNote: "Uses ISO 8601: weeks start on Monday and week 1 is the week containing the first Thursday of the year.",
+  resultRegion: "Week number result",
+  weekNumber: "Week number",
+  emptyBody: "Pick a date to see its ISO week number and the Monday–Sunday range of that week.",
+  emptyBodyShort: "Pick a date to see its ISO week number and week range.",
+  isoWeekNumber: "ISO week number",
+  weekYearLabel: "ISO week-year",
+  dayOfYearLabel: "Day of the year",
+  daysRemainingLabel: "Days remaining in the year",
+  weeksInYearLabel: "Weeks in ISO week-year",
+  daysOne: "{n} day",
+  daysMany: "{n} days",
+  invalidDate: "That date isn't valid. Check the day and month and try again.",
+  fixDate: "Fix the highlighted date to see its week number.",
+  weekNumberValue: "Week {week}",
+  lead: "{date} falls in ISO week {week} of {year}. That week runs from {start} to {end}.",
+  noteWeekYear:
+    "Heads-up: this date is in calendar year {calYear}, but its ISO week number belongs to week-year {weekYear}. ISO weeks belong to the year that contains their Thursday: the first week of a year can begin in December of the previous year, and the last week can end in January of the next year.",
+  noteWeek1: "Week 1 of {weekYear} starts on {start} in {startYear} and contains the first Thursday of the year.",
+  weekYearSame: "{year} (same as the calendar year)",
+  weekYearDifferent: "{year} (not {calYear})",
+  dayOfTotal: "Day {doy} of {total}",
+  remainingAfter: "{days} after this date",
+  weeksOfTotal: "{n} weeks ({week} of {n})",
+  summaryText:
+    "{date} is in ISO {weekText}, week-year {weekYear}. Week range: {start} to {end}. Day {doy} of {total}; {weeks} ISO weeks in {weekYear}.",
+});
 ---
 
 <ToolLayout
@@ -38,26 +71,26 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["monthly-calendar", "leap-year", "days-between-dates"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
       <div>
-        <label for="wn-date" class="field-label">Date</label>
+        <label for="wn-date" class="field-label">{ui.dateLabel}</label>
         <input id="wn-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
-      <button type="button" id="wn-today" class="btn-secondary">Today</button>
+      <button type="button" id="wn-today" class="btn-secondary">{ui.today}</button>
     </div>
     <p id="wn-error" class="field-error" role="alert" hidden></p>
     <p class="mt-3 text-xs leading-relaxed text-ink-muted">
-      Uses ISO 8601: weeks start on Monday and week 1 is the week containing the first Thursday
-      of the year.
+      {ui.isoNote}
     </p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Week number result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultRegion}>
     <div id="wn-empty" class="result-box">
-      <p class="result-label">Week number</p>
+      <p class="result-label">{ui.weekNumber}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Pick a date to see its ISO week number and the Monday–Sunday range of that week.
+        {ui.emptyBody}
       </p>
     </div>
 
@@ -65,7 +98,7 @@ import CopyButton from "@/components/CopyButton.astro";
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">ISO week number</p>
+            <p class="result-label">{ui.isoWeekNumber}</p>
             <p
               id="wn-out-value"
               class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl"
@@ -74,7 +107,7 @@ import CopyButton from "@/components/CopyButton.astro";
             </p>
             <p id="wn-out-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#wn-copy-summary" label="Copy result" />
+          <CopyButton target="#wn-copy-summary" label={ui.copyResult} />
         </div>
         <p id="wn-copy-summary" class="sr-only"></p>
 
@@ -86,19 +119,19 @@ import CopyButton from "@/components/CopyButton.astro";
 
         <dl class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div class="result-stat">
-            <dt class="result-label">ISO week-year</dt>
+            <dt class="result-label">{ui.weekYearLabel}</dt>
             <dd id="wn-out-weekyear" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
           </div>
           <div class="result-stat">
-            <dt class="result-label">Day of the year</dt>
+            <dt class="result-label">{ui.dayOfYearLabel}</dt>
             <dd id="wn-out-dayofyear" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
           </div>
           <div class="result-stat">
-            <dt class="result-label">Days remaining in the year</dt>
+            <dt class="result-label">{ui.daysRemainingLabel}</dt>
             <dd id="wn-out-remaining" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
           </div>
           <div class="result-stat">
-            <dt class="result-label">Weeks in ISO week-year</dt>
+            <dt class="result-label">{ui.weeksInYearLabel}</dt>
             <dd id="wn-out-weeksinyear" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
           </div>
         </dl>
@@ -117,8 +150,10 @@ import CopyButton from "@/components/CopyButton.astro";
     parseISODate,
     type DateParts,
   } from "../lib/date-math";
-  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setInvalid, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
 
+  const ui = getToolUi();
   const dateInput = byId<HTMLInputElement>("wn-date");
   const todayBtn = byId<HTMLButtonElement>("wn-today");
   const errorEl = byId("wn-error");
@@ -130,8 +165,8 @@ import CopyButton from "@/components/CopyButton.astro";
   const shortDate = (parts: DateParts) =>
     formatCivilDate(parts, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
-  function plural(count: number, unit: string): string {
-    return `${count.toLocaleString("en-US")} ${unit}${count === 1 ? "" : "s"}`;
+  function plural(count: number): string {
+    return fmt(count === 1 ? ui.daysOne : ui.daysMany, { n: count.toLocaleString(siteLocaleTag()) });
   }
 
   function setError(message: string | null) {
@@ -153,15 +188,15 @@ import CopyButton from "@/components/CopyButton.astro";
     setInvalid(dateInput, false);
 
     if (!dateInput.value) {
-      showEmpty("Pick a date to see its ISO week number and week range.");
+      showEmpty(ui.emptyBodyShort);
       return;
     }
 
     const date = parseISODate(dateInput.value);
     if (!date) {
       setInvalid(dateInput, true);
-      setError("That date isn't valid. Check the day and month and try again.");
-      showEmpty("Fix the highlighted date to see its week number.");
+      setError(ui.invalidDate);
+      showEmpty(ui.fixDate);
       return;
     }
 
@@ -173,22 +208,33 @@ import CopyButton from "@/components/CopyButton.astro";
     // 28 December always falls in the last ISO week of its week-year.
     const weeksInYear = isoWeek({ year: weekYear, month: 12, day: 28 }).week;
 
-    const weekText = `Week ${week}`;
+    const weekText = fmt(ui.weekNumberValue, { week: String(week) });
     setText(byId("wn-out-value"), weekText);
     setText(
       byId("wn-out-lead"),
-      `${longDate(date)} falls in ISO week ${week} of ${weekYear}. That week runs from ${shortDate(
-        range.start,
-      )} to ${shortDate(range.end)}.`,
+      fmt(ui.lead, {
+        date: longDate(date),
+        week: String(week),
+        year: String(weekYear),
+        start: shortDate(range.start),
+        end: shortDate(range.end),
+      }),
     );
 
     const noteEl = byId("wn-out-note");
     if (noteEl) {
       if (weekYear !== date.year) {
-        noteEl.textContent = `Heads-up: this date is in calendar year ${date.year}, but its ISO week number belongs to week-year ${weekYear}. ISO weeks belong to the year that contains their Thursday: the first week of a year can begin in December of the previous year, and the last week can end in January of the next year.`;
+        noteEl.textContent = fmt(ui.noteWeekYear, {
+          calYear: String(date.year),
+          weekYear: String(weekYear),
+        });
         noteEl.hidden = false;
       } else if (week === 1 && range.start.year !== date.year) {
-        noteEl.textContent = `Week 1 of ${weekYear} starts on ${shortDate(range.start)} in ${range.start.year} and contains the first Thursday of the year.`;
+        noteEl.textContent = fmt(ui.noteWeek1, {
+          weekYear: String(weekYear),
+          start: shortDate(range.start),
+          startYear: String(range.start.year),
+        });
         noteEl.hidden = false;
       } else {
         noteEl.textContent = "";
@@ -198,20 +244,29 @@ import CopyButton from "@/components/CopyButton.astro";
 
     setText(
       byId("wn-out-weekyear"),
-      weekYear === date.year ? `${weekYear} (same as the calendar year)` : `${weekYear} (not ${date.year})`,
+      weekYear === date.year
+        ? fmt(ui.weekYearSame, { year: String(weekYear) })
+        : fmt(ui.weekYearDifferent, { year: String(weekYear), calYear: String(date.year) }),
     );
-    setText(byId("wn-out-dayofyear"), `Day ${doy} of ${totalDays}`);
-    setText(byId("wn-out-remaining"), `${plural(remaining, "day")} after this date`);
+    setText(byId("wn-out-dayofyear"), fmt(ui.dayOfTotal, { doy: String(doy), total: String(totalDays) }));
+    setText(byId("wn-out-remaining"), fmt(ui.remainingAfter, { days: plural(remaining) }));
     setText(
       byId("wn-out-weeksinyear"),
-      `${weeksInYear} weeks (${week} of ${weeksInYear})`,
+      fmt(ui.weeksOfTotal, { n: String(weeksInYear), week: String(week) }),
     );
 
     setText(
       byId("wn-copy-summary"),
-      `${longDate(date)} is in ISO ${weekText}, week-year ${weekYear}. Week range: ${longDate(range.start)} to ${longDate(
-        range.end,
-      )}. Day ${doy} of ${totalDays}; ${weeksInYear} ISO weeks in ${weekYear}.`,
+      fmt(ui.summaryText, {
+        date: longDate(date),
+        weekText,
+        weekYear: String(weekYear),
+        start: longDate(range.start),
+        end: longDate(range.end),
+        doy: String(doy),
+        total: String(totalDays),
+        weeks: String(weeksInYear),
+      }),
     );
 
     if (empty) empty.hidden = true;

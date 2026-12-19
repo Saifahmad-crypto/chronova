@@ -1,6 +1,30 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import { holidayCountries } from "@/data/holidays";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "long-weekend-finder", {
+  countryLabel: "Country",
+  yearLabel: "Year",
+  builtinHint: "Built-in data — works offline, no API calls. National public holidays only.",
+  longWeekendRegion: "Long weekend opportunities",
+  longWeekends: "Long weekends",
+  emptyBody: "Pick a country and year to find long-weekend opportunities.",
+  yearRange: "Enter a whole year between {min} and {max}.",
+  noHolidays: "No holidays found to evaluate.",
+  tag3Day: "3-day weekend",
+  tag4Day: "4-day break · 1 bridge day",
+  tag5Day: "5-day break · 2 bridge days",
+  tagWeekend: "Falls on a weekend",
+  detailMonOff: "{range} (take Monday off)",
+  detailFriOff: "{range} (take Friday off)",
+  detailWed: "Take Tuesday and Thursday off around the Wednesday holiday.",
+  detailWeekend: "No extra day off unless a substitute holiday is observed.",
+  summaryOne: "{n} holiday evaluated for {year}.",
+  summaryMany: "{n} holidays evaluated for {year}.",
+});
 ---
 
 <ToolLayout
@@ -32,28 +56,29 @@ import { holidayCountries } from "@/data/holidays";
   ]}
   related={["holiday-finder", "yearly-calendar", "days-between-dates"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="lwf-country" class="field-label">Country</label>
+        <label for="lwf-country" class="field-label">{ui.countryLabel}</label>
         <select id="lwf-country" class="input">
           {holidayCountries.map((country) => <option value={country.code}>{country.name}</option>)}
         </select>
       </div>
       <div>
-        <label for="lwf-year" class="field-label">Year</label>
+        <label for="lwf-year" class="field-label">{ui.yearLabel}</label>
         <input id="lwf-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" />
       </div>
     </div>
-    <p class="field-hint">Built-in data — works offline, no API calls. National public holidays only.</p>
+    <p class="field-hint">{ui.builtinHint}</p>
     <p id="lwf-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Long weekend opportunities">
+  <section class="mt-5" aria-live="polite" aria-label={ui.longWeekendRegion}>
     <div id="lwf-empty" class="result-box">
-      <p class="result-label">Long weekends</p>
+      <p class="result-label">{ui.longWeekends}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Pick a country and year to find long-weekend opportunities.
+        {ui.emptyBody}
       </p>
     </div>
     <div id="lwf-result" hidden>
@@ -66,8 +91,9 @@ import { holidayCountries } from "@/data/holidays";
 <script>
   import { getHolidays } from "../data/holidays";
   import { addDays, formatCivilDate, parseISODate, toISO, weekdayIndex } from "../lib/date-math";
-  import { byId, el, readInteger, setInvalid } from "../lib/tool-ui";
+  import { byId, el, fmt, getToolUi, readInteger, setInvalid } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const countrySelect = byId<HTMLSelectElement>("lwf-country");
   const yearInput = byId<HTMLInputElement>("lwf-year");
   const errorEl = byId("lwf-error");
@@ -89,7 +115,7 @@ import { holidayCountries } from "@/data/holidays";
     const year = readInteger(yearInput);
     if (year === null || year < 1 || year > 9999) {
       setInvalid(yearInput, true);
-      setError("Enter a whole year between 1 and 9999.");
+      setError(fmt(ui.yearRange, { min: "1", max: "9999" }));
       if (emptyEl) emptyEl.hidden = false;
       if (resultEl) resultEl.hidden = true;
       return;
@@ -103,7 +129,7 @@ import { holidayCountries } from "@/data/holidays";
     if (listEl) {
       listEl.replaceChildren();
       if (holidays.length === 0) {
-        listEl.append(el("li", "text-sm text-ink-secondary", "No holidays found to evaluate."));
+        listEl.append(el("li", "text-sm text-ink-secondary", ui.noHolidays));
       }
       for (const holiday of holidays) {
         const parts = parseISODate(holiday.date);
@@ -113,25 +139,29 @@ import { holidayCountries } from "@/data/holidays";
         let detail = "";
         let badgeClass = "badge";
         if (dow === 5) {
-          tag = "3-day weekend";
+          tag = ui.tag3Day;
           detail = `${shortDate(holiday.date)} → ${shortDate(toISO(addDays(parts, 2)))}`;
           badgeClass = "badge-accent";
         } else if (dow === 1) {
-          tag = "3-day weekend";
+          tag = ui.tag3Day;
           detail = `${shortDate(toISO(addDays(parts, -2)))} → ${shortDate(holiday.date)}`;
           badgeClass = "badge-accent";
         } else if (dow === 2) {
-          tag = "4-day break · 1 bridge day";
-          detail = `${shortDate(toISO(addDays(parts, -3)))} → ${shortDate(holiday.date)} (take Monday off)`;
+          tag = ui.tag4Day;
+          detail = fmt(ui.detailMonOff, {
+            range: `${shortDate(toISO(addDays(parts, -3)))} → ${shortDate(holiday.date)}`,
+          });
         } else if (dow === 4) {
-          tag = "4-day break · 1 bridge day";
-          detail = `${shortDate(holiday.date)} → ${shortDate(toISO(addDays(parts, 3)))} (take Friday off)`;
+          tag = ui.tag4Day;
+          detail = fmt(ui.detailFriOff, {
+            range: `${shortDate(holiday.date)} → ${shortDate(toISO(addDays(parts, 3)))}`,
+          });
         } else if (dow === 3) {
-          tag = "5-day break · 2 bridge days";
-          detail = "Take Tuesday and Thursday off around the Wednesday holiday.";
+          tag = ui.tag5Day;
+          detail = ui.detailWed;
         } else {
-          tag = "Falls on a weekend";
-          detail = "No extra day off unless a substitute holiday is observed.";
+          tag = ui.tagWeekend;
+          detail = ui.detailWeekend;
         }
         const item = el("li", "rounded-control border border-line bg-surface px-3.5 py-2.5");
         const top = el("div", "flex flex-wrap items-center justify-between gap-2");
@@ -143,7 +173,10 @@ import { holidayCountries } from "@/data/holidays";
       }
     }
     if (summaryEl) {
-      summaryEl.textContent = `${holidays.length} holiday${holidays.length === 1 ? "" : "s"} evaluated for ${year}.`;
+      summaryEl.textContent = fmt(holidays.length === 1 ? ui.summaryOne : ui.summaryMany, {
+        n: holidays.length.toLocaleString(),
+        year: String(year),
+      });
     }
     if (emptyEl) emptyEl.hidden = true;
     if (resultEl) resultEl.hidden = false;

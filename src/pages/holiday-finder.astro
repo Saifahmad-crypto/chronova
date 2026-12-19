@@ -1,6 +1,36 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import { holidayCountries } from "@/data/holidays";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "holiday-finder", {
+  countryLabel: "Country",
+  yearLabel: "Year",
+  builtinHint: "Built-in data — works offline, no API calls. National public holidays only.",
+  holidaysRegion: "Holidays",
+  publicHolidays: "Public holidays",
+  emptyBody: "Pick a country and year to see its public holidays.",
+  customHolidaysHeading: "Custom holidays",
+  customHolidaysNote:
+    "Add your own holidays — they appear in Holiday Finder and Long Weekend Finder and are saved in this browser only.",
+  dateLabel: "Date",
+  holidayNameLabel: "Holiday name",
+  holidayNamePlaceholder: "e.g. Family day",
+  yearRange: "Enter a whole year between {min} and {max}.",
+  noHolidays: "No public holidays found for this country and year.",
+  summaryOne: "{n} public holiday in {year}.",
+  summaryMany: "{n} public holidays in {year}.",
+  noCustom: "No custom holidays for this year.",
+  deleteItem: "Delete",
+  deleteAria: "Delete custom holiday {name}",
+  holidayRemoved: "Custom holiday removed",
+  pickDateFirst: "Pick a date first",
+  enterHolidayName: "Enter a holiday name",
+  holidayExists: "That custom holiday already exists",
+  holidayAdded: "Custom holiday added",
+});
 ---
 
 <ToolLayout
@@ -32,28 +62,29 @@ import { holidayCountries } from "@/data/holidays";
   ]}
   related={["long-weekend-finder", "yearly-calendar", "days-between-dates"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="hf-country" class="field-label">Country</label>
+        <label for="hf-country" class="field-label">{ui.countryLabel}</label>
         <select id="hf-country" class="input">
           {holidayCountries.map((country) => <option value={country.code}>{country.name}</option>)}
         </select>
       </div>
       <div>
-        <label for="hf-year" class="field-label">Year</label>
+        <label for="hf-year" class="field-label">{ui.yearLabel}</label>
         <input id="hf-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" />
       </div>
     </div>
-    <p class="field-hint">Built-in data — works offline, no API calls. National public holidays only.</p>
+    <p class="field-hint">{ui.builtinHint}</p>
     <p id="hf-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Holidays">
+  <section class="mt-5" aria-live="polite" aria-label={ui.holidaysRegion}>
     <div id="hf-empty" class="result-box">
-      <p class="result-label">Public holidays</p>
+      <p class="result-label">{ui.publicHolidays}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Pick a country and year to see its public holidays.
+        {ui.emptyBody}
       </p>
     </div>
     <div id="hf-result" hidden>
@@ -65,21 +96,21 @@ import { holidayCountries } from "@/data/holidays";
   <!-- Custom holidays manager -->
   <section class="panel mt-6" aria-labelledby="custom-holidays-heading">
     <h2 id="custom-holidays-heading" class="text-sm font-semibold tracking-[-0.01em] text-ink">
-      Custom holidays
+      {ui.customHolidaysHeading}
     </h2>
     <p class="mt-1 text-xs text-ink-muted">
-      Add your own holidays — they appear in Holiday Finder and Long Weekend Finder and are saved in this browser only.
+      {ui.customHolidaysNote}
     </p>
     <div class="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
       <div>
-        <label for="ch-date" class="field-label">Date</label>
+        <label for="ch-date" class="field-label">{ui.dateLabel}</label>
         <input id="ch-date" type="date" class="input" />
       </div>
       <div>
-        <label for="ch-name" class="field-label">Holiday name</label>
-        <input id="ch-name" type="text" class="input" placeholder="e.g. Family day" />
+        <label for="ch-name" class="field-label">{ui.holidayNameLabel}</label>
+        <input id="ch-name" type="text" class="input" placeholder={ui.holidayNamePlaceholder} />
       </div>
-      <button type="button" id="ch-add" class="btn-primary shrink-0 sm:self-end">Add</button>
+      <button type="button" id="ch-add" class="btn-primary shrink-0 sm:self-end">{ui.add}</button>
     </div>
     <ul id="ch-list" class="mt-3 space-y-1"></ul>
   </section>
@@ -93,8 +124,9 @@ import { holidayCountries } from "@/data/holidays";
     customHolidaysForYear,
     removeCustomHoliday,
   } from "../lib/custom-holidays";
-  import { byId, el, readInteger, setInvalid, showToast } from "../lib/tool-ui";
+  import { byId, el, fmt, getToolUi, readInteger, setInvalid, showToast } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const countrySelect = byId<HTMLSelectElement>("hf-country");
   const yearInput = byId<HTMLInputElement>("hf-year");
   const errorEl = byId("hf-error");
@@ -116,7 +148,7 @@ import { holidayCountries } from "@/data/holidays";
     const year = readInteger(yearInput);
     if (year === null || year < 1 || year > 9999) {
       setInvalid(yearInput, true);
-      setError("Enter a whole year between 1 and 9999.");
+      setError(fmt(ui.yearRange, { min: "1", max: "9999" }));
       if (emptyEl) emptyEl.hidden = false;
       if (resultEl) resultEl.hidden = true;
       return;
@@ -125,7 +157,7 @@ import { holidayCountries } from "@/data/holidays";
     if (listEl) {
       listEl.replaceChildren();
       if (holidays.length === 0) {
-        listEl.append(el("li", "text-sm text-ink-secondary", "No public holidays found for this country and year."));
+        listEl.append(el("li", "text-sm text-ink-secondary", ui.noHolidays));
       }
       holidays.forEach((holiday, index) => {
         const parts = parseISODate(holiday.date);
@@ -144,7 +176,10 @@ import { holidayCountries } from "@/data/holidays";
       });
     }
     if (summaryEl) {
-      summaryEl.textContent = `${holidays.length} public holiday${holidays.length === 1 ? "" : "s"} in ${year}.`;
+      summaryEl.textContent = fmt(holidays.length === 1 ? ui.summaryOne : ui.summaryMany, {
+        n: holidays.length.toLocaleString(),
+        year: String(year),
+      });
     }
     if (emptyEl) emptyEl.hidden = true;
     if (resultEl) resultEl.hidden = false;
@@ -173,7 +208,7 @@ import { holidayCountries } from "@/data/holidays";
     const customs = customHolidaysForYear(year);
     chList.replaceChildren();
     if (customs.length === 0) {
-      chList.append(el("li", "text-xs text-ink-muted", "No custom holidays for this year."));
+      chList.append(el("li", "text-xs text-ink-muted", ui.noCustom));
       return;
     }
     customs.forEach((holiday) => {
@@ -182,14 +217,14 @@ import { holidayCountries } from "@/data/holidays";
       info.append(el("span", "text-sm font-medium text-ink", holiday.name));
       info.append(el("span", "text-xs text-ink-muted", holiday.date));
       item.append(info);
-      const remove = el("button", "btn-ghost px-2 text-xs text-ink-muted hover:text-red-600 dark:hover:text-red-400", "Delete");
+      const remove = el("button", "btn-ghost px-2 text-xs text-ink-muted hover:text-red-600 dark:hover:text-red-400", ui.deleteItem);
       remove.type = "button";
-      remove.setAttribute("aria-label", `Delete custom holiday ${holiday.name}`);
+      remove.setAttribute("aria-label", fmt(ui.deleteAria, { name: holiday.name }));
       remove.addEventListener("click", () => {
         removeCustomHoliday(holiday.id);
         renderCustomHolidays();
         load();
-        showToast("Custom holiday removed");
+        showToast(ui.holidayRemoved);
       });
       item.append(remove);
       chList.append(item);
@@ -200,22 +235,22 @@ import { holidayCountries } from "@/data/holidays";
     const date = chDateInput?.value ?? "";
     const name = chNameInput?.value.trim() ?? "";
     if (!date) {
-      showToast("Pick a date first");
+      showToast(ui.pickDateFirst);
       return;
     }
     if (!name) {
-      showToast("Enter a holiday name");
+      showToast(ui.enterHolidayName);
       return;
     }
     const added = addCustomHoliday(date, name);
     if (!added) {
-      showToast("That custom holiday already exists");
+      showToast(ui.holidayExists);
       return;
     }
     if (chDateInput) chDateInput.value = "";
     if (chNameInput) chNameInput.value = "";
     renderCustomHolidays();
     load();
-    showToast("Custom holiday added", "success");
+    showToast(ui.holidayAdded, "success");
   });
 </script>

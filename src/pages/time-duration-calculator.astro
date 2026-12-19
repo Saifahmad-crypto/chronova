@@ -1,6 +1,36 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "time-duration-calculator", {
+  startTime: "Start time",
+  endTime: "End time",
+  resultAria: "Duration result",
+  duration: "Duration",
+  enterTimes: "Enter a start and end time to calculate the duration.",
+  elapsedDuration: "Elapsed duration",
+  decimalHours: "Decimal hours",
+  totalMinutes: "Total minutes",
+  totalSeconds: "Total seconds",
+  invalidStart: "Enter a valid start time.",
+  invalidEnd: "Enter a valid end time.",
+  hoursOne: "{n} hour",
+  hoursMany: "{n} hours",
+  minutesOne: "{n} minute",
+  minutesMany: "{n} minutes",
+  secondsOne: " {n} second",
+  secondsMany: " {n} seconds",
+  main: "{h} {m}{s}",
+  noteOvernight: "The end time is earlier than the start, so the duration crosses midnight ({time}).",
+  noteSameDay: "Duration: {time}.",
+  copyPlain: "{h}h {m}m",
+  copyPlainNight: "{h}h {m}m (overnight)",
+  copySeconds: "{h}h {m}m {s}s",
+  copySecondsNight: "{h}h {m}m {s}s (overnight)",
+});
 ---
 
 <ToolLayout
@@ -32,48 +62,49 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["working-hours-calculator", "time-since", "time-unit-converter"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="tdc-start" class="field-label">Start time</label>
+        <label for="tdc-start" class="field-label">{ui.startTime}</label>
         <input id="tdc-start" type="time" class="input" />
       </div>
       <div>
-        <label for="tdc-end" class="field-label">End time</label>
+        <label for="tdc-end" class="field-label">{ui.endTime}</label>
         <input id="tdc-end" type="time" class="input" />
       </div>
     </div>
     <p id="tdc-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Duration result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="tdc-empty" class="result-box">
-      <p class="result-label">Duration</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a start and end time to calculate the duration.</p>
+      <p class="result-label">{ui.duration}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.enterTimes}</p>
     </div>
     <div id="tdc-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Elapsed duration</p>
+            <p class="result-label">{ui.elapsedDuration}</p>
             <p id="tdc-out-main" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">--</p>
             <p id="tdc-out-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#tdc-copy-summary" label="Copy result" />
+          <CopyButton target="#tdc-copy-summary" label={ui.copyResult} />
         </div>
         <p id="tdc-copy-summary" class="sr-only"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
-          <dt class="result-label">Decimal hours</dt>
+          <dt class="result-label">{ui.decimalHours}</dt>
           <dd id="tdc-out-hours" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Total minutes</dt>
+          <dt class="result-label">{ui.totalMinutes}</dt>
           <dd id="tdc-out-minutes" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Total seconds</dt>
+          <dt class="result-label">{ui.totalSeconds}</dt>
           <dd id="tdc-out-seconds" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -82,7 +113,9 @@ import CopyButton from "@/components/CopyButton.astro";
 </ToolLayout>
 
 <script>
-  import { byId, setInvalid, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, setInvalid, setText } from "../lib/tool-ui";
+
+  const ui = getToolUi();
 
   const startInput = byId<HTMLInputElement>("tdc-start");
   const endInput = byId<HTMLInputElement>("tdc-end");
@@ -120,14 +153,14 @@ import CopyButton from "@/components/CopyButton.astro";
     const end = toSeconds(endInput.value);
     if (start === null) {
       setInvalid(startInput, true);
-      setError("Enter a valid start time.");
+      setError(ui.invalidStart);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
     }
     if (end === null) {
       setInvalid(endInput, true);
-      setError("Enter a valid end time.");
+      setError(ui.invalidEnd);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -142,12 +175,31 @@ import CopyButton from "@/components/CopyButton.astro";
     const minutes = Math.floor((diff % 3600) / 60);
     const seconds = diff % 60;
     const pad = (n: number) => String(n).padStart(2, "0");
-    setText(byId("tdc-out-main"), `${hours} hour${hours === 1 ? "" : "s"} ${minutes} minute${minutes === 1 ? "" : "s"}${seconds ? ` ${seconds} second${seconds === 1 ? "" : "s"}` : ""}`);
-    setText(byId("tdc-out-note"), overnight ? `The end time is earlier than the start, so the duration crosses midnight (${pad(hours)}:${pad(minutes)}:${pad(seconds)}).` : `Duration: ${pad(hours)}:${pad(minutes)}:${pad(seconds)}.`);
+    setText(
+      byId("tdc-out-main"),
+      fmt(ui.main, {
+        h: fmt(hours === 1 ? ui.hoursOne : ui.hoursMany, { n: hours }),
+        m: fmt(minutes === 1 ? ui.minutesOne : ui.minutesMany, { n: minutes }),
+        s: seconds ? fmt(seconds === 1 ? ui.secondsOne : ui.secondsMany, { n: seconds }) : "",
+      }),
+    );
+    setText(
+      byId("tdc-out-note"),
+      overnight
+        ? fmt(ui.noteOvernight, { time: `${pad(hours)}:${pad(minutes)}:${pad(seconds)}` })
+        : fmt(ui.noteSameDay, { time: `${pad(hours)}:${pad(minutes)}:${pad(seconds)}` }),
+    );
     setText(byId("tdc-out-hours"), (diff / 3600).toFixed(2));
     setText(byId("tdc-out-minutes"), (diff / 60).toFixed(1));
     setText(byId("tdc-out-seconds"), String(diff));
-    setText(byId("tdc-copy-summary"), `${hours}h ${minutes}m${seconds ? ` ${seconds}s` : ""}${overnight ? " (overnight)" : ""}`);
+    const copyKey = seconds
+      ? overnight
+        ? ui.copySecondsNight
+        : ui.copySeconds
+      : overnight
+        ? ui.copyPlainNight
+        : ui.copyPlain;
+    setText(byId("tdc-copy-summary"), fmt(copyKey, { h: hours, m: minutes, s: seconds }));
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;
   }

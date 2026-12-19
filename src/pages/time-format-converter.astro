@@ -1,6 +1,20 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "time-format-converter", {
+  timeLabel: "Time",
+  placeholder: "e.g. 3:45 PM or 15:45",
+  useCurrentTime: "Use current time",
+  convertedTime: "Converted time",
+  emptyMsg: "Enter a time to convert between 12-hour and 24-hour formats.",
+  format24: "24-hour format",
+  errInvalid: "Enter a valid time, like 3:45 PM or 15:45 (seconds optional).",
+  copySummary: "{a} (24-hour) = {b} (12-hour)",
+});
 ---
 
 <ToolLayout
@@ -31,31 +45,32 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["time-duration-calculator", "utc-converter", "time-unit-converter"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
       <div>
-        <label for="tfc-input" class="field-label">Time</label>
-        <input id="tfc-input" type="text" class="input" placeholder="e.g. 3:45 PM or 15:45" autocomplete="off" />
+        <label for="tfc-input" class="field-label">{ui.timeLabel}</label>
+        <input id="tfc-input" type="text" class="input" placeholder={ui.placeholder} autocomplete="off" />
       </div>
-      <button type="button" id="tfc-now" class="btn-secondary">Use current time</button>
+      <button type="button" id="tfc-now" class="btn-secondary">{ui.useCurrentTime}</button>
     </div>
     <p id="tfc-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Converted time">
+  <section class="mt-5" aria-live="polite" aria-label={ui.convertedTime}>
     <div id="tfc-empty" class="result-box">
-      <p class="result-label">Converted time</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a time to convert between 12-hour and 24-hour formats.</p>
+      <p class="result-label">{ui.convertedTime}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.emptyMsg}</p>
     </div>
     <div id="tfc-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">24-hour format</p>
+            <p class="result-label">{ui.format24}</p>
             <p id="tfc-out-24" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">--</p>
             <p id="tfc-out-12" class="mt-2 text-xl font-semibold text-accent-strong tabular-nums"></p>
           </div>
-          <CopyButton target="#tfc-copy-summary" label="Copy result" />
+          <CopyButton target="#tfc-copy-summary" label={ui.copyResult} />
         </div>
         <p id="tfc-copy-summary" class="sr-only"></p>
       </div>
@@ -64,8 +79,9 @@ import CopyButton from "@/components/CopyButton.astro";
 </ToolLayout>
 
 <script>
-  import { byId, setInvalid, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, setInvalid, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const input = byId<HTMLInputElement>("tfc-input");
   const nowBtn = byId<HTMLButtonElement>("tfc-now");
   const errorEl = byId("tfc-error");
@@ -122,7 +138,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const parsed = parse(input.value);
     if (!parsed) {
       setInvalid(input, true);
-      setError("Enter a valid time, like 3:45 PM or 15:45 (seconds optional).");
+      setError(ui.errInvalid);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -132,7 +148,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const time12 = to12(hour, minute, second);
     setText(byId("tfc-out-24"), time24);
     setText(byId("tfc-out-12"), time12);
-    setText(byId("tfc-copy-summary"), `${time24} (24-hour) = ${time12} (12-hour)`);
+    setText(byId("tfc-copy-summary"), fmt(ui.copySummary, { a: time24, b: time12 }));
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;
   }

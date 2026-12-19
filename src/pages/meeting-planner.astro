@@ -1,11 +1,100 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "meeting-planner", {
+  addCityLabel: "Add a participant's city or timezone",
+  zoneAria: "City or timezone to add",
+  addParticipant: "Add participant",
+  participants: "Participants",
+  upTo6: "Up to 6 · the first one is the reference clock",
+  noParticipantsYet: "No participants yet",
+  addCityAbove: "Add a city above to build your meeting planner.",
+  meetingDate: "Meeting date",
+  workStartsAt: "Working day starts at",
+  workEndsAt: "Working day ends at",
+  hour24: "24:00 (end of day)",
+  repeats: "Repeats",
+  oneOff: "One-off meeting",
+  everyWeek: "Every week",
+  every2Weeks: "Every 2 weeks",
+  compareDate: "Compare another date",
+  comparedDates: "Compared dates",
+  resetPlanner: "Reset planner",
+  copyForEmail: "Copy for email",
+  downloadIcs: "Download .ics",
+  availabilityNote: "Availability is checked in every participant's own timezone.",
+  availabilityAria: "Meeting availability",
+  bestTimes: "Best times to meet",
+  rowNoteLead: "Each row is one hour in ",
+  rowNoteTail:
+    ". Highlighted rows fit inside everyone's working hours; lightly shaded rows fit at least half of the group. Daylight saving is resolved for the chosen date.",
+  compareDatesHeading: "Compare dates",
+  voteNote: "Vote for the slot that works best for your group — votes stay in this browser.",
+  removeDateAria: "Remove {date} from date comparison",
+  noSlotDate: "No slot fits everyone's working window on this date.",
+  voteOne: "{n} vote",
+  voteMany: "{n} votes",
+  voteAdded: "Vote added for {date} at {time} {zone}",
+  voteSaved: "Vote saved in this browser",
+  reference: "reference",
+  removeZoneAria: "Remove {zone}",
+  zoneRemoved: "{zone} removed",
+  occurrence1: "1st",
+  occurrence2: "2nd",
+  occurrenceSkipped: "skipped",
+  skippedByClock: "skipped by clock change",
+  outsideHours: "off",
+  tableAria: "Hourly local times on {date} for {zones}. Working hours {window}.",
+  timeIn: "Time in {zone}",
+  freeOf: "· {free} of {total} free",
+  moreCount: "+{n} more",
+  headlineOne:
+    "With one participant ({zone}), every hour from {window} local time on {date} is a valid meeting slot.",
+  headlineBestOne:
+    "{n} hour on {date} falls inside everyone's {window} working window — shown in {zone} time.",
+  headlineBestMany:
+    "{n} hours on {date} fall inside everyone's {window} working window — shown in {zone} time.",
+  headlinePartial:
+    "No hour on {date} fits everyone's {window} window. The closest overlaps below work for at least half of the group — try widening the window or changing the date.",
+  headlineNone:
+    "No hour on {date} fits inside even half of the group's working hours. Try adding a wider day window or removing a far-away city.",
+  needDateParticipant: "Add a valid date and at least one participant first",
+  noSharedSlot: "No shared working slot on this date — try widening the window",
+  emailGreeting: "Hi all,",
+  emailBody: "Here are the times that fall inside everyone's working hours:",
+  emailSignoff: "Reply with the slot that works best for you.",
+  emailCopied: "Meeting times copied — paste into your email",
+  emailCopyFail: "Couldn't copy — select the highlighted times instead",
+  pickDateFirst: "Pick a valid meeting date first",
+  icsFail: "Couldn't create a calendar event for that date",
+  icsTitle: "Meeting ({time} {zone})",
+  icsDescription: "Reference timezone: {zone}",
+  icsDownloaded: "Calendar file downloaded",
+  icsDownloadedWeekly: "Calendar file downloaded (repeats weekly)",
+  icsDownloadedBiweekly: "Calendar file downloaded (repeats every 2 weeks)",
+  chooseZone: "Choose a valid timezone to add.",
+  alreadyAdded: "{zone} is already in the planner.",
+  maxParticipants: "The planner supports up to {n} participants. Remove one to add another.",
+  zoneAdded: "{zone} added",
+  zoneAddedReference: "{zone} added as the reference clock",
+  resetDefaults: "Meeting planner reset to defaults",
+  resetDone: "Meeting planner reset",
+  pickCompareDate: "Pick a valid date to compare.",
+  dateAlreadyCompared: "That date is already in the comparison.",
+  maxExtraDates: "You can compare up to three extra dates at once.",
+  dateAdded: "{date} added to date comparison",
+  invalidDate: "Enter a valid meeting date to build the planner.",
+  workWindowOrder: "“Working day ends at” must be later than “Working day starts at”.",
+});
 
 const startOptions = Array.from({ length: 24 }, (_, hour) => hour);
 const endOptions = Array.from({ length: 24 }, (_, index) => index + 1);
 const hourLabel = (hour: number) =>
-  hour === 24 ? "24:00 (end of day)" : `${String(hour).padStart(2, "0")}:00`;
+  hour === 24 ? ui.hour24 : `${String(hour).padStart(2, "0")}:00`;
 ---
 
 <ToolLayout
@@ -43,23 +132,24 @@ const hourLabel = (hour: number) =>
   ]}
   related={["timezone-converter", "time-difference", "world-clock"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div>
-      <label for="mp-add" class="field-label">Add a participant's city or timezone</label>
+      <label for="mp-add" class="field-label">{ui.addCityLabel}</label>
       <div class="flex flex-col gap-2 sm:flex-row">
         <div class="min-w-0 flex-1">
-          <ZoneSelect id="mp-add" selected="America/New_York" ariaLabel="City or timezone to add" />
+          <ZoneSelect id="mp-add" selected="America/New_York" ariaLabel={ui.zoneAria} />
         </div>
-        <button type="button" id="mp-add-btn" class="btn-secondary shrink-0">Add participant</button>
+        <button type="button" id="mp-add-btn" class="btn-secondary shrink-0">{ui.addParticipant}</button>
       </div>
     </div>
 
     <div class="mt-4">
       <div class="flex flex-wrap items-baseline gap-2">
-        <span class="field-label mb-0">Participants</span>
-        <span class="text-xs text-ink-muted">Up to 6 · the first one is the reference clock</span>
+        <span class="field-label mb-0">{ui.participants}</span>
+        <span class="text-xs text-ink-muted">{ui.upTo6}</span>
       </div>
-      <ul id="mp-list" class="mt-2 flex flex-wrap gap-2" aria-label="Participants"></ul>
+      <ul id="mp-list" class="mt-2 flex flex-wrap gap-2" aria-label={ui.participants}></ul>
       <div id="mp-empty" class="empty-state mt-4" hidden>
         <div class="w-16 h-16 rounded-full bg-surface/50 flex items-center justify-center mb-4 border border-line/50">
           <svg class="w-8 h-8 text-ink-muted" aria-hidden="true">
@@ -68,9 +158,9 @@ const hourLabel = (hour: number) =>
             <circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </div>
-        <h3 class="text-lg font-semibold tracking-[-0.01em] text-ink">No participants yet</h3>
+        <h3 class="text-lg font-semibold tracking-[-0.01em] text-ink">{ui.noParticipantsYet}</h3>
         <p class="text-sm leading-relaxed text-ink-secondary max-w-xs sm:max-w-md">
-          Add a city above to build your meeting planner.
+          {ui.addCityAbove}
         </p>
       </div>
     </div>
@@ -79,17 +169,17 @@ const hourLabel = (hour: number) =>
 
     <div class="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3">
       <div>
-        <label for="mp-date" class="field-label">Meeting date</label>
+        <label for="mp-date" class="field-label">{ui.meetingDate}</label>
         <input id="mp-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <div>
-        <label for="mp-start" class="field-label">Working day starts at</label>
+        <label for="mp-start" class="field-label">{ui.workStartsAt}</label>
         <select id="mp-start" class="input">
           {startOptions.map((hour) => <option value={hour} selected={hour === 9}>{hourLabel(hour)}</option>)}
         </select>
       </div>
       <div>
-        <label for="mp-end" class="field-label">Working day ends at</label>
+        <label for="mp-end" class="field-label">{ui.workEndsAt}</label>
         <select id="mp-end" class="input">
           {endOptions.map((hour) => <option value={hour} selected={hour === 17}>{hourLabel(hour)}</option>)}
         </select>
@@ -98,50 +188,48 @@ const hourLabel = (hour: number) =>
 
     <div class="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
       <div>
-        <label for="mp-recur" class="field-label">Repeats</label>
+        <label for="mp-recur" class="field-label">{ui.repeats}</label>
         <select id="mp-recur" class="input">
-          <option value="none">One-off meeting</option>
-          <option value="weekly">Every week</option>
-          <option value="biweekly">Every 2 weeks</option>
+          <option value="none">{ui.oneOff}</option>
+          <option value="weekly">{ui.everyWeek}</option>
+          <option value="biweekly">{ui.every2Weeks}</option>
         </select>
       </div>
       <div>
-        <label for="mp-extra-date" class="field-label">Compare another date <span class="font-normal text-ink-muted">(optional)</span></label>
+        <label for="mp-extra-date" class="field-label">{ui.compareDate} <span class="font-normal text-ink-muted">{ui.optional}</span></label>
         <div class="flex gap-2">
           <input id="mp-extra-date" type="date" class="input min-w-0 flex-1" min="0001-01-01" max="9999-12-31" />
-          <button type="button" id="mp-extra-add" class="btn-secondary shrink-0">Add</button>
+          <button type="button" id="mp-extra-add" class="btn-secondary shrink-0">{ui.add}</button>
         </div>
       </div>
     </div>
-    <ul id="mp-date-options" class="mt-3 flex flex-wrap gap-2" aria-label="Compared dates"></ul>
+    <ul id="mp-date-options" class="mt-3 flex flex-wrap gap-2" aria-label={ui.comparedDates}></ul>
 
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
       <button type="button" id="mp-reset" class="btn-ghost px-2.5 py-1.5 text-xs">
-        Reset planner
+        {ui.resetPlanner}
       </button>
-      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
-      <button type="button" id="mp-copy-email" class="btn-ghost px-2.5 py-1.5 text-xs">Copy for email</button>
-      <button type="button" id="mp-ics" class="btn-ghost px-2.5 py-1.5 text-xs">Download .ics</button>
-      <span class="text-xs text-ink-muted">Availability is checked in every participant's own timezone.</span>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>{ui.copyLink}</button>
+      <button type="button" id="mp-copy-email" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.copyForEmail}</button>
+      <button type="button" id="mp-ics" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.downloadIcs}</button>
+      <span class="text-xs text-ink-muted">{ui.availabilityNote}</span>
     </div>
   </div>
 
-  <section id="mp-output" class="mt-5" aria-live="polite" aria-label="Meeting availability">
+  <section id="mp-output" class="mt-5" aria-live="polite" aria-label={ui.availabilityAria}>
     <div id="mp-summary" class="result-box">
-      <p class="result-label">Best times to meet</p>
+      <p class="result-label">{ui.bestTimes}</p>
       <p id="mp-summary-headline" class="mt-2 text-[15px] leading-relaxed text-ink"></p>
       <div id="mp-best" class="mt-3 flex flex-wrap gap-2"></div>
       <p class="mt-4 text-xs leading-relaxed text-ink-muted">
-        Each row is one hour in <span id="mp-ref-name" class="font-medium text-ink-secondary">the first participant's timezone</span>.
-        Highlighted rows fit inside everyone's working hours; lightly shaded rows fit at least half of the group.
-        Daylight saving is resolved for the chosen date.
+        {ui.rowNoteLead}<span id="mp-ref-name" class="font-medium text-ink-secondary"></span>{ui.rowNoteTail}
       </p>
     </div>
 
     <div id="mp-dates-panel" class="panel mt-5" hidden>
       <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">Compare dates</h2>
-        <p class="text-xs text-ink-muted">Vote for the slot that works best for your group — votes stay in this browser.</p>
+        <h2 class="text-sm font-semibold tracking-[-0.01em] text-ink">{ui.compareDatesHeading}</h2>
+        <p class="text-xs text-ink-muted">{ui.voteNote}</p>
       </div>
       <div id="mp-dates-list" class="mt-3 grid gap-2"></div>
     </div>
@@ -170,6 +258,8 @@ const hourLabel = (hour: number) =>
     announce,
     byId,
     el,
+    fmt,
+    getToolUi,
     localISODate,
     setText,
     showToast,
@@ -178,6 +268,7 @@ const hourLabel = (hour: number) =>
   import { downloadIcs, slugifyFilename } from "../lib/ics";
   import { copyText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const VOTES_KEY = "chronova.meeting-planner.votes";
   const MAX_PARTICIPANTS = 6;
   const DEFAULT_ZONES = ["America/New_York", "Europe/London", "Europe/Berlin"];
@@ -277,7 +368,7 @@ const hourLabel = (hour: number) =>
       if (isExtra) {
         const remove = el("button", "flex size-5 items-center justify-center rounded-full text-ink-muted hover:bg-surface-hover hover:text-ink", "×");
         remove.type = "button";
-        remove.setAttribute("aria-label", `Remove ${iso} from date comparison`);
+        remove.setAttribute("aria-label", fmt(ui.removeDateAria, { date: iso }));
         remove.addEventListener("click", () => {
           extraDates = extraDates.filter((value) => value !== iso);
           update();
@@ -300,7 +391,7 @@ const hourLabel = (hour: number) =>
         const dateText = formatCivilDate(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
         left.append(el("p", "text-sm font-medium text-ink", dateText));
         if (best.length === 0) {
-          left.append(el("p", "text-xs text-ink-muted", "No slot fits everyone's working window on this date."));
+          left.append(el("p", "text-xs text-ink-muted", ui.noSlotDate));
         } else {
           const top = best.slice(0, 4);
           const chips = el("div", "mt-1.5 flex flex-wrap gap-1.5");
@@ -310,7 +401,7 @@ const hourLabel = (hour: number) =>
             const btn = el(
               "button",
               "btn-secondary px-2.5 py-1 text-xs tabular-nums",
-              `${formatClock(slot.hour, 0, false)} ${zoneName(referenceZone)}${count > 0 ? ` · ${count} vote${count === 1 ? "" : "s"}` : ""}`,
+              `${formatClock(slot.hour, 0, false)} ${zoneName(referenceZone)}${count > 0 ? ` · ${fmt(count === 1 ? ui.voteOne : ui.voteMany, { n: count })}` : ""}`,
             );
             btn.type = "button";
             btn.title = formatSlotSummary(date, slot, cells, referenceZone);
@@ -318,8 +409,8 @@ const hourLabel = (hour: number) =>
               votes[key] = (votes[key] ?? 0) + 1;
               saveVotes();
               renderDateOptions(referenceZone, startHour, endHour);
-              announce(`Vote added for ${dateText} at ${formatClock(slot.hour, 0, false)} ${zoneName(referenceZone)}`);
-              showToast("Vote saved in this browser", "success");
+              announce(fmt(ui.voteAdded, { date: dateText, time: formatClock(slot.hour, 0, false), zone: zoneName(referenceZone) }));
+              showToast(ui.voteSaved, "success");
             });
             chips.append(btn);
           });
@@ -437,18 +528,18 @@ const hourLabel = (hour: number) =>
       if (index === 0) {
         item.classList.add("border-accent-line", "bg-accent-soft", "text-accent-strong");
       }
-      item.append(el("span", "", `${zoneName(zone)}${index === 0 ? " · reference" : ""}`));
+      item.append(el("span", "", `${zoneName(zone)}${index === 0 ? ` · ${ui.reference}` : ""}`));
       const remove = el(
         "button",
         "flex size-5 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink",
         "×",
       );
       remove.type = "button";
-      remove.setAttribute("aria-label", `Remove ${zoneName(zone)}`);
+      remove.setAttribute("aria-label", fmt(ui.removeZoneAria, { zone: zoneName(zone) }));
       remove.addEventListener("click", () => {
         participants = participants.filter((item) => item !== zone);
         update();
-        announce(`${zoneName(zone)} removed`);
+        announce(fmt(ui.zoneRemoved, { zone: zoneName(zone) }));
       });
       item.append(remove);
       listEl.append(item);
@@ -476,11 +567,11 @@ const hourLabel = (hour: number) =>
           slots.push({
             hour,
             instant: candidate.date,
-            occurrenceNote: index === 0 ? "1st" : "2nd",
+            occurrenceNote: index === 0 ? ui.occurrence1 : ui.occurrence2,
           });
         });
       } else {
-        slots.push({ hour, instant: null, occurrenceNote: "skipped" });
+        slots.push({ hour, instant: null, occurrenceNote: ui.occurrenceSkipped });
       }
     }
     return slots;
@@ -500,14 +591,14 @@ const hourLabel = (hour: number) =>
 
     if (!date) {
       dateInput.setAttribute("aria-invalid", "true");
-      setError("Enter a valid meeting date to build the planner.");
+      setError(ui.invalidDate);
       output.hidden = true;
       return;
     }
     dateInput.removeAttribute("aria-invalid");
 
     if (!Number.isInteger(startHour) || !Number.isInteger(endHour) || endHour <= startHour) {
-      setError("“Working day ends at” must be later than “Working day starts at”.");
+      setError(ui.workWindowOrder);
       output.hidden = true;
       return;
     }
@@ -533,7 +624,7 @@ const hourLabel = (hour: number) =>
     // ------------------------------------------------------------ table head
     thead.replaceChildren();
     const headRow = el("tr", "border-b border-line");
-    const timeTh = el("th", "px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted", `Time in ${referenceName}`);
+    const timeTh = el("th", "px-3 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted", fmt(ui.timeIn, { zone: referenceName }));
     timeTh.scope = "col";
     headRow.append(timeTh);
     participants.forEach((zone) => {
@@ -551,7 +642,11 @@ const hourLabel = (hour: number) =>
     if (table) {
       table.setAttribute(
         "aria-label",
-        `Hourly local times on ${dateText} for ${participants.map(zoneName).join(", ")}. Working hours ${windowText}.`,
+        fmt(ui.tableAria, {
+          date: dateText,
+          zones: participants.map(zoneName).join(", "),
+          window: windowText,
+        }),
       );
     }
 
@@ -566,7 +661,7 @@ const hourLabel = (hour: number) =>
         row.className += " text-ink-muted";
         const first = el("td", "whitespace-nowrap px-3 py-2.5");
         first.append(el("span", "font-medium tabular-nums", `${formatClock(slot.hour, 0, false)}`));
-        first.append(el("span", "ml-2 rounded-full border border-line bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-muted", "skipped by clock change"));
+        first.append(el("span", "ml-2 rounded-full border border-line bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-muted", ui.skippedByClock));
         row.append(first);
         participants.forEach(() => row.append(el("td", "px-3 py-2.5 text-ink-muted", "—")));
         tbody.append(row);
@@ -607,7 +702,7 @@ const hourLabel = (hour: number) =>
         td.append(time);
         const marker = dayMarker(cell, date);
         if (marker) td.append(el("span", "ml-1.5 text-[11px] font-medium text-ink-muted", marker));
-        if (!ok) td.append(el("span", "ml-2 text-[11px] text-ink-muted", "off"));
+        if (!ok) td.append(el("span", "ml-2 text-[11px] text-ink-muted", ui.outsideHours));
         row.append(td);
       });
 
@@ -630,7 +725,7 @@ const hourLabel = (hour: number) =>
         chip.append(el("span", "", label));
         if (best.length === 0) {
           const available = cells.filter((cell) => inWorkingHours(cell, startHour, endHour)).length;
-          chip.append(el("span", "font-normal text-ink-muted", `· ${available} of ${participants.length} free`));
+          chip.append(el("span", "font-normal text-ink-muted", fmt(ui.freeOf, { free: available, total: participants.length })));
         }
         chip.title = participants
           .map((zone, index) => `${zoneName(zone)} ${formatClock(cells[index].hour, cells[index].minute, false)}`)
@@ -638,7 +733,7 @@ const hourLabel = (hour: number) =>
         bestEl.append(chip);
       });
       if (shown.length > list.length) {
-        bestEl.append(el("span", "self-center text-xs text-ink-muted", `+${shown.length - list.length} more`));
+        bestEl.append(el("span", "self-center text-xs text-ink-muted", fmt(ui.moreCount, { n: shown.length - list.length })));
       }
     }
 
@@ -647,22 +742,27 @@ const hourLabel = (hour: number) =>
     if (participants.length === 1) {
       setText(
         headlineEl,
-        `With one participant (${referenceName}), every hour from ${windowText} local time on ${dateText} is a valid meeting slot.`,
+        fmt(ui.headlineOne, { zone: referenceName, window: windowText, date: dateText }),
       );
     } else if (best.length > 0) {
       setText(
         headlineEl,
-        `${best.length} ${best.length === 1 ? "hour" : "hours"} on ${dateText} fall inside everyone's ${windowText} working window — shown in ${referenceName} time.`,
+        fmt(best.length === 1 ? ui.headlineBestOne : ui.headlineBestMany, {
+          n: best.length,
+          date: dateText,
+          window: windowText,
+          zone: referenceName,
+        }),
       );
     } else if (partial.length > 0) {
       setText(
         headlineEl,
-        `No hour on ${dateText} fits everyone's ${windowText} window. The closest overlaps below work for at least half of the group — try widening the window or changing the date.`,
+        fmt(ui.headlinePartial, { date: dateText, window: windowText }),
       );
     } else {
       setText(
         headlineEl,
-        `No hour on ${dateText} fits inside even half of the group's working hours. Try adding a wider day window or removing a far-away city.`,
+        fmt(ui.headlineNone, { date: dateText }),
       );
     }
 
@@ -674,7 +774,7 @@ const hourLabel = (hour: number) =>
     if (!dateInput || !startSelect || !endSelect) return;
     const date = parseISODate(dateInput.value);
     if (!date || participants.length === 0) {
-      showToast("Add a valid date and at least one participant first");
+      showToast(ui.needDateParticipant);
       return;
     }
     const referenceZone = participants[0];
@@ -684,19 +784,19 @@ const hourLabel = (hour: number) =>
       ? lastBest
       : bestSlotsForDate(date, referenceZone, startHour, endHour).map((entry) => ({ ...entry, date }));
     if (slots.length === 0) {
-      showToast("No shared working slot on this date — try widening the window");
+      showToast(ui.noSharedSlot);
       return;
     }
     const lines = [
-      "Hi all,",
+      ui.emailGreeting,
       "",
-      "Here are the times that fall inside everyone's working hours:",
+      ui.emailBody,
       ...slots.slice(0, 6).map((entry) => `• ${formatSlotSummary(entry.date, entry.slot, entry.cells, referenceZone)}`),
       "",
-      "Reply with the slot that works best for you.",
+      ui.emailSignoff,
     ];
     void copyText(lines.join("\n")).then((ok) => {
-      showToast(ok ? "Meeting times copied — paste into your email" : "Couldn't copy — select the highlighted times instead", ok ? "success" : "default");
+      showToast(ok ? ui.emailCopied : ui.emailCopyFail, ok ? "success" : "default");
     });
   }
 
@@ -704,7 +804,7 @@ const hourLabel = (hour: number) =>
     if (!dateInput || !startSelect || !endSelect) return;
     const date = parseISODate(dateInput.value);
     if (!date) {
-      showToast("Pick a valid meeting date first");
+      showToast(ui.pickDateFirst);
       return;
     }
     const referenceZone = participants[0];
@@ -723,7 +823,7 @@ const hourLabel = (hour: number) =>
         referenceZone,
       );
       if (resolved.status !== "valid") {
-        showToast("Couldn't create a calendar event for that date");
+        showToast(ui.icsFail);
         return;
       }
       start = resolved.date;
@@ -736,11 +836,11 @@ const hourLabel = (hour: number) =>
     const description = participants
       .map((zone, index) => `${zoneName(zone)}: ${formatClock(cells[index].hour, cells[index].minute, false)}`)
       .join("\n");
-    const title = `Meeting (${formatClock(hour, 0, false)} ${zoneName(referenceZone)})`;
+    const title = fmt(ui.icsTitle, { time: formatClock(hour, 0, false), zone: zoneName(referenceZone) });
     const content = downloadIcs(`${slugifyFilename(title, "chronova-meeting")}.ics`, [
       {
         title,
-        description: `Reference timezone: ${referenceZone}\n${description}`,
+        description: `${fmt(ui.icsDescription, { zone: referenceZone })}\n${description}`,
         start,
         end,
         rrule,
@@ -748,29 +848,31 @@ const hourLabel = (hour: number) =>
       },
     ]);
     if (content) {
-      const recurLabel = recur === "weekly" ? " (repeats weekly)" : recur === "biweekly" ? " (repeats every 2 weeks)" : "";
-      showToast(`Calendar file downloaded${recurLabel}`, "success");
+      showToast(
+        recur === "weekly" ? ui.icsDownloadedWeekly : recur === "biweekly" ? ui.icsDownloadedBiweekly : ui.icsDownloaded,
+        "success",
+      );
     }
   }
 
   function addParticipant(zone: string) {
     setError(null);
     if (!isValidTimeZone(zone)) {
-      setError("Choose a valid timezone to add.");
+      setError(ui.chooseZone);
       return;
     }
     if (participants.includes(zone)) {
-      setError(`${zoneName(zone)} is already in the planner.`);
+      setError(fmt(ui.alreadyAdded, { zone: zoneName(zone) }));
       return;
     }
     if (participants.length >= MAX_PARTICIPANTS) {
-      setError(`The planner supports up to ${MAX_PARTICIPANTS} participants. Remove one to add another.`);
+      setError(fmt(ui.maxParticipants, { n: MAX_PARTICIPANTS }));
       return;
     }
     const wasEmpty = participants.length === 0;
     participants = [...participants, zone];
     update();
-    announce(`${zoneName(zone)} added${wasEmpty ? " as the reference clock" : ""}`);
+    announce(fmt(wasEmpty ? ui.zoneAddedReference : ui.zoneAdded, { zone: zoneName(zone) }));
   }
 
   addBtn?.addEventListener("click", () => {
@@ -787,30 +889,30 @@ const hourLabel = (hour: number) =>
     if (extraDateInput) extraDateInput.value = "";
     setError(null);
     update();
-    announce("Meeting planner reset to defaults");
-    showToast("Meeting planner reset");
+    announce(ui.resetDefaults);
+    showToast(ui.resetDone);
   });
 
   extraAddBtn?.addEventListener("click", () => {
     const value = extraDateInput?.value ?? "";
     const date = parseISODate(value);
     if (!date) {
-      setError("Pick a valid date to compare.");
+      setError(ui.pickCompareDate);
       return;
     }
     if (value === dateInput?.value || extraDates.includes(value)) {
-      setError("That date is already in the comparison.");
+      setError(ui.dateAlreadyCompared);
       return;
     }
     if (extraDates.length >= 3) {
-      setError("You can compare up to three extra dates at once.");
+      setError(ui.maxExtraDates);
       return;
     }
     setError(null);
     extraDates = [...extraDates, value];
     if (extraDateInput) extraDateInput.value = "";
     update();
-    announce(`${value} added to date comparison`);
+    announce(fmt(ui.dateAdded, { date: value }));
   });
 
   copyEmailBtn?.addEventListener("click", copyForEmail);

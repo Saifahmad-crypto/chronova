@@ -1,6 +1,28 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "iso-8601-converter", {
+  inputLabel: "ISO 8601 date or date-time",
+  inputPlaceholder: "e.g. 2024-01-15T10:30:00Z",
+  nowBtn: "Now",
+  pickDateLabel: "Or pick a date (sets time to 00:00 UTC)",
+  utcTimeLabel: "UTC time",
+  isoResult: "ISO 8601 result",
+  emptyMsg: "Enter an ISO 8601 value or pick a date to convert it.",
+  normalizedUtc: "Normalized (UTC)",
+  copyIso: "Copy ISO",
+  localTime: "Local time",
+  datePartsUtc: "Date parts (UTC)",
+  unixSeconds: "Unix seconds",
+  dayOfWeekUtc: "Day of week (UTC)",
+  errParse: "Couldn't parse that as an ISO 8601 date or date-time.",
+  errShape: "Enter an ISO 8601 value that starts with YYYY-MM-DD.",
+  errInvalid: "That ISO 8601 value isn't valid.",
+});
 ---
 
 <ToolLayout
@@ -32,59 +54,60 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["date-to-timestamp", "timestamp-to-date", "unix-timestamp-converter"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
       <div>
-        <label for="iso-input" class="field-label">ISO 8601 date or date-time</label>
-        <input id="iso-input" type="text" class="input font-mono" placeholder="e.g. 2024-01-15T10:30:00Z" autocomplete="off" />
+        <label for="iso-input" class="field-label">{ui.inputLabel}</label>
+        <input id="iso-input" type="text" class="input font-mono" placeholder={ui.inputPlaceholder} autocomplete="off" />
       </div>
-      <button type="button" id="iso-now" class="btn-secondary">Now</button>
+      <button type="button" id="iso-now" class="btn-secondary">{ui.nowBtn}</button>
     </div>
     <div class="mt-4 grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="iso-date" class="field-label">Or pick a date (sets time to 00:00 UTC)</label>
+        <label for="iso-date" class="field-label">{ui.pickDateLabel}</label>
         <input id="iso-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <div>
-        <label for="iso-time" class="field-label">UTC time (optional)</label>
+        <label for="iso-time" class="field-label">{ui.utcTimeLabel} {ui.optional}</label>
         <input id="iso-time" type="time" class="input" />
       </div>
     </div>
     <p id="iso-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="ISO 8601 result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.isoResult}>
     <div id="iso-empty" class="result-box">
-      <p class="result-label">ISO 8601 result</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter an ISO 8601 value or pick a date to convert it.</p>
+      <p class="result-label">{ui.isoResult}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.emptyMsg}</p>
     </div>
     <div id="iso-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Normalized (UTC)</p>
+            <p class="result-label">{ui.normalizedUtc}</p>
             <p id="iso-out-iso" class="mt-1.5 break-all font-mono text-lg font-semibold text-ink sm:text-xl">--</p>
             <p id="iso-out-utc" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#iso-copy-summary" label="Copy ISO" />
+          <CopyButton target="#iso-copy-summary" label={ui.copyIso} />
         </div>
         <p id="iso-copy-summary" class="sr-only"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div class="result-stat">
-          <dt class="result-label">Local time</dt>
+          <dt class="result-label">{ui.localTime}</dt>
           <dd id="iso-out-local" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Date parts (UTC)</dt>
+          <dt class="result-label">{ui.datePartsUtc}</dt>
           <dd id="iso-out-parts" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Unix seconds</dt>
+          <dt class="result-label">{ui.unixSeconds}</dt>
           <dd id="iso-out-seconds" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Day of week (UTC)</dt>
+          <dt class="result-label">{ui.dayOfWeekUtc}</dt>
           <dd id="iso-out-weekday" class="mt-1 text-sm font-medium text-ink"></dd>
         </div>
       </dl>
@@ -93,8 +116,10 @@ import CopyButton from "@/components/CopyButton.astro";
 </ToolLayout>
 
 <script>
-  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+  import { byId, getToolUi, localISODate, setInvalid, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const isoInput = byId<HTMLInputElement>("iso-input");
   const dateInput = byId<HTMLInputElement>("iso-date");
   const timeInput = byId<HTMLInputElement>("iso-time");
@@ -103,7 +128,11 @@ import CopyButton from "@/components/CopyButton.astro";
   const empty = byId("iso-empty");
   const valid = byId("iso-valid");
 
-  const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const WEEKDAYS = Array.from({ length: 7 }, (_, index) =>
+    new Intl.DateTimeFormat(siteLocaleTag(), { weekday: "long", timeZone: "UTC" }).format(
+      new Date(Date.UTC(2024, 0, 7 + index)),
+    ),
+  );
   const pad = (n: number) => String(n).padStart(2, "0");
 
   function setError(message: string | null) {
@@ -119,7 +148,7 @@ import CopyButton from "@/components/CopyButton.astro";
 
   function renderInstant(instant: Date) {
     if (!Number.isFinite(instant.getTime())) {
-      setError("Couldn't parse that as an ISO 8601 date or date-time.");
+      setError(ui.errParse);
       showEmpty();
       return;
     }
@@ -148,14 +177,14 @@ import CopyButton from "@/components/CopyButton.astro";
     // Require an ISO-like shape to avoid the browser's overly lenient parsing.
     if (!/^\d{4}-\d{2}-\d{2}/.test(raw)) {
       setInvalid(isoInput, true);
-      setError("Enter an ISO 8601 value that starts with YYYY-MM-DD.");
+      setError(ui.errShape);
       showEmpty();
       return;
     }
     const instant = new Date(raw);
     if (!Number.isFinite(instant.getTime())) {
       setInvalid(isoInput, true);
-      setError("That ISO 8601 value isn't valid.");
+      setError(ui.errInvalid);
       showEmpty();
       return;
     }

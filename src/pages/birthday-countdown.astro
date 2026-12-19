@@ -1,5 +1,27 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "birthday-countdown", {
+  nameOptional: "Name (optional)",
+  namePlaceholder: "e.g. Alex",
+  birthDate: "Birth date",
+  addBirthday: "Add birthday",
+  countdownsAria: "Birthday countdowns",
+  birthdayCountdown: "Birthday countdown",
+  noBirthdays: "No saved birthdays yet — add one above.",
+  todayCelebration: "Today! 🎉",
+  remaining: "{d}d {h}h {m}m {s}s",
+  defaultName: "Birthday",
+  meta: "Next: {date}, {year}{turning}{weeks}",
+  turning: " · turning {n}",
+  weeksOne: " · in about {n} week",
+  weeksMany: " · in about {n} weeks",
+  deleteBtn: "Delete",
+  pickBirthDate: "Pick a valid birth date.",
+});
 ---
 
 <ToolLayout
@@ -29,33 +51,36 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["age-calculator", "event-countdown", "anniversary-countdown"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
       <div>
-        <label for="bc-name" class="field-label">Name (optional)</label>
-        <input id="bc-name" type="text" class="input" placeholder="e.g. Alex" maxlength="60" />
+        <label for="bc-name" class="field-label">{ui.nameOptional}</label>
+        <input id="bc-name" type="text" class="input" placeholder={ui.namePlaceholder} maxlength="60" />
       </div>
       <div>
-        <label for="bc-date" class="field-label">Birth date</label>
+        <label for="bc-date" class="field-label">{ui.birthDate}</label>
         <input id="bc-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
-      <button type="button" id="bc-add" class="btn-primary">Add birthday</button>
+      <button type="button" id="bc-add" class="btn-primary">{ui.addBirthday}</button>
     </div>
     <p id="bc-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Birthday countdowns">
+  <section class="mt-5" aria-live="polite" aria-label={ui.countdownsAria}>
     <div id="bc-list" class="grid gap-3"></div>
     <div id="bc-empty" class="result-box">
-      <p class="result-label">Birthday countdown</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">No saved birthdays yet — add one above.</p>
+      <p class="result-label">{ui.birthdayCountdown}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.noBirthdays}</p>
     </div>
   </section>
 </ToolLayout>
 
 <script>
   import { compareDates, daysInMonth, formatCivilDate, parseISODate, type DateParts } from "../lib/date-math";
-  import { byId, el, splitDuration } from "../lib/tool-ui";
+  import { byId, el, fmt, getToolUi, splitDuration } from "../lib/tool-ui";
+
+  const ui = getToolUi();
 
   type SavedBirthday = { id: string; name: string; year: number; month: number; day: number };
   const KEY = "chronova-birthdays";
@@ -115,9 +140,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
   }
 
   function formatRemaining(ms: number): string {
-    if (ms <= 0) return "Today! 🎉";
+    if (ms <= 0) return ui.todayCelebration;
     const { days, hours, minutes, seconds } = splitDuration(ms);
-    return `${days}d ${hours}h ${minutes}m ${seconds}s`;
+    return fmt(ui.remaining, { d: days, h: hours, m: minutes, s: seconds });
   }
 
   function tick() {
@@ -139,11 +164,12 @@ import ToolLayout from "@/components/ToolLayout.astro";
       const card = el("div", "rounded-card border border-line bg-surface p-4");
       const top = el("div", "flex flex-wrap items-start justify-between gap-2");
       const left = el("div", "min-w-0");
-      left.append(el("p", "text-sm font-semibold text-ink", item.name || "Birthday"));
+      left.append(el("p", "text-sm font-semibold text-ink", item.name || ui.defaultName));
       const dateLabel = formatCivilDate(next, { weekday: "long", day: "numeric", month: "long" });
-      const age = item.year ? ` · turning ${next.year - item.year}` : "";
-      left.append(el("p", "text-xs text-ink-muted", `Next: ${dateLabel}, ${next.year}${age}${weeks > 0 ? ` · in about ${weeks} week${weeks === 1 ? "" : "s"}` : ""}`));
-      const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Delete");
+      const age = item.year ? fmt(ui.turning, { n: next.year - item.year }) : "";
+      const weeksText = weeks > 0 ? fmt(weeks === 1 ? ui.weeksOne : ui.weeksMany, { n: weeks }) : "";
+      left.append(el("p", "text-xs text-ink-muted", fmt(ui.meta, { date: dateLabel, year: next.year, turning: age, weeks: weeksText })));
+      const remove = el("button", "btn-ghost px-2 py-1 text-xs", ui.deleteBtn);
       remove.addEventListener("click", () => {
         birthdays = birthdays.filter((entry) => entry.id !== item.id);
         save();
@@ -164,7 +190,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (!dateInput) return;
     const parts = parseISODate(dateInput.value);
     if (!parts) {
-      setError("Pick a valid birth date.");
+      setError(ui.pickBirthDate);
       dateInput.focus();
       return;
     }

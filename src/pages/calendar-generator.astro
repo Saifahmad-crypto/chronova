@@ -1,5 +1,24 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath, localeTag } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const months = Array.from({ length: 12 }, (_, index) =>
+  new Intl.DateTimeFormat(localeTag[locale], { month: "long" }).format(new Date(Date.UTC(2001, index, 1))),
+);
+
+const ui = useToolUi(locale, "calendar-generator", {
+  monthLabel: "Month",
+  yearLabel: "Year",
+  weekStartLabel: "Week starts on",
+  monday: "Monday",
+  sunday: "Sunday",
+  showWeekNumbers: "Show week numbers",
+  printPdf: "Print / Save as PDF",
+  generatedRegion: "Generated calendar",
+  yearRange: "Enter a whole year between {min} and {max}.",
+});
 ---
 
 <ToolLayout
@@ -31,59 +50,50 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["printable-calendar", "yearly-calendar", "monthly-calendar"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel print:hidden">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <div>
-        <label for="cg-month" class="field-label">Month</label>
+        <label for="cg-month" class="field-label">{ui.monthLabel}</label>
         <select id="cg-month" class="input">
-          <option value="1">January</option>
-          <option value="2">February</option>
-          <option value="3">March</option>
-          <option value="4">April</option>
-          <option value="5">May</option>
-          <option value="6">June</option>
-          <option value="7">July</option>
-          <option value="8">August</option>
-          <option value="9">September</option>
-          <option value="10">October</option>
-          <option value="11">November</option>
-          <option value="12">December</option>
+          {months.map((name, index) => <option value={index + 1}>{name}</option>)}
         </select>
       </div>
       <div>
-        <label for="cg-year" class="field-label">Year</label>
+        <label for="cg-year" class="field-label">{ui.yearLabel}</label>
         <input id="cg-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" />
       </div>
       <div>
-        <label for="cg-weekstart" class="field-label">Week starts on</label>
+        <label for="cg-weekstart" class="field-label">{ui.weekStartLabel}</label>
         <select id="cg-weekstart" class="input">
-          <option value="1">Monday</option>
-          <option value="0">Sunday</option>
+          <option value="1">{ui.monday}</option>
+          <option value="0">{ui.sunday}</option>
         </select>
       </div>
       <div class="flex items-end">
         <label class="flex cursor-pointer items-center gap-2 text-sm font-medium text-ink">
           <input id="cg-weeknumbers" type="checkbox" class="size-4 accent-accent" checked />
-          Show week numbers
+          {ui.showWeekNumbers}
         </label>
       </div>
     </div>
     <div class="mt-4 flex flex-wrap gap-2">
-      <button type="button" id="cg-print" class="btn-primary">Print / Save as PDF</button>
+      <button type="button" id="cg-print" class="btn-primary">{ui.printPdf}</button>
     </div>
     <p id="cg-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Generated calendar">
+  <section class="mt-5" aria-live="polite" aria-label={ui.generatedRegion}>
     <div id="cg-output" class="mx-auto max-w-xl"></div>
   </section>
 </ToolLayout>
 
 <script>
   import { buildMonthCalendar, localToday } from "../lib/calendar-grid";
-  import { byId, readInteger, setInvalid } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, readInteger, setInvalid } from "../lib/tool-ui";
   import { weekStartsOnPref } from "../lib/prefs";
 
+  const ui = getToolUi();
   const monthSelect = byId<HTMLSelectElement>("cg-month");
   const yearInput = byId<HTMLInputElement>("cg-year");
   const weekStartSelect = byId<HTMLSelectElement>("cg-weekstart");
@@ -106,7 +116,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const year = readInteger(yearInput);
     if (year === null || year < 1 || year > 9999) {
       setInvalid(yearInput, true);
-      setError(yearInput.value.trim() === "" ? null : "Enter a whole year between 1 and 9999.");
+      setError(yearInput.value.trim() === "" ? null : fmt(ui.yearRange, { min: "1", max: "9999" }));
       output.replaceChildren();
       return;
     }

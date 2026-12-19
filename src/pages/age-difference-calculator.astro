@@ -1,6 +1,40 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "age-difference-calculator", {
+  firstDob: "First date of birth",
+  secondDob: "Second date of birth",
+  ageDifference: "Age difference",
+  emptyText: "Choose two valid dates of birth to see the age gap.",
+  emptyTextShort: "Choose two valid dates of birth.",
+  invalidDates: "Enter both dates as valid calendar dates.",
+  gapError: "Could not calculate the gap between those dates.",
+  totalDaysLabel: "Total days",
+  weeksDaysLabel: "Total weeks + days",
+  totalHoursLabel: "Total hours",
+  totalMinutesLabel: "Total minutes",
+  noteSame: "Both dates are the same day — the age gap is zero.",
+  noteRange: "{from} → {to} (earlier date first).",
+  dayOne: "{n} day",
+  dayMany: "{n} days",
+  weekOne: "{n} week",
+  weekMany: "{n} weeks",
+  monthOne: "{n} month",
+  monthMany: "{n} months",
+  yearOne: "{n} year",
+  yearMany: "{n} years",
+  hourOne: "{n} hour",
+  hourMany: "{n} hours",
+  minuteOne: "{n} minute",
+  minuteMany: "{n} minutes",
+  weeksOnly: "{weeks} weeks",
+  weeksDays: "{weeks} weeks, {days}",
+  summary: "Age difference between {from} and {to}: {main} ({days}, {hours}).",
+});
 ---
 
 <ToolLayout
@@ -37,54 +71,55 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["age-calculator", "date-duration-calculator", "days-between-dates"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="ad-a" class="field-label">First date of birth</label>
+        <label for="ad-a" class="field-label">{ui.firstDob}</label>
         <input id="ad-a" type="date" class="input" min="0001-01-01" max="9999-12-31" value="1990-01-01" />
       </div>
       <div>
-        <label for="ad-b" class="field-label">Second date of birth</label>
+        <label for="ad-b" class="field-label">{ui.secondDob}</label>
         <input id="ad-b" type="date" class="input" min="0001-01-01" max="9999-12-31" value="1995-06-15" />
       </div>
     </div>
     <p id="ad-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Age difference result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.ageDifference}>
     <div id="ad-empty" class="result-box" hidden>
-      <p class="result-label">Age difference</p>
+      <p class="result-label">{ui.ageDifference}</p>
       <p id="ad-empty-text" class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Choose two valid dates of birth to see the age gap.
+        {ui.emptyText}
       </p>
     </div>
     <div id="ad-valid">
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Age difference</p>
+            <p class="result-label">{ui.ageDifference}</p>
             <p id="ad-main" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-3xl">—</p>
             <p id="ad-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#ad-copy-summary" label="Copy summary" />
+          <CopyButton target="#ad-copy-summary" label={ui.copySummary} />
         </div>
         <p id="ad-copy-summary" class="sr-only"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div class="result-stat">
-          <dt class="result-label">Total days</dt>
+          <dt class="result-label">{ui.totalDaysLabel}</dt>
           <dd id="ad-total-days" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Total weeks + days</dt>
+          <dt class="result-label">{ui.weeksDaysLabel}</dt>
           <dd id="ad-weeks" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Total hours</dt>
+          <dt class="result-label">{ui.totalHoursLabel}</dt>
           <dd id="ad-hours" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Total minutes</dt>
+          <dt class="result-label">{ui.totalMinutesLabel}</dt>
           <dd id="ad-minutes" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
       </dl>
@@ -101,8 +136,9 @@ import CopyButton from "@/components/CopyButton.astro";
     parseISODate,
     type DateParts,
   } from "../lib/date-math";
-  import { byId } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const aInput = byId<HTMLInputElement>("ad-a");
   const bInput = byId<HTMLInputElement>("ad-b");
   const errorEl = byId("ad-error");
@@ -133,8 +169,9 @@ import CopyButton from "@/components/CopyButton.astro";
     return formatCivilDate(parts, { month: "long", day: "numeric", year: "numeric" });
   }
 
-  function plural(value: number, unit: string): string {
-    return `${value.toLocaleString("en-US")} ${unit}${value === 1 ? "" : "s"}`;
+  function plural(value: number, unit: "day" | "week" | "month" | "year" | "hour" | "minute"): string {
+    const key = unit === "day" ? ["dayOne", "dayMany"] : unit === "week" ? ["weekOne", "weekMany"] : unit === "month" ? ["monthOne", "monthMany"] : unit === "year" ? ["yearOne", "yearMany"] : unit === "hour" ? ["hourOne", "hourMany"] : ["minuteOne", "minuteMany"];
+    return fmt(value === 1 ? ui[key[0]] : ui[key[1]], { n: value.toLocaleString("en-US") });
   }
 
   function compute(): void {
@@ -142,8 +179,8 @@ import CopyButton from "@/components/CopyButton.astro";
     const a = parseISODate(aInput?.value ?? "");
     const b = parseISODate(bInput?.value ?? "");
     if (!a || !b) {
-      showEmpty("Choose two valid dates of birth.");
-      setError("Enter both dates as valid calendar dates.");
+      showEmpty(ui.emptyTextShort);
+      setError(ui.invalidDates);
       return;
     }
     const swapped = compareDates(a, b) > 0;
@@ -152,7 +189,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const span = calendarSpan(earlier, later);
     const totalDays = diffDays(earlier, later);
     if (!span) {
-      showEmpty("Could not calculate the gap between those dates.");
+      showEmpty(ui.gapError);
       return;
     }
 
@@ -168,8 +205,8 @@ import CopyButton from "@/components/CopyButton.astro";
     if (noteEl) {
       noteEl.textContent =
         totalDays === 0
-          ? "Both dates are the same day — the age gap is zero."
-          : `${longDate(earlier)} → ${longDate(later)} (earlier date first).`;
+          ? ui.noteSame
+          : fmt(ui.noteRange, { from: longDate(earlier), to: longDate(later) });
     }
     const weeks = Math.floor(totalDays / 7);
     const remDays = totalDays % 7;
@@ -177,13 +214,21 @@ import CopyButton from "@/components/CopyButton.astro";
     if (weeksEl) {
       weeksEl.textContent =
         weeks > 0
-          ? `${weeks.toLocaleString("en-US")} week${weeks === 1 ? "" : "s"}${remDays ? `, ${remDays} day${remDays === 1 ? "" : "s"}` : ""}`
+          ? remDays
+            ? fmt(ui.weeksDays, { weeks: weeks.toLocaleString("en-US"), days: plural(remDays, "day") })
+            : fmt(ui.weeksOnly, { weeks: weeks.toLocaleString("en-US") })
           : plural(remDays, "day");
     }
     if (hoursEl) hoursEl.textContent = plural(totalDays * 24, "hour");
     if (minutesEl) minutesEl.textContent = plural(totalDays * 1440, "minute");
     if (copySummary) {
-      copySummary.textContent = `Age difference between ${longDate(earlier)} and ${longDate(later)}: ${mainText} (${plural(totalDays, "day")}, ${plural(totalDays * 24, "hour")}).`;
+      copySummary.textContent = fmt(ui.summary, {
+        from: longDate(earlier),
+        to: longDate(later),
+        main: mainText,
+        days: plural(totalDays, "day"),
+        hours: plural(totalDays * 24, "hour"),
+      });
     }
   }
 

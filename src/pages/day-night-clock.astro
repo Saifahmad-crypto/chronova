@@ -1,5 +1,16 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "day-night-clock", {
+  chooseCities: "Choose cities",
+  clocksAria: "City clocks",
+  selectOne: "Select at least one city to see its time.",
+  dayBadge: "☀ Day",
+  nightBadge: "☾ Night",
+});
 ---
 
 <ToolLayout
@@ -31,12 +42,13 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["world-clock", "world-time-comparison", "meeting-planner"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
-    <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Choose cities</h2>
+    <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">{ui.chooseCities}</h2>
     <div id="dnc-picker" class="mt-3 flex flex-wrap gap-2"></div>
   </div>
 
-  <section class="mt-5" aria-live="off" aria-label="City clocks">
+  <section class="mt-5" aria-live="off" aria-label={ui.clocksAria}>
     <div id="dnc-grid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
   </section>
 </ToolLayout>
@@ -44,8 +56,10 @@ import ToolLayout from "@/components/ToolLayout.astro";
 <script>
   import { cities } from "../lib/cities";
   import { formatInZone, formatOffsetLabel, getOffsetMinutes, getZonedParts } from "../lib/timezone";
-  import { byId, el } from "../lib/tool-ui";
+  import { byId, el, getToolUi } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
 
+  const ui = getToolUi();
   const PICKER_IDS = [
     "new-york", "los-angeles", "london", "paris", "dubai", "delhi",
     "singapore", "tokyo", "sydney", "sao-paulo", "cairo", "moscow",
@@ -82,7 +96,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     grid.replaceChildren();
     const chosen = pickerCities.filter((city) => selected.has(city.id));
     if (chosen.length === 0) {
-      grid.append(el("p", "text-sm text-ink-secondary", "Select at least one city to see its time."));
+      grid.append(el("p", "text-sm text-ink-secondary", ui.selectOne));
       return;
     }
     for (const city of chosen) {
@@ -91,14 +105,14 @@ import ToolLayout from "@/components/ToolLayout.astro";
       const card = el("div", "rounded-card border border-line bg-surface p-4");
       const top = el("div", "flex items-center justify-between gap-2");
       top.append(el("p", "text-sm font-semibold text-ink", city.city));
-      top.append(el("span", isDay ? "badge-accent" : "badge", isDay ? "☀ Day" : "☾ Night"));
+      top.append(el("span", isDay ? "badge-accent" : "badge", isDay ? ui.dayBadge : ui.nightBadge));
       const time = el("p", "mt-2 text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums");
       const pad = (n: number) => String(n).padStart(2, "0");
       time.textContent = `${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`;
       const date = el(
         "p",
         "mt-1 text-xs text-ink-muted",
-        formatInZone(now, city.timeZone, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
+        formatInZone(now, city.timeZone, { weekday: "short", day: "numeric", month: "short", year: "numeric" }, siteLocaleTag()),
       );
       const offset = el("p", "mt-2 text-[11px] text-ink-muted tabular-nums", `${city.country} · ${formatOffsetLabel(getOffsetMinutes(now, city.timeZone))}`);
       card.append(top, time, date, offset);

@@ -1,6 +1,31 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "dst-checker", {
+  timezoneLabel: "Timezone",
+  yearLabel: "Year",
+  resultAria: "DST result",
+  dstTitle: "Daylight saving time",
+  transitionsIn: "Transitions in",
+  errorYear: "Enter a year between {min} and {max}.",
+  observes: "{zone} observes daylight saving time in {year}",
+  noObserve: "{zone} does not observe daylight saving time in {year}",
+  clocksChangeOne: "Clocks change {n} time in {year}.",
+  clocksChangeMany: "Clocks change {n} times in {year}.",
+  nowOn: "Right now the zone is on {offset} ({phase}).",
+  dstPhase: "daylight saving time",
+  stdPhase: "standard time",
+  standardOffset: "Standard offset: {offset}.",
+  offsetConstant: "The offset stays constant at {offset} for the whole year.",
+  offsetConstantNow: "The offset stays constant at {offset} for the whole year and right now.",
+  noChanges: "No offset changes detected in this year.",
+  springForward: "{from} → {to} (+1 hour, spring forward)",
+  fallBack: "{from} → {to} (-1 hour, fall back)",
+});
 ---
 
 <ToolLayout
@@ -32,29 +57,30 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
   ]}
   related={["utc-offset-finder", "timezone-search", "utc-converter"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="dst-zone" class="field-label">Timezone</label>
+        <label for="dst-zone" class="field-label">{ui.timezoneLabel}</label>
         <ZoneSelect id="dst-zone" selected="America/New_York" />
       </div>
       <div>
-        <label for="dst-year" class="field-label">Year</label>
+        <label for="dst-year" class="field-label">{ui.yearLabel}</label>
         <input id="dst-year" type="number" class="input" min="1970" max="9999" step="1" inputmode="numeric" />
       </div>
     </div>
     <p id="dst-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="DST result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="dst-valid">
       <div class="result-box">
-        <p class="result-label">Daylight saving time</p>
+        <p class="result-label">{ui.dstTitle}</p>
         <p id="dst-out-title" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">--</p>
         <p id="dst-out-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
       </div>
       <div class="panel mt-4">
-        <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Transitions in <span id="dst-out-year"></span></h2>
+        <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">{ui.transitionsIn} <span id="dst-out-year"></span></h2>
         <ul id="dst-out-list" class="mt-3 space-y-2"></ul>
       </div>
     </div>
@@ -64,8 +90,9 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
 <script>
   import { formatCivilDate, parseISODate } from "../lib/date-math";
   import { formatOffsetLabel, formatZoneLabel, getOffsetMinutes, getLocalTimeZone } from "../lib/timezone";
-  import { byId, el, readInteger, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+  import { byId, el, fmt, getToolUi, readInteger, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const zoneSelect = byId<HTMLSelectElement>("dst-zone");
   const yearInput = byId<HTMLInputElement>("dst-year");
   const errorEl = byId("dst-error");
@@ -102,7 +129,7 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     const year = readInteger(yearInput);
     if (year === null || year < 1970 || year > 9999) {
       setInvalid(yearInput, true);
-      setError("Enter a year between 1970 and 9999.");
+      setError(fmt(ui.errorYear, { min: 1970, max: 9999 }));
       return;
     }
     const zone = zoneSelect.value || "UTC";
@@ -119,21 +146,30 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
     setText(
       byId("dst-out-title"),
       observes
-        ? `${formatZoneLabel(zone)} observes daylight saving time in ${year}`
-        : `${formatZoneLabel(zone)} does not observe daylight saving time in ${year}`,
+        ? fmt(ui.observes, { zone: formatZoneLabel(zone), year })
+        : fmt(ui.noObserve, { zone: formatZoneLabel(zone), year }),
     );
     setText(
       byId("dst-out-lead"),
       observes
-        ? `Clocks change ${transitions.length} time${transitions.length === 1 ? "" : "s"} in ${year}. ${year === currentYear ? `Right now the zone is on ${formatOffsetLabel(currentOffset)} (${isDstNow ? "daylight saving time" : "standard time"}).` : `Standard offset: ${formatOffsetLabel(standardOffset)}.`}`
-        : `The offset stays constant at ${formatOffsetLabel(currentOffset)} for the whole year${year === currentYear ? " and right now" : ""}.`,
+        ? `${transitions.length === 1 ? fmt(ui.clocksChangeOne, { n: transitions.length, year }) : fmt(ui.clocksChangeMany, { n: transitions.length, year })} ${
+            year === currentYear
+              ? fmt(ui.nowOn, {
+                  offset: formatOffsetLabel(currentOffset),
+                  phase: isDstNow ? ui.dstPhase : ui.stdPhase,
+                })
+              : fmt(ui.standardOffset, { offset: formatOffsetLabel(standardOffset) })
+          }`
+        : year === currentYear
+          ? fmt(ui.offsetConstantNow, { offset: formatOffsetLabel(currentOffset) })
+          : fmt(ui.offsetConstant, { offset: formatOffsetLabel(currentOffset) }),
     );
     setText(byId("dst-out-year"), String(year));
 
     if (listEl) {
       listEl.replaceChildren();
       if (transitions.length === 0) {
-        listEl.append(el("li", "text-sm text-ink-secondary", "No offset changes detected in this year."));
+        listEl.append(el("li", "text-sm text-ink-secondary", ui.noChanges));
       } else {
         for (const transition of transitions) {
           const parts = parseISODate(transition.iso);
@@ -146,7 +182,15 @@ import ZoneSelect from "@/components/ZoneSelect.astro";
             el(
               "span",
               "text-xs font-medium text-ink-secondary tabular-nums",
-              `${formatOffsetLabel(transition.fromOffset)} → ${formatOffsetLabel(transition.toOffset)} (${transition.toOffset > transition.fromOffset ? "+1 hour, spring forward" : "-1 hour, fall back"})`,
+              transition.toOffset > transition.fromOffset
+                ? fmt(ui.springForward, {
+                    from: formatOffsetLabel(transition.fromOffset),
+                    to: formatOffsetLabel(transition.toOffset),
+                  })
+                : fmt(ui.fallBack, {
+                    from: formatOffsetLabel(transition.fromOffset),
+                    to: formatOffsetLabel(transition.toOffset),
+                  }),
             ),
           );
           listEl.append(item);

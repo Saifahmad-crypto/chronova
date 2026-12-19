@@ -1,5 +1,30 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "year-progress", {
+  yearLabel: "Year",
+  yearExample: "e.g. 2026",
+  thisYear: "This year",
+  yearProgress: "Year progress",
+  emptyText: "Enter a year to see its progress.",
+  progressThroughYear: "Progress through the year",
+  totalDaysLabel: "Total days",
+  elapsedLabel: "Elapsed days",
+  remainingLabel: "Remaining days",
+  leapLabel: "Leap year?",
+  invalidYear: "Enter a whole year between 1 and 9999.",
+  leadCurrentOne: "Day {elapsed} of {total} in {year} — {remaining} day left.",
+  leadCurrentMany: "Day {elapsed} of {total} in {year} — {remaining} days left.",
+  leadPast: "{year} is complete — all {total} days have elapsed.",
+  leadFuture: "{year} hasn't started yet — all {total} days remain.",
+  daysOne: "{n} day",
+  daysMany: "{n} days",
+  leapYes: "Yes",
+  leapNo: "No",
+});
 ---
 
 <ToolLayout
@@ -30,25 +55,26 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["yearly-progress", "day-of-week", "date-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
       <div>
-        <label for="yp-year" class="field-label">Year</label>
-        <input id="yp-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder="e.g. 2026" />
+        <label for="yp-year" class="field-label">{ui.yearLabel}</label>
+        <input id="yp-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder={ui.yearExample} />
       </div>
-      <button type="button" id="yp-this" class="btn-secondary">This year</button>
+      <button type="button" id="yp-this" class="btn-secondary">{ui.thisYear}</button>
     </div>
     <p id="yp-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.result}>
     <div id="yp-empty" class="result-box">
-      <p class="result-label">Year progress</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a year to see its progress.</p>
+      <p class="result-label">{ui.yearProgress}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.emptyText}</p>
     </div>
     <div id="yp-valid" hidden>
       <div class="result-box">
-        <p class="result-label">Progress through the year</p>
+        <p class="result-label">{ui.progressThroughYear}</p>
         <p id="yp-out-pct" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl">--</p>
         <div class="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-line" role="presentation">
           <div id="yp-bar" class="h-full rounded-full bg-accent transition-[width] duration-300" style="width: 0%"></div>
@@ -57,19 +83,19 @@ import ToolLayout from "@/components/ToolLayout.astro";
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div class="result-stat">
-          <dt class="result-label">Total days</dt>
+          <dt class="result-label">{ui.totalDaysLabel}</dt>
           <dd id="yp-out-total" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Elapsed days</dt>
+          <dt class="result-label">{ui.elapsedLabel}</dt>
           <dd id="yp-out-elapsed" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Remaining days</dt>
+          <dt class="result-label">{ui.remainingLabel}</dt>
           <dd id="yp-out-remaining" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Leap year?</dt>
+          <dt class="result-label">{ui.leapLabel}</dt>
           <dd id="yp-out-leap" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -79,8 +105,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
 <script>
   import { dayOfYear, daysInYear, isLeapYear } from "../lib/date-math";
-  import { byId, readInteger, setInvalid, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, readInteger, setInvalid, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const yearInput = byId<HTMLInputElement>("yp-year");
   const thisBtn = byId<HTMLButtonElement>("yp-this");
   const errorEl = byId("yp-error");
@@ -105,7 +132,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const year = readInteger(yearInput);
     if (year === null || year < 1 || year > 9999) {
       setInvalid(yearInput, true);
-      setError("Enter a whole year between 1 and 9999.");
+      setError(ui.invalidYear);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -141,15 +168,15 @@ import ToolLayout from "@/components/ToolLayout.astro";
     setText(
       byId("yp-out-lead"),
       year === currentYear
-        ? `Day ${elapsed} of ${total} in ${year} — ${remaining} day${remaining === 1 ? "" : "s"} left.`
+        ? fmt(remaining === 1 ? ui.leadCurrentOne : ui.leadCurrentMany, { elapsed, total, year, remaining })
         : year < currentYear
-          ? `${year} is complete — all ${total} days have elapsed.`
-          : `${year} hasn't started yet — all ${total} days remain.`,
+          ? fmt(ui.leadPast, { year, total })
+          : fmt(ui.leadFuture, { year, total }),
     );
-    setText(byId("yp-out-total"), `${total} days`);
-    setText(byId("yp-out-elapsed"), `${elapsed} days`);
-    setText(byId("yp-out-remaining"), `${remaining} days`);
-    setText(byId("yp-out-leap"), isLeapYear(year) ? "Yes" : "No");
+    setText(byId("yp-out-total"), fmt(total === 1 ? ui.daysOne : ui.daysMany, { n: total }));
+    setText(byId("yp-out-elapsed"), fmt(elapsed === 1 ? ui.daysOne : ui.daysMany, { n: elapsed }));
+    setText(byId("yp-out-remaining"), fmt(remaining === 1 ? ui.daysOne : ui.daysMany, { n: remaining }));
+    setText(byId("yp-out-leap"), isLeapYear(year) ? ui.leapYes : ui.leapNo);
 
     if (empty) empty.hidden = true;
     if (valid) valid.hidden = false;

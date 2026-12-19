@@ -1,16 +1,51 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import { t } from "@/i18n/strings";
-import { localeFromPath } from "@/i18n/config";
+import { localeFromPath, localeTag } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
 
 const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "weekly-planner", {
+  day: "Day",
+  blockTitle: "Block title",
+  addBlock: "Add block",
+  weekTotal: "Week total:",
+  countZero: "0 blocks",
+  exportCsv: "Export CSV",
+  clearWeek: "Clear week",
+  planned: "{time} planned",
+  noneDash: "—",
+  noBlocks: "No blocks yet",
+  timeLine: "{start}–{end} · {m}m{overlap}",
+  overlapSuffix: " · overlap!",
+  removeAria: "Remove {title} from {day}",
+  blockRemoved: "Block removed",
+  weekTotalLong: "{h}h {m}m",
+  weekTotalShort: "{m}m",
+  blocksOne: "{n} block",
+  blocksMany: "{n} blocks",
+  giveTitle: "Give the block a title.",
+  invalidTimes: "Enter valid start and end times.",
+  endAfterStart: "End time must be after start time.",
+  blockAdded: "Block added",
+  addedTo: "{title} added to {day}",
+  nothingExport: "Nothing to export yet",
+  csvTitle: "Title",
+  exported: "Exported {filename}",
+  weekCleared: "Week cleared",
+  weekRestored: "Week restored",
+});
+
+// Sunday-first weekday names in the page language (2024-01-07 was a Sunday).
+const weekdayLong = (offset: number) =>
+  new Intl.DateTimeFormat(localeTag[locale], { weekday: "long" }).format(new Date(Date.UTC(2024, 0, 7 + offset, 12)));
 ---
 
 <ToolLayout
   slug="weekly-planner"
-  seoTitle="Weekly Planner â€” Time Blocks Across All 7 Days"
+  seoTitle="Weekly Planner — Time Blocks Across All 7 Days"
   seoDescription="Plan your week in time blocks: add blocks to any day, see per-day totals, catch overlaps instantly and export the plan as CSV. Saved locally."
-  intro="Lay out your whole week in time blocks â€” deep work, meetings, workouts, chores. Each day gets its own list with a planned total, overlaps are flagged the moment you create them, and everything persists in your browser."
+  intro="Lay out your whole week in time blocks — deep work, meetings, workouts, chores. Each day gets its own list with a planned total, overlaps are flagged the moment you create them, and everything persists in your browser."
   howTo={[
     "Add a block: pick the day, title, start and end time.",
     "Watch each day's planned total and overlap warnings update live.",
@@ -19,7 +54,7 @@ const locale = localeFromPath(Astro.url.pathname);
   faqs={[
     {
       question: "How are overlaps handled?",
-      answer: "Blocks on the same day that share any minutes are highlighted in red â€” the planner never silently lets double-booking slide.",
+      answer: "Blocks on the same day that share any minutes are highlighted in red — the planner never silently lets double-booking slide.",
     },
     {
       question: "Where is my week saved?",
@@ -27,51 +62,52 @@ const locale = localeFromPath(Astro.url.pathname);
     },
     {
       question: "Can I plan a work week only?",
-      answer: "Yes â€” just add blocks Monday to Friday and ignore the weekend columns; totals only count days you've used.",
+      answer: "Yes — just add blocks Monday to Friday and ignore the weekend columns; totals only count days you've used.",
     },
   ]}
   related={["daily-planner", "timesheet-calculator", "shift-planner"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
       <div class="lg:col-span-1">
-        <label for="wp-day" class="field-label">Day</label>
+        <label for="wp-day" class="field-label">{ui.day}</label>
         <select id="wp-day" class="input">
-          <option value="1">Monday</option>
-          <option value="2">Tuesday</option>
-          <option value="3">Wednesday</option>
-          <option value="4">Thursday</option>
-          <option value="5">Friday</option>
-          <option value="6">Saturday</option>
-          <option value="0">Sunday</option>
+          <option value="1">{weekdayLong(1)}</option>
+          <option value="2">{weekdayLong(2)}</option>
+          <option value="3">{weekdayLong(3)}</option>
+          <option value="4">{weekdayLong(4)}</option>
+          <option value="5">{weekdayLong(5)}</option>
+          <option value="6">{weekdayLong(6)}</option>
+          <option value="0">{weekdayLong(0)}</option>
         </select>
       </div>
       <div class="lg:col-span-1">
-        <label for="wp-title" class="field-label">Block title</label>
+        <label for="wp-title" class="field-label">{ui.blockTitle}</label>
         <input id="wp-title" type="text" class="input" placeholder={t(locale, "ph.deepWork")} maxlength="80" />
       </div>
       <div>
-        <label for="wp-start" class="field-label">Start</label>
+        <label for="wp-start" class="field-label">{ui.start}</label>
         <input id="wp-start" type="time" class="input" value="09:00" />
       </div>
       <div>
-        <label for="wp-end" class="field-label">End</label>
+        <label for="wp-end" class="field-label">{ui.end}</label>
         <input id="wp-end" type="time" class="input" value="10:30" />
       </div>
       <div class="flex items-end">
-        <button type="button" id="wp-add" class="btn-primary w-full">Add block</button>
+        <button type="button" id="wp-add" class="btn-primary w-full">{ui.addBlock}</button>
       </div>
     </div>
     <p id="wp-error" class="mt-3 text-sm text-red-600 dark:text-red-400" hidden></p>
 
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
       <div class="flex items-center gap-3 text-sm text-ink-secondary">
-        <span>Week total: <strong id="wp-week-total" class="font-semibold text-ink tabular-nums">0m</strong></span>
-        <span id="wp-block-count" class="text-ink-muted">0 blocks</span>
+        <span>{ui.weekTotal} <strong id="wp-week-total" class="font-semibold text-ink tabular-nums">0m</strong></span>
+        <span id="wp-block-count" class="text-ink-muted">{ui.countZero}</span>
       </div>
       <div class="flex gap-2">
-        <button type="button" id="wp-export" class="btn-secondary text-xs">Export CSV</button>
-        <button type="button" id="wp-clear" class="btn-ghost text-xs">Clear week</button>
+        <button type="button" id="wp-export" class="btn-secondary text-xs">{ui.exportCsv}</button>
+        <button type="button" id="wp-clear" class="btn-ghost text-xs">{ui.clearWeek}</button>
       </div>
     </div>
   </div>
@@ -81,12 +117,15 @@ const locale = localeFromPath(Astro.url.pathname);
 
 <script>
   import { coveredMinutes, findOverlaps, formatMinuteClock, parseClock, sortBlocks, type TimeBlock } from "../lib/time-blocks";
-  import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
+  import { clearToolState, loadToolState, saveToolState, siteLocaleTag } from "../lib/prefs";
   import { downloadCsv } from "../lib/export";
-  import { announce, byId, pageSignal, setError, showToast } from "../lib/tool-ui";
+  import { announce, byId, fmt, getToolUi, pageSignal, setError, showToast } from "../lib/tool-ui";
+
+  const ui = getToolUi();
 
   const STATE_KEY = "chronova-weekly-planner";
-  const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const weekdayFmt = new Intl.DateTimeFormat(siteLocaleTag(), { weekday: "long" });
+  const DAY_NAMES = [0, 1, 2, 3, 4, 5, 6].map((offset) => weekdayFmt.format(new Date(Date.UTC(2024, 0, 7 + offset, 12))));
   const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
   type WeekBlock = TimeBlock & { day: number };
@@ -143,7 +182,7 @@ const locale = localeFromPath(Astro.url.pathname);
       const total = document.createElement("span");
       total.className = "text-xs text-ink-muted tabular-nums";
       const minutes = coveredMinutes(dayBlocks);
-      total.textContent = minutes > 0 ? `${formatMinuteClock(minutes)} planned` : "â€”";
+      total.textContent = minutes > 0 ? fmt(ui.planned, { time: formatMinuteClock(minutes) }) : ui.noneDash;
       head.append(heading, total);
       section.append(head);
 
@@ -153,7 +192,7 @@ const locale = localeFromPath(Astro.url.pathname);
       if (dayBlocks.length === 0) {
         const empty = document.createElement("li");
         empty.className = "rounded-lg border border-dashed border-line px-3 py-3 text-center text-xs text-ink-muted";
-        empty.textContent = "No blocks yet";
+        empty.textContent = ui.noBlocks;
         list.append(empty);
       }
 
@@ -172,20 +211,25 @@ const locale = localeFromPath(Astro.url.pathname);
         const time = document.createElement("p");
         time.className = "text-xs text-ink-muted tabular-nums";
         const dur = block.endMin - block.startMin;
-        time.textContent = `${formatMinuteClock(block.startMin)}â€“${formatMinuteClock(block.endMin)} Â· ${dur}m${bad ? " Â· overlap!" : ""}`;
+        time.textContent = fmt(ui.timeLine, {
+          start: formatMinuteClock(block.startMin),
+          end: formatMinuteClock(block.endMin),
+          m: dur,
+          overlap: bad ? ui.overlapSuffix : "",
+        });
         info.append(name, time);
 
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "btn-ghost shrink-0 px-2 text-xs";
-        remove.textContent = "Remove";
-        remove.setAttribute("aria-label", `Remove ${block.title} from ${DAY_NAMES[day]}`);
+        remove.textContent = ui.remove;
+        remove.setAttribute("aria-label", fmt(ui.removeAria, { title: block.title, day: DAY_NAMES[day] }));
         remove.addEventListener("click", () => {
           blocks = blocks.filter((b) => b.id !== block.id);
           persist();
           render();
-          showToast("Block removed", "default");
-          announce("Block removed");
+          showToast(ui.blockRemoved, "default");
+          announce(ui.blockRemoved);
         });
 
         item.append(info, remove);
@@ -197,9 +241,9 @@ const locale = localeFromPath(Astro.url.pathname);
 
     const weekMinutes = blocks.reduce((sum, b) => sum + Math.max(0, b.endMin - b.startMin), 0);
     const weekTotal = byId("wp-week-total");
-    if (weekTotal) weekTotal.textContent = weekMinutes >= 60 ? `${Math.floor(weekMinutes / 60)}h ${weekMinutes % 60}m` : `${weekMinutes}m`;
+    if (weekTotal) weekTotal.textContent = weekMinutes >= 60 ? fmt(ui.weekTotalLong, { h: Math.floor(weekMinutes / 60), m: weekMinutes % 60 }) : fmt(ui.weekTotalShort, { m: weekMinutes });
     const count = byId("wp-block-count");
-    if (count) count.textContent = `${blocks.length} block${blocks.length === 1 ? "" : "s"}`;
+    if (count) count.textContent = fmt(blocks.length === 1 ? ui.blocksOne : ui.blocksMany, { n: blocks.length });
   }
 
   addBtn?.addEventListener("click", () => {
@@ -207,15 +251,15 @@ const locale = localeFromPath(Astro.url.pathname);
     const startMin = parseClock(startInput?.value ?? "");
     const endMin = parseClock(endInput?.value ?? "");
     if (!title) {
-      showError("Give the block a title.");
+      showError(ui.giveTitle);
       return;
     }
     if (startMin === null || endMin === null) {
-      showError("Enter valid start and end times.");
+      showError(ui.invalidTimes);
       return;
     }
     if (endMin <= startMin) {
-      showError("End time must be after start time.");
+      showError(ui.endAfterStart);
       return;
     }
     showError(null);
@@ -224,8 +268,8 @@ const locale = localeFromPath(Astro.url.pathname);
     persist();
     render();
     if (titleInput) titleInput.value = "";
-    showToast("Block added", "success");
-    announce(`${title} added to ${DAY_NAMES[day]}`);
+    showToast(ui.blockAdded, "success");
+    announce(fmt(ui.addedTo, { title, day: DAY_NAMES[day] }));
   });
 
   titleInput?.addEventListener("keydown", (event) => {
@@ -234,17 +278,17 @@ const locale = localeFromPath(Astro.url.pathname);
 
   byId<HTMLButtonElement>("wp-export")?.addEventListener("click", () => {
     if (blocks.length === 0) {
-      showToast("Nothing to export yet", "default");
+      showToast(ui.nothingExport, "default");
       return;
     }
-    const rows: (string | number)[][] = [["Day", "Title", "Start", "End", "Minutes"]];
+    const rows: (string | number)[][] = [[ui.day, ui.csvTitle, ui.start, ui.end, ui.minutes]];
     for (const day of DAY_ORDER) {
       for (const block of blocks.filter((b) => b.day === day).sort((a, b) => a.startMin - b.startMin)) {
         rows.push([DAY_NAMES[day], block.title, formatMinuteClock(block.startMin), formatMinuteClock(block.endMin), block.endMin - block.startMin]);
       }
     }
     const filename = downloadCsv("chronova-weekly-plan", rows);
-    showToast(`Exported ${filename}`, "success");
+    showToast(fmt(ui.exported, { filename }), "success");
   });
 
   byId<HTMLButtonElement>("wp-clear")?.addEventListener("click", () => {
@@ -253,13 +297,13 @@ const locale = localeFromPath(Astro.url.pathname);
     blocks = [];
     persist();
     render();
-    showToast("Week cleared", "default", {
-      actionLabel: "Undo",
+    showToast(ui.weekCleared, "default", {
+      actionLabel: ui.undo,
       onAction: () => {
         blocks = backup;
         persist();
         render();
-        showToast("Week restored", "success");
+        showToast(ui.weekRestored, "success");
       },
     });
   });

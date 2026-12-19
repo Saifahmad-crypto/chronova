@@ -2,6 +2,24 @@
 import ToolLayout from "@/components/ToolLayout.astro";
 import ZoneSelect from "@/components/ZoneSelect.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "timestamp-to-date", {
+  unixTimestamp: "Unix timestamp",
+  placeholder: "e.g. 1704067200",
+  timezone: "Timezone",
+  convertedDateAria: "Converted date",
+  readableDate: "Readable date",
+  emptyMsg: "Enter a Unix timestamp to convert it to a date.",
+  dateTime: "Date and time",
+  copyIso: "Copy ISO",
+  detectedUnit: "Detected unit",
+  unixSeconds: "Unix seconds",
+  errWholeNumber: "Enter a whole-number Unix timestamp (seconds or milliseconds).",
+  errOutOfRange: "That timestamp is outside the supported date range (years 1–9999).",
+});
 ---
 
 <ToolLayout
@@ -32,34 +50,35 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["date-to-timestamp", "unix-timestamp-converter", "iso-8601-converter"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="ttd-value" class="field-label">Unix timestamp</label>
-        <input id="ttd-value" type="text" inputmode="numeric" class="input font-mono" placeholder="e.g. 1704067200" />
+        <label for="ttd-value" class="field-label">{ui.unixTimestamp}</label>
+        <input id="ttd-value" type="text" inputmode="numeric" class="input font-mono" placeholder={ui.placeholder} />
       </div>
       <div>
-        <label for="ttd-zone" class="field-label">Timezone</label>
+        <label for="ttd-zone" class="field-label">{ui.timezone}</label>
         <ZoneSelect id="ttd-zone" selected="UTC" />
       </div>
     </div>
     <p id="ttd-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Converted date">
+  <section class="mt-5" aria-live="polite" aria-label={ui.convertedDateAria}>
     <div id="ttd-empty" class="result-box">
-      <p class="result-label">Readable date</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Enter a Unix timestamp to convert it to a date.</p>
+      <p class="result-label">{ui.readableDate}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.emptyMsg}</p>
     </div>
     <div id="ttd-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Date and time</p>
+            <p class="result-label">{ui.dateTime}</p>
             <p id="ttd-out-main" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">--</p>
             <p id="ttd-out-iso" class="mt-2 font-mono text-sm text-ink-secondary"></p>
           </div>
-          <CopyButton target="#ttd-copy-summary" label="Copy ISO" />
+          <CopyButton target="#ttd-copy-summary" label={ui.copyIso} />
         </div>
         <p id="ttd-copy-summary" class="sr-only"></p>
       </div>
@@ -69,11 +88,11 @@ import CopyButton from "@/components/CopyButton.astro";
           <dd id="ttd-out-utc" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Detected unit</dt>
+          <dt class="result-label">{ui.detectedUnit}</dt>
           <dd id="ttd-out-unit" class="mt-1 text-sm font-medium text-ink"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Unix seconds</dt>
+          <dt class="result-label">{ui.unixSeconds}</dt>
           <dd id="ttd-out-seconds" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -83,8 +102,10 @@ import CopyButton from "@/components/CopyButton.astro";
 
 <script>
   import { formatZoneLabel, formatInZone, getLocalTimeZone } from "../lib/timezone";
-  import { byId, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+  import { byId, getToolUi, setInvalid, setSelectValue, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const valueInput = byId<HTMLInputElement>("ttd-value");
   const zoneSelect = byId<HTMLSelectElement>("ttd-zone");
   const errorEl = byId("ttd-error");
@@ -111,7 +132,7 @@ import CopyButton from "@/components/CopyButton.astro";
     }
     if (!/^-?\d+$/.test(raw)) {
       setInvalid(valueInput, true);
-      setError("Enter a whole-number Unix timestamp (seconds or milliseconds).");
+      setError(ui.errWholeNumber);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -121,7 +142,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const ms = isMs ? num : num * 1000;
     if (!Number.isFinite(ms) || Math.abs(ms) > MAX_DATE_MS) {
       setInvalid(valueInput, true);
-      setError("That timestamp is outside the supported date range (years 1–9999).");
+      setError(ui.errOutOfRange);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -131,12 +152,12 @@ import CopyButton from "@/components/CopyButton.astro";
 
     setText(
       byId("ttd-out-main"),
-      formatInZone(instant, zone, { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }),
+      formatInZone(instant, zone, { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }, siteLocaleTag()),
     );
     setText(byId("ttd-out-iso"), `${instant.toISOString()} · ${formatZoneLabel(zone)}`);
     setText(byId("ttd-copy-summary"), instant.toISOString());
     setText(byId("ttd-out-utc"), instant.toISOString().replace("T", " ").replace(".000Z", " UTC"));
-    setText(byId("ttd-out-unit"), isMs ? "Milliseconds" : "Seconds");
+    setText(byId("ttd-out-unit"), isMs ? ui.milliseconds : ui.seconds);
     setText(byId("ttd-out-seconds"), String(Math.floor(ms / 1000)));
 
     if (empty) empty.hidden = true;

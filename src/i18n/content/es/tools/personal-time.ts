@@ -3,516 +3,685 @@ import type { ToolContent } from "../../../content";
 /** Spanish body copy for the Personal Time category. */
 const tools: Record<string, ToolContent> = {
   "anniversary-countdown": {
-    seoTitle: "Cuenta atrás de aniversarios — Años juntos y próximo aniversario",
+    seoTitle: "Aniversario Countdown — años y próximo aniversario",
     seoDescription:
-      "Haz seguimiento de los próximos aniversarios con una cuenta atrás en vivo, los años juntos y almacenamiento local para que se guarden.",
+      "Countdown en vivo al próximo aniversario, conteggio de años juntos y aniversario guardado en el localStorage de tu navegador.",
     intro:
-      "Lleva la cuenta de los aniversarios que importan. Añade la fecha en que empezaste y una etiqueta, y mira una cuenta atrás en vivo hasta el próximo aniversario junto con los años que vas a celebrar. Todo se guarda en el almacenamiento local de tu navegador.",
+      "Recuerda los aniversarios que importan. Agrega una etiqueta (opcional) y la fecha inicial de aniversario, y observa el countdown en vivo al próximo aniversario para ver cuántos años faltan. Todo se guarda en el localStorage de tu navegador.",
     howTo: [
-      "Introduce una etiqueta (opcional) y la fecha original del aniversario.",
-      "Haz clic en Add anniversary para hacerle seguimiento.",
-      "La tarjeta muestra la fecha del próximo aniversario, los años juntos y una cuenta atrás en vivo.",
+      "Etiqueta (opcional) y fecha inicial de aniversario ingresa.",
+      "Haz clic en Add anniversary para hacer seguimiento.",
+      "La tarjeta muestra la próxima fecha de aniversario, años together y countdown en vivo.",
     ],
     faqs: [
       {
-        question: "¿Cómo se cuentan los años juntos?",
-        answer: "Los años juntos son el año del próximo aniversario menos el año de inicio. Por ejemplo, una fecha de 2015 cumple 11 años en su aniversario de 2026.",
-      },
-      {
-        question: "¿Y un aniversario del 29 de febrero?",
-        answer: "En años no bisiestos el aniversario se celebra el 28 de febrero, el último día del mes.",
-      },
-      {
-        question: "¿Mis datos son privados?",
-        answer: "Sí — los aniversarios se guardan solo en el localStorage de tu navegador y nunca se envían a ningún sitio.",
-      },
-    ],
-  },
-  "birthday-countdown": {
-    seoTitle: "Cuenta atrás de cumpleaños — Días hasta el próximo cumpleaños",
-    seoDescription:
-      "Cuenta los días, horas, minutos y segundos hasta el próximo cumpleaños, con el 29 de febrero bien manejado y los cumpleaños guardados en tu navegador.",
-    intro:
-      "Cuenta hacia atrás hasta el próximo cumpleaños — el tuyo o el de otra persona. Introduce un nombre y una fecha de nacimiento y mira el tiempo restante hasta el próximo cumpleaños en días, horas, minutos y segundos, además de la edad que cumplirán. Los cumpleaños se guardan en tu navegador.",
-    howTo: [
-      "Introduce un nombre (opcional) y elige la fecha de nacimiento.",
-      "Haz clic en Add birthday para ver la cuenta atrás en vivo hasta el próximo cumpleaños.",
-      "Los cumpleaños guardados persisten en local — elimínalos con Delete.",
-    ],
-    faqs: [
-      {
-        question: "¿Cómo se maneja un cumpleaños del 29 de febrero?",
-        answer: "En años no bisiestos el cumpleaños se celebra el 28 de febrero, el último día del mes, según la convención habitual.",
-      },
-      {
-        question: "¿Muestra la edad que cumplirán?",
-        answer: "Sí — cuando se conoce el año de nacimiento, la cuenta atrás muestra cuántos años tendrán en el próximo cumpleaños.",
-      },
-      {
-        question: "¿Dónde se guarda el dato?",
-        answer: "Los cumpleaños se guardan en el localStorage de tu navegador y nunca salen de tu dispositivo.",
-      },
-    ],
-  },
-  "caffeine-half-life-calculator": {
-    seoTitle: "Calculadora de vida media de cafeína — ¿Cuánta cafeína te queda?",
-    seoDescription:
-      "Estima cuánta cafeína queda en tu cuerpo tras un café o bebida energética, con vida media configurable, tiempo hasta un corte matutino y un pronóstico de 12 horas.",
-    intro:
-      "La cafeína no desaparece cuando se va el empujón — se elimina gradualmente, reduciéndose a la mitad aproximadamente cada 4 a 6 horas en la mayoría de los adultos. Introduce cuánta cafeína tomaste, cuándo y una vida media para estimar cuánta queda ahora, cuándo bajará de 50 mg o 25 mg y qué queda durante las próximas 12 horas.",
-    howTo: [
-      "Introduce la cantidad de cafeína en miligramos (una taza típica de café de filtro tiene unos 95 mg; un espresso unos 65 mg; revisa la etiqueta de las bebidas energéticas).",
-      "Indica cuándo la tomaste — la hora actual se rellena por ti — y ajusta la vida media si quieres (5 horas es un promedio común).",
-      "Lee la cafeína restante ahora, los momentos estimados en que baja de 50 mg y 25 mg, y la tabla de 12 horas.",
-    ],
-    faqs: [
-      {
-        question: "¿Qué tan exacta es esta calculadora de cafeína?",
+        question: "¿Cómo se cuentan los años together?",
         answer:
-          "Usa el modelo estándar de decaimiento exponencial con la vida media que elijas. La eliminación real de cafeína varía mucho entre personas: la genética, el embarazo, la función hepática, fumar y algunos medicamentos pueden cambiarla desde unas 2 horas hasta más de 10. Trata el resultado como una guía aproximada, no como una medida médica.",
+          "Años together = año del próximo aniversario menos año inicial. Por ejemplo, una fecha de 2015 llegará a su aniversario de 2026 con 11 años.",
       },
       {
-        question: "¿Qué es una vida media normal de cafeína?",
+        question: "¿Y el 29 de febrero en aniversario?",
         answer:
-          "En adultos sanos suele rondar las 5 horas (a menudo se cita entre 3 y 7 horas). Usamos 5 horas por defecto. Si eres sensible a la cafeína o tomas café tarde en el día, puedes probar una vida media mayor para ver una estimación más prudente.",
+          "En años no bisiestos, el aniversario se celebra el 28 de febrero, el último día del mes.",
       },
       {
-        question: "¿Cuándo dejar la cafeína para dormir bien?",
+        question: "¿Es privado mi datos?",
         answer:
-          "Muchos expertos en sueño sugieren dejar la cafeína unas 8–10 horas antes de acostarte. Como tras una vida media todavía puede quedar media cafeína en tu cuerpo, una taza a las 4 pm puede dejar una cantidad notable a las 10 pm. Usa las cifras de “tiempo hasta bajar de 50 mg / 25 mg” como guía.",
-      },
-      {
-        question: "¿Tiene en cuenta qué tan rápido la bebiste?",
-        answer: "No — asume que la cantidad completa se consumió a la hora que introduces. Si la sorbe despacio durante una hora, la estimación es ligeramente superior a la realidad justo al empezar.",
-      },
-    ],
-  },
-  "daily-planner": {
-    seoTitle: "Planificador diario — Constructor de horario con bloques de tiempo",
-    seoDescription:
-      "Planifica tu día en bloques de tiempo. Añade, edita y quita bloques con detección de solapamientos y un total en vivo del tiempo planeado. Guardado en tu navegador.",
-    intro:
-      "Planifica tu día como una lista de bloques de tiempo — reuniones, trabajo profundo, descansos. Los bloques se validan contra solapamientos, el total planeado se actualiza en vivo y tu plan se guarda solo en este navegador.",
-    howTo: [
-      "Añade un bloque: dale un nombre, hora de inicio y de fin.",
-      "Atento a la advertencia de solapamiento si dos bloques colisionan.",
-      "Revisa el tiempo total planeado en el resumen.",
-      "Tu plan se guarda automáticamente — vuelve cuando quieras.",
-    ],
-    faqs: [
-      {
-        question: "¿Mi plan se sube a algún sitio?",
-        answer: "No — los bloques se almacenan en el localStorage de este navegador y nunca salen de tu dispositivo.",
-      },
-      {
-        question: "¿Qué pasa si los bloques se solapan?",
-        answer: "Los solapamientos se permiten pero se marcan en ámbar para que detectes dobles reservas antes de que ocurran.",
-      },
-      {
-        question: "¿El planificador persiste entre días?",
-        answer: "Guarda el plan actual; bórralo cuando quieras empezar un día nuevo.",
+          "Sí — los aniversarios solo se quedan en tu localStorage del navegador y nunca se envían en ningún lugar.",
       },
     ],
     ui: {
-      blockName: "Nombre del bloque",
-      addBlock: "Añadir bloque",
-      clearDay: "Borrar el día",
-      plannedBlocks: "Bloques planificados",
-      yourDay: "Tu día",
-      noBlocksYet: "Aún no hay bloques — añade el primero arriba.",
-      removeBlockAria: "Quitar bloque {title}",
+      blockName: "etiqueta",
+      addAnniversary: "añadir aniversario",
+      removeAnniversary: "quitar aniversario",
+      anniversary: "aniversario",
+      label: "etiqueta",
+      result: "resultado",
+      clear: "restablecer",
+    },
+  },
+  "birthday-countdown": {
+    seoTitle: "Birthday Countdown — días hasta el próximo cumpleaños",
+    seoDescription:
+      "Cuenta los días, horas, minutos y segundos hasta el próximo cumpleaños — 29 de febrero correcto, y el cumpleaños guardado en tu navegador.",
+    intro:
+      "Cuenta la cuenta regresiva hasta el próximo cumpleaños — tuyo o de cualquiera. Ingresa un nombre (opcional) y fecha de nacimiento y observa los días, horas, minutos y segundos hasta el próximo cumpleaños, junto con la edad que tendrán llegando. Los cumpleaños se guardan en tu navegador.",
+    howTo: [
+      "Nombre ingresa (opcional) y fecha de nacimiento elige.",
+      "Haz clic en Add birthday para ver countdown en vivo.",
+      "Los cumpleaños guardados localmente permanecen — Delete para quitarlos.",
+    ],
+    faqs: [
+      {
+        question: "¿Cómo se maneja el cumpleaños 29 de febrero?",
+        answer:
+          "En años no bisiestos, el cumpleaños se celebra el 28 de febrero, último día del mes — práctica común.",
+      },
+      {
+        question: "¿Muestra la edad futura?",
+        answer:
+          "Sí — cuando se conoce el año de nacimiento, el countdown dice qué edad tendrán en su próximo cumpleaños.",
+      },
+      {
+        question: "¿Dónde se guardan los datos?",
+        answer:
+          "Los cumpleaños se guardan en el localStorage del navegador. Nunca se suben a un servidor, por lo que se quedan en el dispositivo.",
+      },
+    ],
+    ui: {
+      blockName: "nombre",
+      addBirthday: "añadir cumpleaños",
+      removeBirthday: "quitar cumpleaños",
+      birthday: "cumpleaños",
+      name: "nombre",
+      calculate: "calcular",
+      result: "resultado",
+      clear: "restablecer",
+    },
+  },
+  "caffeine-half-life-calculator": {
+    seoTitle: "Calculadora de hlaf-de caféina — cuánta caféina queda en el cuerpo?",
+    seoDescription:
+      "Estima cuánta cafeína queda en el cuerpo después de café o bebida energética — half-life configurable, tiempo de corte por la mañana y vista previa de 12 horas.",
+    intro:
+      "La cafeína no desaparece cuando su efecto se acaba — se limpia lentamente, en la mayoría de los adultos aproximadamente la mitad cada 4 a 6 horas. Cuánta cafeína tomó, cuándo y half-life ingresa — estima cuánta queda ahora, cuándo bajará de 50 mg o 25 mg, y cuánta quedará en las próximas 12 horas.",
+    howTo: [
+      "Cafeína miligramos ingresa (una taza normal de café filtrado aproximadamente 95 mg; espresso aproximadamente 65 mg; revisa las etiquetas de bebidas energéticas).",
+      "Cuando tomó — ya está lleno por defecto, y puede ajustar half-life (5 horas promedio común).",
+      "Ahora queda cafeína, estimado cuándo bajará de 50 mg o 25 mg, y tabla de 12 horas.",
+    ],
+    faqs: [
+      {
+        question: "¿Qué tan exacto es este calculador de cafeína?",
+        answer:
+          "Usa un modelo de decaimiento exponencial estándar con half-life elegido. En personas reales la limpieza de cafeína varía muchísimo — genética, embarazo, función hepática, tabaco y algunas medicinas pueden cambiarlo de aproximadamente 2 a 10+ horas. Los resultados son orientación gruesa, no medica.",
+      },
+      {
+        question: "¿Half-life común de cafeína?",
+        answer:
+          "En adultos sanos comúnmente aproximadamente 5 horas (frecuentemente dicho 3 a 7 horas). Mantemos 5 horas por defecto. Si eres sensitivo a cafeína o tomas café tarde en el día, prueba half-life larga para estimación más cautelosa.",
+      },
+      {
+        question: "¿Cuándo parar cafeína para dormir bien?",
+        answer:
+          "Muchos expertos en sueño recomiendan parar cafeína aproximadamente 8–10 horas antes de dormir. Porque incluso después de un half-life, mitad de cafeína puede seguir en el cuerpo, un café de las 4 p.m. puede dejar cantidad significativa a las 10 p.m. Los tiempos “hasta bajar de 50 mg / 25 mg” tómense como orientación.",
+      },
+      {
+        question: "¿Tiene en cuenta cuán lento tomas?",
+        answer:
+          "No — asume que toda la cantidad se tomó en el momento que ingresaste. Sorber sorbo por una hora al inicio da estimación un poco más alta al principio.",
+      },
+    ],
+    ui: {
+      blockName: "miligramos de cafeína",
+      caffeineMg: "cafeína (mg)",
+      whenTaken: "cuando tomó",
+      halfLife: "half-life",
+      calculate: "calcular",
+      clear: "restablecer",
+      result: "resultado",
+      remaining: "queda restante",
+      timeline: "tabla de 12 horas",
+    },
+  },
+  "daily-planner": {
+    seoTitle: "Daily Planner — Time Blocking Schedule Builder",
+    seoDescription:
+      "Plan your day in time blocks. Add, edit and remove blocks with live total of planned time. Saved in browser.",
+    intro:
+      "Plan your day as a list of time blocks — meetings, deep work, breaks. Block overlaps are checked, total planned time updates live, and your plan is saved only in this browser.",
+    howTo: [
+      "Add a block: name, start and end time.",
+      "If two blocks overlap, notice the overlap warning.",
+      "Check total planned time in summary.",
+      "Your plan is saved automatically — come back anytime.",
+    ],
+    faqs: [
+      {
+        question: "Is my plan uploaded anywhere?",
+        answer:
+          "No — blocks stay in this browser's localStorage and never leave the device.",
+      },
+      {
+        question: "If blocks overlap?",
+        answer:
+          "Overlaps are allowed, highlighted in yellow so double-booking shows in time.",
+      },
+      {
+        question: "Does the planner stay all day?",
+        answer:
+          "It saves the current plan; clear it when you start a new day whenever you want.",
+      },
+    ],
+    ui: {
+      blockName: "block name",
+      addBlock: "Add block",
+      clearDay: "Clear day",
+      plannedBlocks: "Planned blocks",
+      yourDay: "Your day",
+      noBlocksYet: "No blocks yet — add your first one above.",
+      removeBlockAria: "Remove block {title}",
       blockMinutes: "{m} min",
-      statsOne: "{n} bloque · {h}h {m}min planificados · {free}min libres",
-      statsMany: "{n} bloques · {h}h {m}min planificados · {free}min libres",
-      overlapsOne: "{n} par de bloques superpuestos: {pairs}",
-      overlapsMany: "{n} pares de bloques superpuestos: {pairs}",
-      giveName: "Ponle nombre al bloque.",
-      pickTimes: "Elige una hora de inicio y fin válidas.",
-      endAfterStart: "La hora de fin debe ser posterior a la de inicio.",
-      blockAdded: "Bloque añadido",
-      blockRemoved: "Bloque eliminado",
-      clearConfirm: "¿Borrar todos los bloques de hoy?",
-      dayCleared: "Día borrado",
+      statsOne: "{n} block · {h}h {m}m planned · {free}m free",
+      statsMany: "{n} blocks · {h}h {m}m planned · {free}m free",
+      overlapsOne: "{n} overlapping block pair: {pairs}",
+      overlapsMany: "{n} overlapping block pairs: {pairs}",
+      giveName: "Give the block a name.",
+      pickTimes: "Pick a valid start and end time.",
+      endAfterStart: "The end time must be after the start time.",
+      blockAdded: "Block added",
+      blockRemoved: "Block removed",
+      clearConfirm: "Clear all blocks for today?",
+      dayCleared: "Day cleared",
     },
   },
   "date-reminder": {
-    seoTitle: "Recordatorios por fecha — Guarda avisos locales en tu navegador",
+    seoTitle: "Date Reminder — reminders saved in browser",
     seoDescription:
-      "Crea y gestiona recordatorios basados en fechas guardados en el almacenamiento local de tu navegador, con cuenta de días restantes y resaltado de vencidos.",
+      "Create and manage date-based reminders saved in browser localStorage, with countdown of remaining days and overdue highlighting.",
     intro:
-      "Mantén recordatorios de fechas sencillos en un solo sitio. Añade un título y una fecha (con una hora opcional) y mira cuántos días faltan para cada uno. Los recordatorios se guardan en el almacenamiento local de tu navegador, así que persisten entre visitas, y los elementos vencidos se marcan claramente.",
+      "Keep simple date reminders in one place. Add a title and date (optional with time), and see how many days are left for each. Reminders stay in your browser localStorage so they persist between visits, and overdue items show clearly.",
     howTo: [
-      "Escribe un título de recordatorio y elige su fecha (opcionalmente añade una hora).",
-      "Haz clic en Add reminder para guardarlo.",
-      "Los recordatorios se ordenan por fecha, con los días restantes y el estado vencido visibles.",
+      "Type a reminder title and pick its date (optional with time).",
+      "Press Add reminder to save.",
+      "Reminders are sorted by date, with remaining days and overdue status included.",
     ],
     faqs: [
       {
-        question: "¿Dónde se guardan los recordatorios?",
-        answer: "Los recordatorios se guardan en el localStorage de tu navegador. Permanecen en tu dispositivo y nunca se suben a un servidor.",
-      },
-      {
-        question: "¿Recibiré una notificación?",
+        question: "Where are reminders saved?",
         answer:
-          "Opcionalmente, sí. Pulsa “Enable browser notifications” y permite el permiso, y la página mostrará una notificación local del navegador cuando un recordatorio venza con la página abierta. No se envía nada por servidor ni servicio push, y si prefieres no tener notificaciones la lista sigue mostrando los días restantes y las insignias de vencido.",
+          "Reminders are saved in your browser localStorage. They stay on the device and are never uploaded to a server.",
       },
       {
-        question: "¿Puedo tener varios recordatorios?",
-        answer: "Sí — añade tantos como quieras. Cada uno recibe un ID único y puede eliminarse individualmente.",
+        question: "Will I get notifications?",
+        answer:
+          "Optionally, yes. Press “Enable browser notifications” and allow — when a reminder comes while the page is open, the local browser notification shows. Nothing goes to a server or push service, and even if you don’t want notifications, remaining days and overdue badges still show in the list.",
+      },
+      {
+        question: "Can I have multiple reminders?",
+        answer:
+          "Yes — add as many as you want. Each has a unique ID and can be removed individually.",
       },
     ],
+    ui: {
+      blockName: "reminder title",
+      addReminder: "Add reminder",
+      removeReminder: "Remove reminder",
+      reminder: "Reminder",
+      title: "Title",
+      date: "Date",
+      time: "Time",
+      calculate: "Calculate",
+      clear: "Reset",
+      result: "Result",
+      daysLeft: "Days left",
+      overdue: "Overdue",
+    },
   },
   "event-countdown": {
-    seoTitle: "Cuenta atrás de eventos — Cuentas atrás en vivo guardadas en tu navegador",
+    seoTitle: "Event Countdown — live countdown saved in browser",
     seoDescription:
-      "Crea temporizadores de cuenta atrás en vivo para eventos importantes. Cada cuenta atrás muestra los días, horas, minutos y segundos restantes y se guarda localmente en tu navegador.",
+      "Create live countdown timers for important events. Each countdown shows remaining days, hours, minutes and seconds and is saved locally in your browser.",
     intro:
-      "Crea cuentas atrás en vivo para los eventos que importan. Añade un nombre y una fecha, y mira cómo bajan en tiempo real los días, horas, minutos y segundos. Cada cuenta atrás se guarda en el almacenamiento local de tu navegador, así que sigue ahí cuando vuelvas.",
+      "Create live countdown timers for events that matter. Add an event name and date-time, and watch days, hours, minutes and seconds tick in real time. Every countdown is saved in your browser localStorage, so you’ll find it the next time you visit.",
     howTo: [
-      "Introduce un nombre de evento y elige su fecha y hora.",
-      "Haz clic en Add event para iniciar la cuenta atrás.",
-      "Tus eventos se guardan en local — elimínalos cuando quieras con Delete.",
+      "Add event name and pick its date-time.",
+      "Press Add event to start the countdown.",
+      "Your events are saved locally — remove anytime with Delete.",
     ],
     faqs: [
       {
-        question: "¿Dónde se guardan mis cuentas atrás?",
-        answer: "Todo se guarda en el localStorage de tu navegador. No se sube ni se envía nada a un servidor, así que tus eventos permanecen en tu dispositivo.",
+        question: "Where are my countdowns saved?",
+        answer:
+          "Everything stays in your browser localStorage. Nothing is uploaded or sent to a server, so your events stay on the device.",
       },
       {
-        question: "¿Qué pasa cuando una cuenta atrás llega a cero?",
-        answer: "Cambia a un mensaje de que el evento ya pasó, junto con cuánto tiempo hace.",
+        question: "What happens when countdown reaches zero?",
+        answer:
+          "It changes to a message that the event has passed, along with how long ago it was — too.",
       },
       {
-        question: "¿Mis cuentas atrás sobreviven a recargar la página?",
-        answer: "Sí — se guardan en localStorage y se recargan automáticamente cuando vuelves a visitar la página.",
+        question: "Will countdowns survive page reload?",
+        answer:
+          "Yes — they are saved in localStorage and reload automatically when you return.",
       },
     ],
+    ui: {
+      blockName: "event name",
+      addEvent: "Add event",
+      removeEvent: "Remove event",
+      event: "Event",
+      name: "Name",
+      dateTime: "Date-time",
+      calculate: "Calculate",
+      clear: "Reset",
+      result: "Result",
+      timeRemaining: "Time remaining",
+      eventExpired: "Event expired",
+    },
   },
   "fasting-tracker": {
-    seoTitle: "Registro de ayuno intermitente — 16:8, 18:6, 20:4, OMAD",
+    seoTitle: "Intermittent Fasting Tracker — 16:8, 18:6, 20:4, OMAD",
     seoDescription:
-      "Haz seguimiento de tus ventanas de ayuno intermitente con un temporizador en vivo. Admite 16:8, 18:6, 20:4, OMAD y métodos personalizados. Funciona sin conexión y se guarda en tu navegador.",
+      "Track your intermittent fasting window live with timer. 16:8, 18:6, 20:4, OMAD and custom methods supported. Runs offline, saved in browser.",
     intro:
-      "Sigue tu temporizador de ayuno intermitente en tiempo real. Elige un método (16:8, 18:6, 20:4, OMAD o personalizado), empieza el ayuno y mira cómo se llena la barra de progreso. Tus sesiones y el resumen semanal se guardan solo en este navegador — nada sale de tu dispositivo.",
+      "Track your intermittent fasting timer in live time. Choose a method (16:8, 18:6, 20:4, OMAD or custom), start fasting, and watch progress bar fill. Your sessions and weekly summary are saved only in this browser — nothing leaves the device.",
     howTo: [
-      "Elige un método de ayuno o define una duración personalizada.",
-      "Pulsa Start fast cuando empieces. El temporizador sube en vivo.",
-      "Pulsa End fast cuando rompas el ayuno. La sesión se guarda automáticamente.",
-      "Revisa el resumen semanal de abajo para las horas y días totales de ayuno.",
+      "Choose a method or set custom fasting length.",
+      "Press Start fast when starting. Timer counts live.",
+      "Press End fast when breaking. Session saves automatically.",
+      "Check weekly summary below for total fasting hours and days.",
     ],
     faqs: [
       {
-        question: "¿El temporizador sigue corriendo si cierro la pestaña?",
-        answer: "Sí — la hora de inicio se guarda, así que al volver el temporizador continúa donde lo dejaste. Termina el ayuno manualmente cuando comas.",
+        question: "Does timer keep running if I close the tab?",
+        answer:
+          "Yes — start time is saved, so when you return the timer continues from where it stopped. Fast ends automatically when you eat.",
       },
       {
-        question: "¿Puedo editar o borrar una sesión?",
-        answer: "Aún no — las sesiones solo se añaden. Puedes borrar todos los datos desde la configuración de tu navegador si hace falta.",
+        question: "Can I edit or delete a session?",
+        answer:
+          "Not yet — sessions only accumulate. If needed, you can clear all data from browser settings.",
       },
       {
-        question: "¿Esto es consejo médico?",
-        answer: "No. Es solo una herramienta de seguimiento. Consulta a un profesional de la salud antes de empezar cualquier régimen de ayuno, especialmente si tienes condiciones médicas.",
+        question: "Is this medical advice?",
+        answer:
+          "No. This is just a tracking tool. Consult a health professional before starting any fasting regimen, especially if you have a medical condition.",
       },
     ],
+    ui: {
+      blockName: "fasting method",
+      fastingMethod: "Fasting method",
+      customLength: "Custom length",
+      startFast: "Start fast",
+      endFast: "End fast",
+      calculate: "Calculate",
+      clear: "Reset",
+      result: "Result",
+      session: "Session",
+      progress: "Progress",
+      weeklySummary: "Weekly summary",
+      hoursFasted: "Hours fasted",
+    },
   },
   "habit-streak-counter": {
-    seoTitle: "Contador de rachas de hábitos — Sigue tu constancia diaria",
+    seoTitle: "Habit Streak Counter — track daily habit continuity",
     seoDescription:
-      "Marca cada día y sigue tu racha actual, tu mejor racha y el total de días. Un calendario mensual muestra tu constancia de un vistazo. Guardado en local.",
+      "Tap each day and track current streak, best streak and total days. Monthly calendar shows continuity at a glance. Saved locally.",
     intro:
-      "Construye un hábito una marca a la vez. Marca hoy como hecho, mira crecer tu racha actual y ve tu mejor serie junto al total de días completados. Una cuadrícula mensual deja las lagunas al descubierto — todo permanece en tu navegador.",
+      "Make a habit with one tap each day. Mark today complete, watch current streak grow, and see total days so far. Monthly grid makes continuity clear — everything stays in your browser.",
     howTo: [
-      "Pulsa Mark today cuando completes el hábito.",
-      "Mira cómo los contadores actual, mejor y total se actualizan en vivo.",
-      "Usa la cuadrícula mensual para revisar la constancia; desmarca un día haciendo clic en él.",
+      "Press Mark today when habit is complete.",
+      "Watch current, best and total counters update live.",
+      "Use monthly grid to check continuity; click any day to unmark.",
     ],
     faqs: [
       {
-        question: "¿Qué cuenta como racha actual?",
-        answer: "Días consecutivos que terminan hoy. Si completaste ayer pero aún no hoy, la racha sigue viva pero se muestra en riesgo — marca hoy para mantenerla.",
+        question: "What counts in current streak?",
+        answer:
+          "Days ending today. If you completed yesterday but not yet today, streak is still alive but at risk — mark today to keep it alive.",
       },
       {
-        question: "¿Dónde se guarda mi dato?",
-        answer: "Solo en el almacenamiento local de este navegador — sin cuenta, sin sincronización, sin servidor. Usa la copia de preferencias para exportarlo si borras los datos del navegador.",
+        question: "Where is my data saved?",
+        answer:
+          "Only in this browser’s localStorage — no account, no sync, no server. Export your preferences backup before clearing browser data.",
       },
       {
-        question: "¿Puedo seguir más de un hábito?",
-        answer: "Esta página sigue un solo hábito (los contadores y la cuadrícula comparten una lista). Ábrela en perfiles de navegador separados, o úsala para tu hábito más importante.",
+        question: "Can I track more than one habit?",
+        answer:
+          "This page tracks only one habit (counter and grid share the same list). Open different browser profiles, or use for your most important habit.",
       },
     ],
+    ui: {
+      blockName: "habit",
+      markToday: "Mark today",
+      habit: "Habit",
+      streak: "Streak",
+      bestStreak: "Best streak",
+      totalDays: "Total days",
+      calendar: "Monthly calendar",
+      mark: "Mark",
+      unmark: "Unmark",
+    },
   },
   "pregnancy-due-date-calculator": {
-    seoTitle: "Calculadora de fecha probable de parto — Fecha y edad gestacional",
+    seoTitle: "Pregnancy Due Date Calculator — estimated due date and pregnancy age",
     seoDescription:
-      "Estima tu fecha probable de parto a partir del primer día de la última regla y la duración del ciclo, con edad gestacional actual, trimestre y días restantes.",
+      "Estimate due date from first day of last period and cycle length, with current pregnancy age, trimester and remaining days.",
     intro:
-      "Introduce el primer día de tu última menstruación (LMP) y la duración habitual de tu ciclo para estimar la fecha probable con el método estándar de Naegele (280 días desde la LMP, ajustado por la duración del ciclo). También verás la edad gestacional actual en semanas y días, el trimestre y cuántos días faltan. Todo se ejecuta localmente en tu navegador.",
+      "Enter your first day of last period (LMP) and typical cycle length and estimate due date using standard Naegele’s rule (LMP + 280 days, adjusted for cycle length). Also shows current pregnancy age in weeks-days, trimester, and remaining days. Everything runs locally in your browser.",
     howTo: [
-      "Elige el primer día de tu última menstruación (el primer día del sangrado).",
-      "Deja la duración del ciclo en 28 días salvo que tus ciclos suelan ser más cortos o largos.",
-      "Lee la fecha probable estimada, la edad gestacional actual, el trimestre y los días restantes.",
+      "Enter first day of last period (LMP) — bleeding first day.",
+      "If your cycle is not typically short or long, keep cycle length 28 days.",
+      "Estimated due date, current pregnancy age, trimester and remaining days read.",
     ],
     faqs: [
       {
-        question: "¿Cómo se estima la fecha probable?",
+        question: "How is due date estimated?",
         answer:
-          "El método estándar suma 280 días (40 semanas) al primer día de tu última menstruación y luego ajusta por la duración del ciclo: fecha probable = LMP + 280 días + (duración de tu ciclo − 28 días). Si tu ciclo es de 30 días, por ejemplo, se añaden dos días.",
+          "Standard method adds 280 days (40 weeks) to first day of last period, then adjusts for cycle length: due date = LMP + 280 days + (your cycle length − 28 days). If your cycle is 30 days, for example, two days are added.",
       },
       {
-        question: "¿Qué tan exacta es una fecha probable estimada?",
+        question: "How accurate is estimated due date?",
         answer:
-          "Es una estimación — solo 1 de cada 25 bebés llega en la fecha exacta, y la mayoría de los nacimientos ocurren dentro de un par de semanas a cada lado. Una ecografía temprana es más exacta. Sigue siempre los consejos de tu matrona o médico.",
+          "It’s an estimate — only about 1 in 25 babies are born on exact due date, and most births happen a few weeks before or after. Earlier ultrasound is more accurate. Always follow your doctor/midwife advice.",
       },
       {
-        question: "¿Cómo se cuenta la edad gestacional?",
+        question: "How is pregnancy age calculated?",
         answer:
-          "El embarazo se cuenta desde el primer día de tu última regla, no desde la concepción, así que a las dos semanas de tu LMP ya se considera que llevas dos semanas embarazada. Esta calculadora muestra semanas completas más días extra.",
+          "Pregnancy is calculated from first day of last period, not from conception — so you’re already two weeks “pregnant” after LMP’s first two weeks. This calculator shows completed weeks and extra days.",
       },
       {
-        question: "¿Es privado?",
-        answer: "Sí. Las fechas que introduces se usan solo en tu navegador para calcular el resultado y nunca se suben ni se almacenan en un servidor.",
+        question: "Is this private?",
+        answer:
+          "Yes. Your entered dates are only used for calculation and never uploaded or saved to a server.",
       },
     ],
+    ui: {
+      blockName: "LMP",
+      lastMenstrualPeriod: "First day of last period",
+      cycleLength: "Cycle length",
+      calculate: "Calculate",
+      clear: "Reset",
+      result: "Result",
+      dueDate: "Due date",
+      gestationalAge: "Pregnancy age",
+      weeks: "Weeks",
+      days: "Days",
+      trimester: "Trimester",
+      weeksDetails: "Completed weeks and extra days",
+    },
   },
   "pto-calculator": {
-    seoTitle: "Calculadora de PTO — Acumulación de vacaciones y saldo de permiso",
+    seoTitle: "PTO Calculator — time off request and balance",
     seoDescription:
-      "Calcula cuántos días de vacaciones has ganado, tu saldo disponible tras lo ya tomado y planifica un bloque de permiso que salta los fines de semana.",
+      "Learn how many time off days you’ve earned, how much balance remains after taking, and plan time off blocks skipping weekends.",
     intro:
-      "¿Cuántos días de permiso tienes de verdad? Introduce tu cupo anual, lo que has ganado hasta ahora y lo que ya has tomado — la calculadora muestra tu saldo, lo que sigue acumulándose y puede planificar un bloque de vacaciones que salta los fines de semana.",
+      "How many time off days do you actually have? Enter your annual entitlement, days taken so far, and days carried over — calculator shows your balance, days still accruing, and can also plan time off blocks skipping weekends.",
     howTo: [
-      "Introduce los días anuales, los días tomados y los días arrastrados.",
-      "Elige el método de acumulación que usa tu empleador.",
-      "Usa el planificador de permisos para encontrar cuándo termina un bloque de días libres.",
+      "Enter annual entitlement, days taken so far, and days carried over.",
+      "Select your employer’s accrual method.",
+      "Use leave planner to see when blocks end.",
     ],
     faqs: [
       {
-        question: "¿Qué significa 'días disponibles'?",
-        answer: "Permiso acumulado más días arrastrados menos lo que ya has tomado. La proyección a fin de año asume que sigues acumulando hasta diciembre.",
+        question: "‘Available days’ means what?",
+        answer:
+          "Earned days + carried-over days − days already taken. Year-end estimate assumes you keep accruing through December.",
       },
       {
-        question: "¿Qué método de acumulación debo elegir?",
-        answer: "El mensual gana un doceavo por mes, el semanal/quincenal reparte el total anual a lo largo del año y el anual pone el cupo completo disponible desde el primer día.",
+        question: "Which accrual method should I choose?",
+        answer:
+          "Monthly: 1/12 of total each month, Weekly/ bi-weekly: total annual amount divided throughout the year, Annual: full entitlement available from day one.",
       },
       {
-        question: "¿Cómo cuenta días el planificador de permisos?",
-        answer: "Cuenta los días laborables (lun–vie) desde tu fecha de inicio y indica la fecha calendario en que termina tu bloque — los fines de semana intermedios no consumen permiso.",
+        question: "How does leave planner count days?",
+        answer:
+          "It counts working days (Monday–Friday) from your start date and tells which calendar date the block ends — weekend days between don’t consume leave.",
       },
     ],
+    ui: {
+      blockName: "PTO calculator",
+      annualDays: "Annual days",
+      takenDays: "Days taken",
+      carriedDays: "Carried over days",
+      accrualMethod: "Accrual method",
+      calculate: "Calculate",
+      clear: "Reset",
+      result: "Result",
+      availableDays: "Available days",
+      balance: "Balance",
+      planLeave: "Plan time off",
+    },
   },
   "retirement-calculator": {
-    seoTitle: "Calculadora de fecha de jubilación — ¿Cuándo puedo jubilarme?",
+    seoTitle: "Retirement Date Calculator — when can I retire?",
     seoDescription:
-      "Introduce tu fecha de nacimiento y la edad objetivo de jubilación para obtener la fecha exacta con una cuenta atrás en años, meses, días y semanas.",
+      "Enter your birth date and target retirement age and get exact retirement date, with countdown in years, months, weeks and weeks.",
     intro:
-      "Encuentra la fecha exacta en que alcanzas tu edad objetivo de jubilación. Introduce tu fecha de nacimiento y la edad a la que quieres jubilarte — obtendrás la fecha, más una cuenta atrás en años, meses, días y semanas. Todo se ejecuta en local.",
+      "Get exact date when you’ll reach your target retirement age. Enter your birth date and desired retirement age — you’ll get the date, with countdown in years, months, weeks and days. Everything calculates locally in your browser.",
     howTo: [
-      "Introduce tu fecha de nacimiento.",
-      "Define tu edad objetivo de jubilación (por ejemplo 65).",
-      "Lee la fecha de jubilación y la cuenta atrás de abajo.",
+      "Enter your birth date.",
+      "Set desired retirement age (e.g. 65).",
+      "Read retirement date and countdown below.",
     ],
     faqs: [
       {
-        question: "¿La edad de jubilación es igual en todas partes?",
-        answer: "No — las edades de pensión varían por país y esquema (60, 62, 65, 67…). Usa la edad que aplique a tu plan; esta herramienta simplemente calcula cuándo la alcanzas.",
+        question: "Is retirement age the same everywhere?",
+        answer:
+          "No — pension age varies by country and plan (60, 62, 65, 67…). Enter the age applicable to your plan; this tool just calculates when you’ll reach it.",
       },
       {
-        question: "¿Tiene en cuenta mi cumpleaños exacto?",
-        answer: "Sí — la fecha es tu cumpleaños más la edad objetivo, incluyendo el manejo del día bisiesto para los cumpleaños del 29 de febrero.",
+        question: "Does it use my actual birth date?",
+        answer:
+          "Yes — date = birth date + target age, including leap-day handling for 29 February birth dates.",
       },
       {
-        question: "¿Esto es consejo financiero?",
-        answer: "No. Es solo una calculadora de fechas — no modela ahorros, inflación ni reglas de pensión.",
+        question: "Is this financial advice?",
+        answer:
+          "No. This is just a date calculator — it does not model savings, inflation or pension rules.",
       },
     ],
+    ui: {
+      blockName: "Retirement calculator",
+      birthDate: "Birth date",
+      targetAge: "Target age",
+      calculate: "Calculate",
+      clear: "Reset",
+      result: "Result",
+      retirementDate: "Retirement date",
+      countdown: "Countdown",
+      years: "Years",
+      months: "Months",
+      weeks: "Weeks",
+      days: "Days",
+    },
   },
   "sleep-calculator": {
-    seoTitle: "Calculadora de sueño — Mejores horas para dormir y despertar por ciclo",
+    seoTitle: "Sleep Calculator — best bedtime and wake time by sleep cycle",
     seoDescription:
-      "Calcula la mejor hora de dormir para tu hora de despertar, o la mejor hora de despertar para tu hora de dormir, con ciclos de sueño de 90 minutos y 15 minutos para dormirse.",
+      "Based on 90-minute sleep cycles and 15 minutes to fall asleep, find best bedtime for your planned wake time or best wake time for your planned bedtime.",
     intro:
-      "Despertar a mitad de un ciclo de sueño profundo puede dejarte aturdido, sin importar cuánto hayas dormido. Esta calculadora trabaja hacia atrás y hacia adelante desde ciclos de sueño de 90 minutos (con 15 minutos para dormirse) para sugerir horas de dormir según tu hora de despertar elegida, y horas de despertar según tu hora de dormir. Todo se calcula en tu navegador.",
+      "No matter how long you want to sleep, waking up deep in a sleep cycle can make you feel tired. This calculator computes both directions using 90-minute sleep cycles (adding 15 minutes to fall asleep) — best bedtime for your planned wake time, and best wake time for your planned bedtime. All calculations happen in your browser.",
     howTo: [
-      "Para planificar tu mañana, mantén la hora de despertar que quieres y lee las horas de dormir sugeridas para 6, 5 y 4 ciclos de sueño.",
-      "Para planificar tu noche, define a qué hora piensas acostarte y lee las horas de despertar sugeridas para 6, 5 y 4 ciclos.",
-      "Elige la opción que te dé suficiente sueño para tu edad y horario — 5 ciclos (7,5 horas) es un objetivo común en adultos.",
+      "For morning planning: set desired wake time and read suggested bedtime for 6, 5 or 4 sleep cycles.",
+      "For night planning: set bedtime and read suggested wake time for 6, 5 or 4 sleep cycles.",
+      "Most adults aim for 5 cycles (7.5 hours) as target.",
     ],
     faqs: [
       {
-        question: "¿Cómo funciona la calculadora de sueño?",
+        question: "How does sleep calculator work?",
         answer:
-          "Asume que cada ciclo de sueño dura unos 90 minutos y añade 15 minutos para dormirse. Para una hora de despertar resta ciclos completos más el margen de 15 minutos para sugerir horas de dormir; para una hora de dormir los suma para sugerir horas de despertar.",
+          "It assumes each sleep cycle is about 90 minutes and adds 15 minutes to fall asleep. For planned wake time it subtracts full cycles (with 15-minute buffer) to suggest bedtime; for planned bedtime it adds cycles to suggest wake time.",
       },
       {
-        question: "¿Un ciclo de sueño de 90 minutos es exacto?",
-        answer: "No — los ciclos individuales varían aproximadamente entre 80 y 110 minutos, y el tiempo para dormirse también varía. Trata estas horas como objetivos útiles, no como una garantía. La mejor guía es lo descansado que te sientas por la mañana.",
+        question: "Is 90-minute sleep cycle exact?",
+        answer:
+          "No — cycles vary roughly between 80 and 110 minutes, and time to fall asleep also varies. Treat these as useful targets, not guarantees. How you feel in the morning is best guidance.",
       },
       {
-        question: "¿Cuánto sueño necesito?",
-        answer: "La mayoría de los adultos rinden mejor con 7–9 horas por noche. Los adolescentes y niños suelen necesitar más. La tabla muestra 6 ciclos (unas 9 horas de sueño), 5 ciclos (7,5 horas) y 4 ciclos (6 horas) para que elijas lo que te encaje.",
+        question: "How much sleep do I need?",
+        answer:
+          "Most adults feel best with 7–9 hours nightly. Teenagers and children typically need more. Table shows 6 cycles (approx. 9 hours), 5 cycles (7.5 hours) and 4 cycles (6 hours) so you can choose.",
       },
       {
-        question: "¿Y si la hora de dormir sugerida es anterior a ahora?",
-        answer: "Las horas dan la vuelta a la medianoche, así que un despertar temprano puede sugerir una hora de dormir de la víspera. Si ya pasó esa hora, elige menos ciclos o acuéstate lo antes que puedas.",
+        question: "If suggested bedtime is already past?",
+        answer:
+          "Times wrap around midnight, so suggested bedtime for early morning wake can be previous evening. If you’ve passed that time, choose fewer cycles or go to sleep as soon as possible.",
       },
     ],
+    ui: {
+      blockName: "Sleep calculator",
+      wakeTime: "Wake time",
+      sleepTime: "Bedtime",
+      cycles: "Cycles",
+      calculate: "Calculate",
+      clear: "Reset",
+      result: "Result",
+      suggestedSleep: "Suggested bedtime",
+      suggestedWake: "Suggested wake time",
+      cycles6: "6 cycles (approx. 9 hours)",
+      cycles5: "5 cycles (7.5 hours)",
+      cycles4: "4 cycles (6 hours)",
+    },
   },
   "time-duration-calculator": {
-    seoTitle: "Calculadora de duración — Tiempo transcurrido entre dos horas",
+    seoTitle: "Time Duration Calculator — duration between two times",
     seoDescription:
-      "Calcula la duración entre una hora de inicio y una de fin, incluida la que cruza la medianoche, en horas y minutos, horas decimales y minutos totales.",
+      "Find duration between start and end time, including overnight, in hours-minutes, decimal hours and total minutes.",
     intro:
-      "Calcula cuánto dura algo. Introduce una hora de inicio y una de fin para obtener la duración transcurrida en horas y minutos, horas decimales y minutos totales — y si la hora final es anterior a la inicial, la calculadora entiende que cruza la medianoche.",
+      "Find how long something lasts. Enter start and end time and see duration in hours-minutes, decimal hours and total minutes — and if end time is before start, calculator understands it as overnight.",
     howTo: [
-      "Introduce la hora de inicio y la de fin.",
-      "Si la hora final es anterior a la inicial, se trata como el día siguiente.",
-      "Lee la duración en horas y minutos, horas decimales y minutos totales.",
+      "Enter start and end time.",
+      "If end time is before start, it’s understood as overnight.",
+      "Read duration in hours-minutes, decimal hours and total minutes.",
     ],
     faqs: [
       {
-        question: "¿Puede la duración cruzar la medianoche?",
-        answer: "Sí. Si la hora final es anterior a la inicial, la calculadora añade 24 horas e indica que la duración cruza la medianoche.",
+        question: "Can duration be overnight?",
+        answer:
+          "Yes. If end time is before start, calculator adds 24 hours and tells you duration is overnight.",
       },
       {
-        question: "¿Muestra segundos?",
-        answer: "El resultado incluye los segundos totales además de horas y minutos, para ver duraciones exactas hasta el segundo.",
+        question: "Are seconds shown?",
+        answer:
+          "Result includes hours-minutes with total seconds, so you can see precise duration down to second.",
       },
       {
-        question: "¿Puedo calcular varios días?",
-        answer: "Esta herramienta compara horas dentro de un solo día o de madrugada. Para intervalos de varios días usa Working Hours Calculator o la herramienta Days Between Dates.",
+        question: "Can it calculate multiple-day spans?",
+        answer:
+          "This tool compares same-day or overnight times only. For multi-day spans use Working Hours Calculator or Days Between Dates tool.",
       },
     ],
+    ui: {
+      blockName: "Time duration calculator",
+      startTime: "Start time",
+      endTime: "End time",
+      calculate: "Calculate",
+      clear: "Reset",
+      result: "Result",
+      duration: "Duration",
+      hours: "Hours",
+      minutes: "Minutes",
+      totalMinutes: "Total minutes",
+      overnight: "Overnight",
+    },
   },
   "time-since": {
-    seoTitle: "Calculadora de tiempo transcurrido — Desde una fecha hasta hoy",
+    seoTitle: "Time Since Calculator — how long since a date-time",
     seoDescription:
-      "Calcula cuánto tiempo ha pasado desde una fecha y hora elegidas, mostrado como una duración en vivo en días, horas, minutos y segundos.",
+      "See live duration since chosen date-time in days, hours, minutes and seconds.",
     intro:
-      "Mira cuánto tiempo ha pasado desde cualquier fecha o momento. Introduce una fecha y hora pasadas para obtener una duración en vivo en días, horas, minutos y segundos — si la fecha es futura, la herramienta te dice cuánto falta para que llegue.",
+      "Find how much time has passed since any date-time. Enter past date-time and see live elapsed days, hours, minutes and seconds — if future date entered, calculator shows time until it arrives.",
     howTo: [
-      "Elige la fecha y hora pasadas desde las que quieres medir.",
-      "Lee el tiempo transcurrido en vivo en días, horas, minutos y segundos.",
-      "El tiempo transcurrido se actualiza automáticamente cada segundo.",
+      "Pick the past date-time to measure from.",
+      "See live elapsed days, hours, minutes and seconds — updates every second.",
+      "If future date entered, calculator shows time until it arrives.",
     ],
     faqs: [
       {
-        question: "¿Y si introduzco una fecha futura?",
-        answer: "La herramienta detecta que la fecha está en el futuro y cambia a mostrar el tiempo restante, así que la salida nunca es engañosa.",
+        question: "If I enter a future date?",
+        answer:
+          "Calculator recognizes future date and shows time until it arrives, so output is never confusing.",
       },
       {
-        question: "¿Se guarda el resultado?",
-        answer: "No — es una calculadora en vivo. Para hacer seguimiento de eventos entre visitas, usa las herramientas Event Countdown o Date Reminder.",
+        question: "Is result saved?",
+        answer:
+          "No — this is a live calculator. Use Event Countdown or Date Reminder tool for event tracking between visits.",
       },
       {
-        question: "¿Qué zona horaria se usa?",
-        answer: "La fecha y la hora se interpretan en la zona horaria local de tu navegador.",
+        question: "What time zone is used?",
+        answer:
+          "Date and time are understood in your browser’s local time zone.",
       },
     ],
+    ui: {
+      blockName: "Time Since",
+      pastDate: "Past date-time",
+      calculate: "Calculate",
+      clear: "Reset",
+      result: "Result",
+      timeElapsed: "Elapsed time",
+      days: "Days",
+      hours: "Hours",
+      minutes: "Minutes",
+      seconds: "Seconds",
+      untilNow: "Until now",
+    },
   },
   "time-unit-converter": {
-    seoTitle: "Conversor de unidades de tiempo — Segundos, minutos, horas, días y semanas",
+    seoTitle: "Time Unit Converter — milliseconds, seconds, minutes, hours, days and weeks",
     seoDescription:
-      "Convierte al instante entre milisegundos, segundos, minutos, horas, días y semanas, con el resultado mostrado también en cada otra unidad.",
+      "Instantly convert between milliseconds, seconds, minutes, hours, days and weeks; result shown in every other unit too.",
     intro:
-      "Convierte un valor de tiempo entre unidades comunes — milisegundos, segundos, minutos, horas, días y semanas. Introduce un valor, elige las unidades de origen y destino, y mira la conversión al instante junto con la misma cantidad expresada en cada otra unidad.",
+      "Convert a time value to common units — milliseconds, seconds, minutes, hours, days and weeks. Enter value, choose source and target unit, and see conversion instantly, same value in every other unit too.",
     howTo: [
-      "Introduce el valor de tiempo que quieres convertir.",
-      "Elige la unidad en la que está y la unidad a la que convertir.",
-      "Lee el valor convertido, más el equivalente en cada otra unidad de abajo.",
+      "Enter the time value to convert.",
+      "Choose which unit it is and which to convert to.",
+      "See converted value, same value shown in every other unit below.",
     ],
     faqs: [
       {
-        question: "¿Qué unidades se admiten?",
-        answer: "Milisegundos, segundos, minutos, horas, días y semanas. Todas las conversiones son exactas según definiciones fijas de unidades (por ejemplo, 1 día = 24 horas).",
+        question: "Which units are supported?",
+        answer:
+          "Milliseconds, seconds, minutes, hours, days and weeks. All conversions are based on precise fixed unit definitions (e.g., 1 day = 24 hours).",
       },
       {
-        question: "¿Se incluyen meses y años?",
-        answer: "No — los meses y años varían en duración, así que se excluyen a propósito para mantener las conversiones exactas. Usa días o semanas en su lugar.",
-      },
-      {
-        question: "¿Admite valores decimales?",
-        answer: "Sí, puedes introducir decimales como 1,5 horas o 0,25 días.",
+        question: "Are months and years included?",
+        answer:
+          "No — months and years vary in length, so deliberately omitted for precise conversions. Use days or weeks instead.",
       },
     ],
-  },
-  "time-until": {
-    seoTitle: "Calculadora de tiempo hasta — Cuenta atrás en vivo a cualquier fecha",
-    seoDescription:
-      "Calcula cuánto falta hasta una fecha y hora elegidas, mostrado como una cuenta atrás en vivo en días, horas, minutos y segundos.",
-    intro:
-      "Descubre exactamente cuánto falta hasta un evento, una fecha límite o una fecha. Introduce una fecha y hora futuras para ver una cuenta atrás en vivo con los días, horas, minutos y segundos restantes — si la fecha ya pasó, la herramienta te dice cuánto tiempo hace.",
-    howTo: [
-      "Elige la fecha y hora hacia las que cuentas hacia atrás.",
-      "Lee la cuenta atrás en vivo en días, horas, minutos y segundos.",
-      "La cuenta atrás se actualiza automáticamente cada segundo.",
-    ],
-    faqs: [
-      {
-        question: "¿Qué pasa si introduzco una fecha pasada?",
-        answer: "La herramienta te dice que el tiempo ya pasó y muestra cuánto tiempo hace, en lugar de una cuenta atrás.",
-      },
-      {
-        question: "¿Se guarda la cuenta atrás?",
-        answer: "No — esta herramienta calcula en vivo desde la fecha que introduces. Para guardar cuentas atrás entre visitas, usa la herramienta Event Countdown.",
-      },
-      {
-        question: "¿Qué zona horaria se usa?",
-        answer: "La fecha y la hora usan la zona horaria local de tu navegador.",
-      },
-    ],
+    ui: {
+      blockName: "Time unit converter",
+      value: "Value",
+      fromUnit: "From",
+      toUnit: "To",
+      convert: "Convert",
+      clear: "Reset",
+      result: "Result",
+      milliseconds: "Milliseconds",
+      seconds: "Seconds",
+      minutes: "Minutes",
+      hours: "Hours",
+      days: "Days",
+      weeks: "Weeks",
+    },
   },
   "weekly-planner": {
-    seoTitle: "Planificador semanal — Bloques de tiempo en los 7 días",
+    seoTitle: "Weekly Planner — weekly schedule planner",
     seoDescription:
-      "Planifica tu semana en bloques de tiempo: añade bloques a cualquier día, mira los totales por día, detecta solapamientos al instante y exporta el plan en CSV. Guardado en local.",
+      "Plan your week — add blocks for each day, edit and remove them.",
     intro:
-      "Distribuye toda tu semana en bloques de tiempo — trabajo profundo, reuniones, ejercicio, tareas. Cada día tiene su propia lista con un total planeado, los solapamientos se marcan en cuanto se crean y todo persiste en tu navegador.",
+      "Plan your week. Add blocks for each day, set name, start and end time, and visualize your weekly schedule.",
     howTo: [
-      "Añade un bloque: elige el día, el título y las horas de inicio y fin.",
-      "Mira cómo se actualizan en vivo los totales de cada día y las advertencias de solapamiento.",
-      "Exporta a CSV cuando quieras el plan fuera del navegador.",
+      "Select a day.",
+      "Add block name.",
+      "Set start and end time.",
+      "Visualize weekly schedule.",
     ],
     faqs: [
       {
-        question: "¿Cómo se manejan los solapamientos?",
-        answer: "Los bloques del mismo día que comparten cualquier minuto se resaltan en rojo — el planificador nunca deja pasar una doble reserva en silencio.",
+        question: "Is my data private?",
+        answer:
+          "Yes — blocks stay in this browser’s localStorage and never leave the device.",
       },
       {
-        question: "¿Dónde se guarda mi semana?",
-        answer: "En el almacenamiento local de este navegador. Borrar los datos del sitio la elimina, así que exporta un CSV o haz una copia de preferencias si el plan importa.",
-      },
-      {
-        question: "¿Puedo planificar solo la semana laboral?",
-        answer: "Sí — simplemente añade bloques de lunes a viernes e ignora las columnas del fin de semana; los totales solo cuentan los días que has usado.",
+        question: "Can I track more than one habit?",
+        answer:
+          "This page tracks only one habit (counter and grid share the same list). Open different browser profiles, or use for your most important habit.",
       },
     ],
-  },
-  "work-hours-converter": {
-    seoTitle: "Conversor de horas de trabajo — Horas semanales a mensuales y anuales",
-    seoDescription:
-      "Convierte las horas de trabajo semanales en equivalentes diarios, mensuales y anuales, con porcentaje FTE y estimación opcional de pago anual.",
-    intro:
-      "Convierte tu patrón de trabajo semanal en los números que realmente necesitas — horas al día, al mes y al año, tu porcentaje de equivalente a jornada completa y una estimación opcional de pago anual a partir de una tarifa por hora.",
-    howTo: [
-      "Introduce las horas que trabajas por semana.",
-      "Ajusta las semanas al año si no trabajas 52.",
-      "Añade opcionalmente una tarifa por hora para estimar el pago anual.",
-      "Lee los equivalentes diarios, mensuales y anuales de abajo.",
-    ],
-    faqs: [
-      {
-        question: "¿Cómo se calcula el FTE?",
-        answer: "Tus horas semanales divididas entre una semana estándar de 40 horas, en porcentaje. 20 horas por semana = 50% FTE. El estándar es ajustable en el cálculo.",
-      },
-      {
-        question: "¿Por qué 52 semanas al año?",
-        answer: "Es un año completo sin semanas sin pagar. Si tienes permiso sin sueldo, reduce el número para igualar tus semanas reales de trabajo.",
-      },
-      {
-        question: "¿Cómo se estiman las horas mensuales?",
-        answer: "Horas anuales divididas entre 12 — un promedio sencillo, no un conteo calendario por mes.",
-      },
-    ],
+    ui: {
+      blockName: "Day",
+      day: "Day",
+      addBlock: "Add block",
+      removeBlock: "Remove block",
+      habit: "Habit",
+      calculate: "Calculate",
+      clear: "Reset",
+      result: "Result",
+    },
   },
 };
 
