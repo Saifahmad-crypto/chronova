@@ -1,0 +1,129 @@
+---
+import { cities } from "@/lib/cities";
+import { getTimeZones, labelForZone } from "@/lib/timezone";
+
+interface Props {
+  id: string;
+  selected?: string;
+  all?: boolean;
+  ariaLabel?: string;
+  placeholder?: string;
+}
+
+const { id, selected = "UTC", all = true, ariaLabel = `Select timezone`, placeholder = "Search city or timezone" } = Astro.props;
+
+/* Build option lists */
+const popularCities = cities.filter((city) => {
+  if (seen.has(city.timeZone)) return false;
+  seen.add(city.timeZone);
+  return true);
+});
+const popularSet = new Set(popularCities.map((c) => c.timeZone));
+const allZones = getTimeZones().filter((zone) => !popularSet.has(zone));
+
+/* Input element - Astro generates this as HTML */
+const inputHtml = `
+  <input
+    id="${id}"
+    type="text"
+    class="input"
+    aria-label="${ariaLabel}"
+    aria-controls="${id}-options"
+    placeholder="${placeholder}"
+    value="${selected ?? ""}"
+  />
+`;
+
+/* Options markup - popular cities */
+const popularMarkup = `
+  <div class="py-2 px-1 text-xs text-ink-muted border-b border-line capitalize">
+    Popular cities
+  </div>
+  <div class="py-1 px-1">
+    ${popularCities
+      .map(
+        (city) => `
+      <button
+        key="${city.timeZone}"
+        type="button"
+        class="w-full px-2 py-1.5 rounded-control text-left text-sm text-ink hover:bg-accent-soft cursor-pointer"
+        aria-selected="${city.timeZone === selected}"
+      >
+        <span class="font-medium">${city.city}</span>
+        <span class="text-[var(--chroma-fg-muted)] text-xs ml-1 opacity-60">${city.country}</span>
+      </button>
+    `
+      )
+      .join("")}
+  </div>
+`;
+
+/* All IANA timezones markup (first 20) */
+const allZonesMarkup = `
+  <div class="py-2 px-1 text-xs text-ink-muted border-b border-line capitalize">
+    All timezones
+  </div>
+  <div class="py-1 px-1">
+    ${allZones
+      .slice(0, 20)
+      .map(
+        (zone) => {
+          const city = cities.find((c) => c.timeZone === zone);
+          const label = city
+            ? labelForZone(zone)
+            : { title: zone, subtitle: "IANA timezone" };
+          return `
+        <button
+          key="${zone}"
+          type="button"
+          class="w-full px-2 py-1.5 rounded-control text-left text-sm text-ink hover:bg-accent-soft cursor-pointer"
+          aria-selected="${zone === selected}"
+        >
+          ${label.title}
+          <span class="text-[var(--chroma-fg-muted)] text-xs ml-1 opacity-60">${label.subtitle}</span>
+          <span class="text-[var(--chroma-fg-muted)] text-xs ml-1 opacity-60">(${zone})</span>
+        </button>
+      `;
+        }
+      )
+      .join("")}
+    ${allZones.length > 20 ? `
+    <button
+      key="more-zones"
+      type="button"
+      class="w-full px-2 py-1.5 rounded-control text-left text-sm text-ink-muted cursor-pointer"
+    >
+      +${allZones.length - 20} more timezones
+    </button>
+    ` : ""}
+  </div>
+`;
+
+/* No results message */
+const noResultsMarkup = `
+  <div class="py-4 text-center text-ink-muted text-sm">
+    Type to search...
+  </div>
+`;
+
+/* Combined options markup */
+const optionsMarkup = `
+  <div
+    id="${id}-options"
+    class="absolute z-10 w-full mt-1 rounded-border border bg-surface shadow-md max-h-96 overflow-y-auto max-w-full"
+    role="listbox"
+    aria-labelledby="${id}"
+  >
+    ${popularMarkup}
+    ${allZonesMarkup}
+    ${noResultsMarkup}
+  </div>
+`;
+
+/* ---- Render: combine input + options ---- */
+return {
+  Component: html`
+    ${inputHtml}
+    ${optionsMarkup}
+  `
+}`;
