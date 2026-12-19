@@ -3,8 +3,20 @@ import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 import { localeFromPath } from "@/i18n/config";
 import { useToolUi } from "@/i18n/content";
+import { loadToolState, saveToolState, STATE_KEY } from "@/lib/storage";
 
+const search = Astro.url.searchParams;
 const locale = localeFromPath(Astro.url.pathname);
+
+// Shareable link parameters from URL
+const urlFrom = search.get("from") ?? "";
+const urlTo = search.get("to") ?? "";
+const urlDate = search.get("date") ?? "";
+const urlBreak = search.get("break") ?? "";
+const urlRate = search.get("rate") ?? "";
+const urlOtAfter = search.get("ot-after") ?? "";
+const urlOtMult = search.get("ot-mult") ?? "";
+
 const ui = useToolUi(locale, "time-card-calculator", {
   blockName: "Time card calculator",
   from: "From",
@@ -96,6 +108,9 @@ const ui = useToolUi(locale, "time-card-calculator", {
       <p class="text-xs text-ink-muted">Overtime applies to hours beyond the daily threshold, at the multiplier you choose.</p>
       <button type="button" id="tc-reset" class="btn-ghost px-2.5 py-1.5 text-xs" onclick="if(!confirm('Are you sure you want to clear all shift data? This cannot be undone.')) return false;">
 {ui.reset}</button>
+      <a href="" id="tc-share-link" target="_blank" rel="noopener noreferrer" class="btn-ghost px-2.5 py-1.5 text-xs ml-2" aria-label="Share this configuration" hidden>
+        Share
+      </a>
     </div>
     <p id="tc-error" class="field-error" role="alert" hidden></p>
   </div>
@@ -296,6 +311,33 @@ const ui = useToolUi(locale, "time-card-calculator", {
     if (typeof saved.rate === "string" && rateInput) rateInput.value = saved.rate;
     if (typeof saved.otAfter === "string" && otAfterInput) otAfterInput.value = saved.otAfter;
     if (typeof saved.otMult === "string" && otMultInput) otMultInput.value = saved.otMult;
+  }
+
+  // Initialize from URL parameters (shareable links)
+  if (urlFrom && inInput) inInput.value = urlFrom;
+  if (urlTo && outInput) outInput.value = urlTo;
+  if (urlBreak && breakInput) breakInput.value = urlBreak;
+  if (urlRate && rateInput) rateInput.value = urlRate;
+  if (urlOtAfter && otAfterInput) otAfterInput.value = urlOtAfter;
+  if (urlOtMult && otMultInput) otMultInput.value = urlOtMult;
+
+  // Generate shareable link URL
+  function generateShareUrl(): string {
+    const params = new URLSearchParams();
+    if (inInput?.value) params.set("from", inInput.value);
+    if (outInput?.value) params.set("to", outInput.value);
+    if (breakInput?.value) params.set("break", breakInput.value);
+    if (rateInput?.value) params.set("rate", rateInput.value);
+    if (otAfterInput?.value) params.set("ot-after", otAfterInput.value);
+    if (otMultInput?.value) params.set("ot-mult", otMultInput.value);
+    return window.location.origin + window.location.pathname + "?" + params.toString();
+  }
+
+  // Set share link
+  const shareLink = document.getElementById("tc-share-link") as HTMLAnchorElement;
+  if (shareLink) {
+    shareLink.href = generateShareUrl();
+    shareLink.hidden = false;
   }
 
   [inInput, outInput, breakInput, rateInput, otAfterInput, otMultInput].forEach((input) => {
