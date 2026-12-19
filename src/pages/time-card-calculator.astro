@@ -104,6 +104,12 @@ const ui = useToolUi(locale, "time-card-calculator", {
         <input id="tc-ot-mult" type="number" class="input tabular-nums" min="1" max="5" step="0.1" inputmode="decimal" value="1.5" />
       </div>
     </div>
+    <!-- Progressive Disclosure: Basic/Advanced toggle -->
+    <div class="mb-4 progressive-toggle" role="group" aria-label="{ui.basicAdvancedToggle}">
+      <button type="button" id="tc-basic-toggle" class="btn-ghost px-2.5 py-1.5 text-xs {progressiveState === 'advanced' ? 'hidden' : ''} me-2">{ui.basic}</button>
+      <button type="button" id="tc-advanced-toggle" class="btn-ghost px-2.5 py-1.5 text-xs {progressiveState === 'basic' ? 'hidden' : ''} ml-2">{ui.advanced}</button>
+    </div>
+
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
       <p class="text-xs text-ink-muted">Overtime applies to hours beyond the daily threshold, at the multiplier you choose.</p>
       <button type="button" id="tc-reset" class="btn-ghost px-2.5 py-1.5 text-xs" onclick="if(!confirm('Are you sure you want to clear all shift data? This cannot be undone.')) return false;">
@@ -111,6 +117,22 @@ const ui = useToolUi(locale, "time-card-calculator", {
       <a href="" id="tc-share-link" target="_blank" rel="noopener noreferrer" class="btn-ghost px-2.5 py-1.5 text-xs ml-2" aria-label="Share this configuration" hidden>
         Share
       </a>
+    </div>
+
+    <!-- Advanced fields (hidden by default in Basic mode) -->
+    <div id="tc-advanced-fields" class="mt-4 space-y-3 {progressiveState === 'advanced' ? '' : 'hidden'}">
+      <div>
+        <label for="tc-rate" class="field-label">{ui.rate} (USD, optional)</label>
+        <input id="tc-rate" type="number" class="input tabular-nums" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 25" />
+      </div>
+      <div>
+        <label for="tc-ot-after" class="field-label">Overtime after (hours)</label>
+        <input id="tc-ot-after" type="number" class="input tabular-nums" min="0" max="24" step="0.5" inputmode="decimal" value="8" />
+      </div>
+      <div>
+        <label for="tc-ot-mult" class="field-label">{ui.multiplier}</label>
+        <input id="tc-ot-mult" type="number" class="input tabular-nums" min="1" max="5" step="0.1" inputmode="decimal" value="1.5" />
+      </div>
     </div>
     <p id="tc-error" class="field-error" role="alert" hidden></p>
   </div>
@@ -339,6 +361,37 @@ const ui = useToolUi(locale, "time-card-calculator", {
     shareLink.href = generateShareUrl();
     shareLink.hidden = false;
   }
+
+  // Progressive Disclosure state: "basic" or "advanced"
+  const progressiveStateKey = "chronova.timecard.progressiveState";
+  let progressiveState: "basic" | "advanced" = "advanced";
+  try {
+    const saved = window.localStorage.getItem(progressiveStateKey);
+    if (saved === "basic" || saved === "advanced") progressiveState = saved;
+  } catch {
+    /* localStorage unavailable */
+  }
+
+  function toggleProgressive(mode: "basic" | "advanced"): void {
+    progressiveState = mode;
+    try {
+      window.localStorage.setItem(progressiveStateKey, mode);
+    } catch {
+      /* storage unavailable */
+    }
+    // Update button visibility
+    const basicToggle = byId<HTMLButtonElement>("tc-basic-toggle");
+    const advancedToggle = byId<HTMLButtonElement>("tc-advanced-toggle");
+    const advancedFields = byId("tc-advanced-fields");
+    if (basicToggle && advancedToggle && advancedFields) {
+      basicToggle.classList.toggle("hidden", mode !== "basic");
+      advancedToggle.classList.toggle("hidden", mode !== "advanced");
+      advancedFields.classList.toggle("hidden", mode !== "advanced");
+    }
+  }
+
+  document.getElementById("tc-basic-toggle")?.addEventListener("click", () => toggleProgressive("basic"));
+  document.getElementById("tc-advanced-toggle")?.addEventListener("click", () => toggleProgressive("advanced"));
 
   [inInput, outInput, breakInput, rateInput, otAfterInput, otMultInput].forEach((input) => {
     input?.addEventListener("input", () => {

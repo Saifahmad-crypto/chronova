@@ -144,7 +144,33 @@ const pageDescription = t(locale, "tools.subtitle", { count: tools.length, categ
       </div>
       <a href={localePath(locale, "/categories")} class="btn-secondary shrink-0">{t(locale, "tools.browseCategories")}</a>
     </div>
-  </div>
+
+    <div id="mp-comparison" class="card mt-8 p-6 hidden sm:block">
+      <h3 class="text-[15px] font-semibold text-ink mb-4">{t(locale, "tools.compareTitle")}</h3>
+      <div class="grid grid-cols-2 gap-4 mb-4">
+        <div>
+          <label class="block text-sm text-ink-secondary mb-2">{t(locale, "tools.compareTool1")}</label>
+          <select id="compare-tool1" class="input w-full mb-3">
+            <option value="">Select a tool</option>
+            {sortedTools.map((tool) => (
+              <option value={tool.slug}>{tool.name}</option>
+            ))}
+          </select>
+          <div id="compare1-details" class="p-3 bg-surface subtle rounded border line"></div>
+        </div>
+        <div>
+          <label class="block text-sm text-ink-secondary mb-2">{t(locale, "tools.compareTool2")}</label>
+          <select id="compare-tool2" class="input w-full mb-3">
+            <option value="">Select a tool</option>
+            {sortedTools.map((tool) => (
+              <option value={tool.slug}>{tool.name}</option>
+            ))}
+          </select>
+          <div id="compare2-details" class="p-3 bg-surface subtle rounded border line"></div>
+        </div>
+      </div>
+      <button id="compare-go" class="btn-primary w-full">{t(locale, "tools.compareGo")}</button>
+    </div>
 </BaseLayout>
 
 <script>
@@ -253,6 +279,53 @@ const pageDescription = t(locale, "tools.subtitle", { count: tools.length, categ
     }
     const requestedQuery = params.get("q");
     if (requestedQuery && input) input.value = requestedQuery;
+
+    // Comparison mode: select two tools to compare
+    const compareTool1 = document.getElementById("compare-tool1") as HTMLSelectElement;
+    const compareTool2 = document.getElementById("compare-tool2") as HTMLSelectElement;
+    const compareGo = document.getElementById("compare-go") as HTMLButtonElement;
+    const compare1Details = document.getElementById("compare1-details") as HTMLDivElement;
+    const compare2Details = document.getElementById("compare2-details") as HTMLDivElement;
+    const comparisonSection = document.getElementById("mp-comparison") as HTMLDivElement;
+
+    function updateComparisonDetails(select: HTMLSelectElement, detailsDiv: HTMLDivElement, toolNum: number): void {
+      const selectedSlug = select.value;
+      if (!selectedSlug) {
+        detailsDiv.innerHTML = "";
+        return;
+      }
+      const tool = sortedTools.find((t) => t.slug === selectedSlug);
+      if (tool) {
+        const copy = localizedTool(locale, selectedSlug);
+        const name = copy?.name ?? tool.name;
+        const summary = copy?.summary ?? tool.summary;
+        const category = tool.category;
+        const route = tool.route;
+        detailsDiv.innerHTML = `
+          <p><strong>${name}</strong></p>
+          <p class="text-xs text-ink-secondary">Category: ${category}</p>
+          <p class="text-xs text-ink-secondary">Route: ${route}</p>
+          <p class="text-xs text-ink-secondary truncated">${summary}</p>
+        `;
+      } else {
+        detailsDiv.innerHTML = "<p>Tool not found</p>";
+      }
+    }
+
+    function applyComparison(): void {
+      const tool1 = compareTool1.value;
+      const tool2 = compareTool2.value;
+      updateComparisonDetails(compareTool1, compare1Details, 1);
+      updateComparisonDetails(compareTool2, compare2Details, 2);
+      comparisonSection.classList.toggle("hidden", !tool1 || !tool2);
+    }
+
+    compareTool1?.addEventListener("change", applyComparison);
+    compareTool2?.addEventListener("change", applyComparison);
+    compareGo?.addEventListener("click", applyComparison);
+
+    // Initialize
+    applyComparison();
 
     applySort();
     apply();

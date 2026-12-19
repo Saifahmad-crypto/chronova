@@ -562,6 +562,95 @@ const alternates = locales.map((code) => ({
         initReveal();
         initSegmented();
         initBackToTop();
+        // Record this page visit as a recent tool
+        (() => {
+          const barePath = stripLocale(Astro.url.pathname);
+          const path = barePath === "" ? "/" : barePath;
+          if (path !== "/" && path !== "/tools" && path !== "/categories") {
+            try {
+              const raw = localStorage.getItem("chronova-recent-tools");
+              const existing = raw ? JSON.parse(raw) : [];
+              const normalized = path.replace(/\/+$/, "");
+              const filtered = existing.filter((item: string) => item.replace(/\/+$/, "") !== normalized);
+              const next = [normalized, ...filtered].slice(0, 5);
+              localStorage.setItem("chronova-recent-tools", JSON.stringify(next));
+              window.dispatchEvent(new CustomEvent("chronova:recents", { detail: next }));
+            } catch {
+              /* ignore */
+            }
+          }
+        })();
+        // Record tool visit for usage analytics (opt-in/opt-out)
+        (() => {
+          try {
+            const analyticsEnabled = localStorage.getItem("chronova-analytics-enabled");
+            if (analyticsEnabled !== "1") return;
+            const barePath = stripLocale(Astro.url.pathname);
+            const path = barePath === "" ? "/" : barePath;
+            const slug = path.replace(/^\/|\/$/g, "");
+            if (!slug || slug === "index") return;
+            // Map slug to tool name
+            const toolNameMap: Record<string, string> = {
+              "/world-clock": "World Clock",
+              "/timezone-converter": "Timezone Converter",
+              "/time-difference": "Time Difference",
+              "/meeting-planner": "Meeting Planner",
+              "/days-between-dates": "Days Between Dates",
+              "/age-calculator": "Age Calculator",
+              "/age-difference-calculator": "Age Difference",
+              "/pto-calculator": "PTO Calculator",
+              "/fasting-tracker": "Fasting Tracker",
+              "/recurring-date-calculator": "Recurring Date",
+              "/random-date-generator": "Random Date",
+              "/expiry-date-calculator": "Expiry Date",
+              "/payment-due-date-calculator": "Payment Due Date",
+              "/pregnancy-due-date-calculator": "Pregnancy Due Date",
+              "/alarm-clock": "Alarm Clock",
+              "/timer": "Timer",
+              "/stopwatch": "Stopwatch",
+              "/pomodoro-timer": "Pomodoro Timer",
+              "/interval-timer": "Interval Timer",
+              "/countdown": "Countdown",
+              "/working-hours-calculator": "Work Hours",
+              "/time-card-calculator": "Time Card Calculator",
+              "/decimal-hours-converter": "Decimal Hours",
+              "/converter": "Converter",
+              "/sunrise-sunset-calculator": "Sunrise-Sunset",
+              "/flight-time-calculator": "Flight Time",
+              "/time-zone-converter": "Time Zone",
+              "/time-calculator": "Time Calculator",
+              "/time-duration-calculator": "Time Duration",
+              "/work-hours-converter": "Work Hours",
+              "/shift-planner": "Shift Planner",
+              "/business-days-calculator": "Business Days",
+              "/calendar-generator": "Calendar",
+              "/calendar-week-converter": "Week Converter",
+              "/date-calculator": "Date Calculator",
+              "/date-difference": "Date Difference",
+              "/date-duration-calculator": "Date Duration",
+              "/anniversary-countdown": "Anniversary Countdown",
+              "/birthday-countdown": "Birthday Countdown",
+              "/dst-checker": "DST Checker",
+              "/long-weekend-finder": "Long Weekend",
+              "/year-progress": "Year Progress",
+              "/yearly-calendar": "Yearly Calendar",
+              "/week-number": "Week Number",
+              "/weekly-planner": "Weekly Planner",
+              "/daily-planner": "Daily Planner",
+              "/es/": "ES",
+              "/hi/": "Hindi",
+            };
+            const name = toolNameMap[slug] ?? slug.replace(/-/g, " ");
+            // Record the visit directly in localStorage (privacy-first, never leaves device)
+            const data = JSON.parse(localStorage.getItem("chronova-tool-usage") || "{}");
+            if (!data[slug]) data[slug] = { count: 0, lastVisitedAt: new Date().toISOString() };
+            data[slug].count = (data[slug].count ?? 0) + 1;
+            data[slug].lastVisitedAt = new Date().toISOString();
+            localStorage.setItem("chronova-tool-usage", JSON.stringify(data));
+          } catch {
+            /* ignore */
+          }
+        })();
       });
     </script>
 
