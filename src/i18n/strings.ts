@@ -391,6 +391,8 @@ export const strings = {
     "uiCommon.months": "Months",
     "uiCommon.years": "Years",
     "uiCommon.milliseconds": "Milliseconds",
+    "uiCommon.blockName": "Block name",
+    "uiCommon.calculate": "Calculate",
 
     // Global copy-button feedback (lib/tool-ui initCopyButtons)
     "copy.label": "Copy",
@@ -876,6 +878,8 @@ export const strings = {
     "uiCommon.months": "महीने",
     "uiCommon.years": "वर्ष",
     "uiCommon.milliseconds": "मिलीसेकंड",
+    "uiCommon.blockName": "Block name",
+    "uiCommon.calculate": "Calculate",
 
     // Global copy-button feedback (lib/tool-ui initCopyButtons)
     "copy.label": "कॉपी करें",
@@ -1362,6 +1366,8 @@ export const strings = {
     "uiCommon.months": "Meses",
     "uiCommon.years": "Años",
     "uiCommon.milliseconds": "Milisegundos",
+    "uiCommon.blockName": "Block name",
+    "uiCommon.calculate": "Calculate",
 
     // Global copy-button feedback (lib/tool-ui initCopyButtons)
     "copy.label": "Copiar",

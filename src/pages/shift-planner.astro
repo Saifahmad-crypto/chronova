@@ -8,6 +8,28 @@ import {
   type ShiftType,
   type Employee,
 } from "@/lib/shift-planner";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "shift-planner", {
+  blockName: "Shift planner",
+  from: "From",
+  to: "To",
+  startDate: "Start date",
+  weekday: "Weekday",
+  nth: "Nth",
+  month: "Month",
+  find: "Find",
+  list: "List",
+  resultLabel: "Result",
+  occurrences: "Occurrences",
+  noOccurrences: "No occurrences",
+  error: "Error",
+  generate: "Generate",
+  clear: "Clear",
+  hours: "Hours",
+});
 
 const rotationOptions = Object.entries(SHIFT_TYPES).map(([key]) => key);
 
@@ -46,16 +68,17 @@ const patternOptions = [
     {
       question: "Is my data saved?",
       answer:
-        "No — the shift planner doesn’t save to localStorage yet. Export or screenshot the roster if you need to keep it.",
+        "No — the shift planner doesn't save to localStorage yet. Export or screenshot the roster if you need to keep it.",
     },
   ]}
   related={["working-hours-calculator", "meeting-planner", "time-card-calculator"]}
   image="/og/tools/shift-planner.png"
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div>
-        <label for="sp-start" class="field-label">Start date</label>
+        <label for="sp-start" class="field-label">{ui.from}</label>
         <input id="sp-start" type="date" class="input" />
       </div>
       <div>
@@ -114,7 +137,7 @@ const patternOptions = [
     </div>
 
     <div class="mt-4 flex items-center gap-2">
-      <button type="button" id="sp-generate" class="btn-primary">Generate roster</button>
+      <button type="button" id="sp-generate" class="btn-primary">{ui.generate}</button>
       <button type="button" id="sp-reset" class="btn-ghost">Reset</button>
     </div>
   </div>

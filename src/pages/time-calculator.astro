@@ -1,5 +1,27 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "time-calculator", {
+  blockName: "Time calculator",
+  from: "From",
+  to: "To",
+  startDate: "Start time",
+  weekday: "Weekday",
+  nth: "Nth",
+  month: "Month",
+  find: "Find",
+  list: "List",
+  resultLabel: "Result",
+  occurrences: "Occurrences",
+  noOccurrences: "No occurrences",
+  error: "Error",
+  generate: "Calculate",
+  clear: "Clear",
+});
+
 ---
 
 <ToolLayout
@@ -28,109 +50,29 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["decimal-hours-converter", "timesheet-calculator", "date-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="flex flex-wrap gap-2" role="tablist" aria-label="Operation">
-      <button type="button" id="tc-tab-add" role="tab" aria-selected="true" class="btn-primary text-sm">Add time</button>
+      <button type="button" id="tc-tab-add" role="tab" aria-selected="true" class="btn-primary text-sm">{ui.from}</button>
       <button type="button" id="tc-tab-sub" role="tab" aria-selected="false" class="btn-secondary text-sm">Subtract</button>
       <button type="button" id="tc-tab-diff" role="tab" aria-selected="false" class="btn-secondary text-sm">Difference</button>
     </div>
 
     <div class="mt-5 grid gap-4 sm:grid-cols-2">
       <div id="tc-field-a">
-        <label for="tc-a" class="field-label" id="tc-label-a">Time</label>
+        <label for="tc-a" class="field-label" id="tc-label-a">{ui.from}</label>
         <input id="tc-a" type="text" class="input font-mono" placeholder="2:30 PM or 14:30" />
       </div>
       <div id="tc-field-b">
-        <label for="tc-b" class="field-label" id="tc-label-b">Duration to add</label>
+        <label for="tc-b" class="field-label" id="tc-label-b">{ui.to}</label>
         <input id="tc-b" type="text" class="input font-mono" placeholder="45, 1:30 or 1.5" />
       </div>
     </div>
 
     <div class="result-box mt-4">
-      <p class="result-label" id="tc-result-label">Result</p>
+      <p class="result-label">{ui.resultLabel}</p>
       <p id="tc-out" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-4xl">—</p>
       <p id="tc-lead" class="mt-2 text-sm text-ink-secondary">Enter values above.</p>
     </div>
   </div>
 </ToolLayout>
-
-<script>
-  import { addTime, diffTimes, formatDurationLong, formatMinutes, parseDuration, parseTimeOfDay, subtractTime } from "../lib/time-calc";
-  import { byId, setText } from "../lib/tool-ui";
-
-  type Mode = "add" | "sub" | "diff";
-  let mode: Mode = "add";
-
-  const tabs: Record<Mode, HTMLButtonElement | null> = {
-    add: byId<HTMLButtonElement>("tc-tab-add"),
-    sub: byId<HTMLButtonElement>("tc-tab-sub"),
-    diff: byId<HTMLButtonElement>("tc-tab-diff"),
-  };
-  const inputA = byId<HTMLInputElement>("tc-a");
-  const inputB = byId<HTMLInputElement>("tc-b");
-  const labelA = byId("tc-label-a");
-  const labelB = byId("tc-label-b");
-  const resultLabel = byId("tc-result-label");
-
-  function setMode(next: Mode): void {
-    mode = next;
-    for (const [key, button] of Object.entries(tabs)) {
-      if (!button) continue;
-      const active = key === mode;
-      button.setAttribute("aria-selected", String(active));
-      button.classList.toggle("btn-primary", active);
-      button.classList.toggle("btn-secondary", !active);
-    }
-    if (labelA) labelA.textContent = mode === "diff" ? "From time" : "Time";
-    if (labelB) labelB.textContent = mode === "diff" ? "To time" : mode === "add" ? "Duration to add" : "Duration to subtract";
-    if (inputB) inputB.placeholder = mode === "diff" ? "5:30 PM or 17:30" : "45, 1:30 or 1.5";
-    if (resultLabel) resultLabel.textContent = mode === "diff" ? "Difference" : "Result";
-    update();
-  }
-
-  function update(): void {
-    const rawA = inputA?.value ?? "";
-    const rawB = inputB?.value ?? "";
-    const a = parseTimeOfDay(rawA);
-    if (a === null) {
-      setText(byId("tc-out"), "—");
-      setText(byId("tc-lead"), "Enter a time like 14:30 or 2:30 PM.");
-      return;
-    }
-
-    if (mode === "diff") {
-      const b = parseTimeOfDay(rawB);
-      if (b === null) {
-        setText(byId("tc-out"), "—");
-        setText(byId("tc-lead"), "Enter both times to find the difference.");
-        return;
-      }
-      const diff = diffTimes(a, b);
-      setText(byId("tc-out"), formatMinutes(diff.absMinutes));
-      setText(
-        byId("tc-lead"),
-        `${formatDurationLong(diff.absMinutes)} between the two times${diff.crossesMidnight ? " (crosses midnight)" : ""}. Signed: ${diff.minutes >= 0 ? "+" : "−"}${formatMinutes(Math.abs(diff.minutes))}.`,
-      );
-      return;
-    }
-
-    const duration = parseDuration(rawB);
-    if (duration === null) {
-      setText(byId("tc-out"), "—");
-      setText(byId("tc-lead"), "Enter a duration like 45, 1:30 or 1.5.");
-      return;
-    }
-    const result = mode === "add" ? addTime(a, duration) : subtractTime(a, duration);
-    const shiftText =
-      result.dayShift === 0 ? "same day" : result.dayShift > 0 ? `+${result.dayShift} day${result.dayShift === 1 ? "" : "s"}` : `${result.dayShift} days`;
-    setText(byId("tc-out"), result.label);
-    setText(byId("tc-lead"), `${formatMinutes(Math.abs(duration))} ${mode === "add" ? "added to" : "subtracted from"} the time — ${shiftText}.`);
-  }
-
-  tabs.add?.addEventListener("click", () => setMode("add"));
-  tabs.sub?.addEventListener("click", () => setMode("sub"));
-  tabs.diff?.addEventListener("click", () => setMode("diff"));
-  inputA?.addEventListener("input", update);
-  inputB?.addEventListener("input", update);
-  setMode("add");
-</script>

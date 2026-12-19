@@ -1,6 +1,32 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "time-card-calculator", {
+  blockName: "Time card calculator",
+  from: "From",
+  to: "To",
+  startDate: "Start time",
+  weekday: "Weekday",
+  nth: "Nth",
+  month: "Month",
+  find: "Find",
+  list: "List",
+  resultLabel: "Result",
+  occurrences: "Occurrences",
+  noOccurrences: "No occurrences",
+  error: "Error",
+  generate: "Calculate",
+  clear: "Clear",
+  hours: "Hours",
+  minutes: "Minutes",
+  rate: "Rate",
+  pay: "Pay",
+});
+
 ---
 
 <ToolLayout
@@ -38,10 +64,11 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["timesheet-calculator", "working-hours-calculator", "time-duration-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div>
-        <label for="tc-in" class="field-label">Clock in</label>
+        <label for="tc-in" class="field-label">{ui.from}</label>
         <input id="tc-in" type="time" class="input tabular-nums" value="09:00" />
       </div>
       <div>
@@ -53,7 +80,7 @@ import CopyButton from "@/components/CopyButton.astro";
         <input id="tc-break" type="number" class="input tabular-nums" min="0" max="1440" step="1" inputmode="numeric" value="30" />
       </div>
       <div>
-        <label for="tc-rate" class="field-label">Hourly rate (USD, optional)</label>
+        <label for="tc-rate" class="field-label">{ui.rate} (USD, optional)</label>
         <input id="tc-rate" type="number" class="input tabular-nums" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 25" />
       </div>
       <div>
@@ -61,20 +88,20 @@ import CopyButton from "@/components/CopyButton.astro";
         <input id="tc-ot-after" type="number" class="input tabular-nums" min="0" max="24" step="0.5" inputmode="decimal" value="8" />
       </div>
       <div>
-        <label for="tc-ot-mult" class="field-label">Overtime multiplier</label>
+        <label for="tc-ot-mult" class="field-label">{ui.multiplier}</label>
         <input id="tc-ot-mult" type="number" class="input tabular-nums" min="1" max="5" step="0.1" inputmode="decimal" value="1.5" />
       </div>
     </div>
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
       <p class="text-xs text-ink-muted">Overtime applies to hours beyond the daily threshold, at the multiplier you choose.</p>
-      <button type="button" id="tc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset</button>
+      <button type="button" id="tc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.reset}</button>
     </div>
     <p id="tc-error" class="field-error" role="alert" hidden></p>
   </div>
 
   <section class="mt-5" aria-live="polite" aria-label="Time card result">
     <div id="tc-empty" class="result-box" hidden>
-      <p class="result-label">Shift total</p>
+      <p class="result-label">{ui.result}</p>
       <p id="tc-empty-text" class="mt-2 text-sm leading-relaxed text-ink-secondary">
         Enter a valid clock-in and clock-out time to calculate your shift.
       </p>
@@ -83,25 +110,25 @@ import CopyButton from "@/components/CopyButton.astro";
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Time worked this shift</p>
+            <p class="result-label">{ui.timeWorkedThisShift}</p>
             <p id="tc-total" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">7h 30m</p>
             <p id="tc-total-decimal" class="mt-2 text-sm text-ink-secondary tabular-nums">7.50 hours</p>
           </div>
-          <CopyButton target="#tc-copy-summary" label="Copy summary" />
+          <CopyButton target="#tc-copy-summary" label="{ui.copySummary}" />
         </div>
         <p id="tc-copy-summary" class="sr-only"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
-          <dt class="result-label">Regular hours</dt>
+          <dt class="result-label">{ui.regularHours}</dt>
           <dd id="tc-regular" class="mt-1 text-sm font-medium text-ink tabular-nums">7h 30m</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Overtime hours</dt>
+          <dt class="result-label">{ui.overtimeHours}</dt>
           <dd id="tc-overtime" class="mt-1 text-sm font-medium text-ink tabular-nums">0h 0m</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Estimated gross pay</dt>
+          <dt class="result-label">{ui.estimatedGrossPay}</dt>
           <dd id="tc-pay" class="mt-1 text-sm font-medium text-ink tabular-nums">Enter a rate to estimate</dd>
         </div>
       </dl>
@@ -290,7 +317,7 @@ import CopyButton from "@/components/CopyButton.astro";
     if (otMultInput) otMultInput.value = "1.5";
     clearToolState(STATE_KEY);
     compute();
-    showToast("Time card reset");
+    showToast("{ui.reset}");
   });
 
   compute();

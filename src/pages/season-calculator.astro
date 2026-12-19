@@ -1,12 +1,34 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "season-calculator", {
+  blockName: "Season",
+  from: "From",
+  to: "To",
+  startDate: "Start date",
+  endDate: "End date",
+  weekday: "Weekday",
+  nth: "Nth",
+  month: "Month",
+  find: "Find",
+  list: "List",
+  resultLabel: "Result",
+  occurrences: "Occurrences",
+  noOccurrences: "No occurrences",
+  error: "Error",
+  generate: "Generate",
+  clear: "Clear",
+});
 ---
 
 <ToolLayout
   slug="season-calculator"
   seoTitle="Season Calculator — Equinox & Solstice Dates for Any Year"
   seoDescription="Find the astronomical season for any date (north or south hemisphere) plus all four equinox and solstice dates for the year."
-  intro="Which season are we in — and when does the next one start? Pick a date and a hemisphere to get the current astronomical season with a countdown, plus the exact equinox and solstice instants for that year."
+  intro="Pick a date and a hemisphere to get the current astronomical season with a countdown, plus the exact equinox and solstice instants for that year."
   howTo={[
     "Choose a date (defaults to today) and your hemisphere.",
     "Read the current season, its start date and days remaining.",
@@ -28,10 +50,11 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["moon-phase-calculator", "sunrise-sunset-calculator", "yearly-calendar"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="ss-date" class="field-label">Date</label>
+        <label for="ss-date" class="field-label">{ui.from}</label>
         <input id="ss-date" type="date" class="input" />
       </div>
       <div>

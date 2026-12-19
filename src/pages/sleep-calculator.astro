@@ -1,12 +1,36 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "sleep-calculator", {
+  blockName: "Sleep calculator",
+  from: "From",
+  to: "To",
+  startDate: "Start date",
+  weekday: "Weekday",
+  nth: "Nth",
+  month: "Month",
+  find: "Find",
+  list: "List",
+  resultLabel: "Result",
+  occurrences: "Occurrences",
+  noOccurrences: "No occurrences",
+  error: "Error",
+  generate: "Generate",
+  clear: "Clear",
+  hours: "Hours",
+  minutes: "Minutes",
+});
+
 ---
 
 <ToolLayout
   slug="sleep-calculator"
   seoTitle="Sleep Calculator — Best Bedtime & Wake-Up Times by Sleep Cycle"
   seoDescription="Work out the best bedtime for your wake-up time, or the best wake-up times for your bedtime, based on 90-minute sleep cycles and 15 minutes to fall asleep."
-  intro="Waking up in the middle of a deep sleep cycle can leave you groggy, no matter how long you slept. This calculator works backwards and forwards from 90-minute sleep cycles (with 15 minutes allowed to fall asleep) to suggest bedtimes for a chosen wake-up time, and wake-up times for a chosen bedtime. Everything is computed in your browser."
+  intro="Waking up in the middle of a deep sleep cycle can leave you groggy, no matter how long you slept. This calculator works backwards and forwards from 90-minute sleep cycles (with 15 minutes to fall asleep) to suggest bedtimes for a chosen wake-up time, and wake-up times for a chosen bedtime. Everything is computed in your browser."
   howTo={[
     "To plan your morning, keep the wake-up time you want and read the suggested bedtimes for 6, 5 and 4 sleep cycles.",
     "To plan your night, set the time you plan to go to bed and read the suggested wake-up times for 6, 5 and 4 cycles.",
@@ -36,13 +60,14 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["timer", "countdown", "time-until"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="grid gap-5 lg:grid-cols-2">
     <section class="panel" aria-labelledby="sleep-wake-heading">
       <div class="flex items-center justify-between gap-3 mb-3">
         <h2 id="sleep-wake-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
           I want to wake up at…
         </h2>
-        <label for="sleep-age-group" class="field-label">Age group</label>
+        <label for="sleep-age-group" class="field-label">{ui.from}</label>
         <select id="sleep-age-group" class="input">
           <option value="adult">Adult (18–64)</option>
           <option value="teen">Teenager (13–17)</option>
@@ -85,35 +110,6 @@ import ToolLayout from "@/components/ToolLayout.astro";
       </div>
     </section>
   </div>
-
-  <section class="panel mt-6" aria-labelledby="sleep-debt-heading">
-    <h2 id="sleep-debt-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
-      Sleep log (this browser only)
-    </h2>
-    <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-      Log how long you actually slept each night to track your sleep debt against your target.
-    </p>
-    <div class="mt-4 grid gap-3 sm:grid-cols-3">
-      <div>
-        <label for="sleep-log-date" class="field-label">Date</label>
-        <input id="sleep-log-date" type="date" class="input" />
-      </div>
-      <div>
-        <label for="sleep-log-hours" class="field-label">Hours slept</label>
-        <input id="sleep-log-hours" type="number" class="input tabular-nums" min="0" max="24" step="0.5" inputmode="decimal" />
-      </div>
-      <button type="button" id="sleep-log-add" class="btn-primary shrink-0 sm:self-end">Log sleep</button>
-    </div>
-    <ul id="sleep-log-list" class="mt-4 grid gap-2 sm:grid-cols-3"></ul>
-    <div id="sleep-log-summary" class="mt-4 rounded-control border border-line bg-surface-subtle p-3 text-sm">
-      <p class="text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted">Sleep debt vs target</p>
-      <p id="sleep-debt-text" class="mt-1 text-sm text-ink">Log a few nights to see your average and sleep debt.</p>
-    </div>
-  </section>
-
-  <p class="mt-4 text-center text-xs text-ink-muted">
-    Times are shown in your device's local 24-hour clock. Based on 90-minute cycles with 15 minutes to fall asleep. Age recommendations are general guides — how rested you feel is the best signal.
-  </p>
 </ToolLayout>
 
 <script>
