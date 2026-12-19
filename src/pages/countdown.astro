@@ -1,5 +1,9 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { t } from "@/i18n/strings";
+import { localeFromPath } from "@/i18n/config";
+
+const locale = localeFromPath(Astro.url.pathname);
 ---
 
 <ToolLayout
@@ -48,7 +52,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
           type="text"
           class="input"
           maxlength="60"
-          placeholder="New Year"
+          placeholder={t(locale, "ph.newYear")}
           autocomplete="off"
         />
       </div>

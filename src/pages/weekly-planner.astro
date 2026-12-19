@@ -1,5 +1,9 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { t } from "@/i18n/strings";
+import { localeFromPath } from "@/i18n/config";
+
+const locale = localeFromPath(Astro.url.pathname);
 ---
 
 <ToolLayout
@@ -44,7 +48,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       </div>
       <div class="lg:col-span-1">
         <label for="wp-title" class="field-label">Block title</label>
-        <input id="wp-title" type="text" class="input" placeholder="Deep work" maxlength="80" />
+        <input id="wp-title" type="text" class="input" placeholder={t(locale, "ph.deepWork")} maxlength="80" />
       </div>
       <div>
         <label for="wp-start" class="field-label">Start</label>

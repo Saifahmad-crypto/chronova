@@ -48,7 +48,7 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
       </span>
     </a>
 
-    <nav class="ml-4 hidden items-center gap-0.5 md:flex" aria-label="Primary">
+    <nav class="ml-4 hidden items-center gap-0.5 md:flex" aria-label={t(locale, "header.navPrimary")}>
       {primaryNav.map((link) => (
         <a
           href={localePath(locale, link.href)}
@@ -175,25 +175,25 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
       <div>
         <p class="field-label mb-2">{t(locale, "prefs.timeFormat")}</p>
         <div class="segmented" role="group" aria-label={t(locale, "prefs.timeFormat")}>
-          <button type="button" data-pref-time="24" aria-pressed="true">24-hour</button>
-          <button type="button" data-pref-time="12" aria-pressed="false">12-hour</button>
+          <button type="button" data-pref-time="24" aria-pressed="true">{t(locale, "prefs.time24")}</button>
+          <button type="button" data-pref-time="12" aria-pressed="false">{t(locale, "prefs.time12")}</button>
         </div>
       </div>
 
       <div>
         <p class="field-label mb-2">{t(locale, "prefs.weekStart")}</p>
         <div class="segmented" role="group" aria-label={t(locale, "prefs.weekStart")}>
-          <button type="button" data-pref-week="mon" aria-pressed="true">Monday</button>
-          <button type="button" data-pref-week="sun" aria-pressed="false">Sunday</button>
+          <button type="button" data-pref-week="mon" aria-pressed="true">{t(locale, "prefs.monday")}</button>
+          <button type="button" data-pref-week="sun" aria-pressed="false">{t(locale, "prefs.sunday")}</button>
         </div>
       </div>
 
       <div>
         <label for="pref-date-format" class="field-label mb-2">{t(locale, "prefs.dateFormat")}</label>
         <select id="pref-date-format" data-pref-date class="input">
-          <option value="mdy">January 15, 2025 (US)</option>
-          <option value="dmy">15 January 2025 (International)</option>
-          <option value="ymd">2025-01-15 (ISO)</option>
+          <option value="mdy">{t(locale, "prefs.dateMdy")}</option>
+          <option value="dmy">{t(locale, "prefs.dateDmy")}</option>
+          <option value="ymd">{t(locale, "prefs.dateYmd")}</option>
         </select>
       </div>
 
@@ -205,7 +205,7 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
               type="button"
               data-pref-accent={key}
               aria-pressed={key === "default" ? "true" : "false"}
-              aria-label={`${preset.label} accent`}
+              aria-label={t(locale, "prefs.accentOption", { name: preset.label })}
               title={preset.label}
               class="size-8 rounded-full border-2 border-line transition-transform duration-150 hover:scale-110 focus-ring"
               style={`background: ${preset.swatch}`}
@@ -217,9 +217,9 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
       <div>
         <p class="field-label mb-2">{t(locale, "prefs.fontSize")}</p>
         <div class="segmented" role="group" aria-label={t(locale, "prefs.fontSize")}>
-          <button type="button" data-pref-font="sm" aria-pressed="false">Small</button>
-          <button type="button" data-pref-font="md" aria-pressed="true">Default</button>
-          <button type="button" data-pref-font="lg" aria-pressed="false">Large</button>
+          <button type="button" data-pref-font="sm" aria-pressed="false">{t(locale, "prefs.fontSmall")}</button>
+          <button type="button" data-pref-font="md" aria-pressed="true">{t(locale, "prefs.fontDefault")}</button>
+          <button type="button" data-pref-font="lg" aria-pressed="false">{t(locale, "prefs.fontLarge")}</button>
         </div>
       </div>
 
@@ -238,11 +238,11 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
         <div class="flex items-center justify-between gap-2">
           <p class="field-label">{t(locale, "prefs.toolUsage")}</p>
           <button type="button" data-usage-clear class="text-xs text-ink-muted underline-offset-2 hover:text-ink hover:underline">
-            Reset
+            {t(locale, "prefs.reset")}
           </button>
         </div>
         <ul data-usage-list class="mt-2 space-y-1.5">
-          <li class="text-xs text-ink-muted">No usage data yet — tools you open will show up here.</li>
+          <li class="text-xs text-ink-muted">{t(locale, "prefs.usageEmpty")}</li>
         </ul>
       </div>
 
@@ -250,31 +250,31 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
         <p class="field-label mb-2">{t(locale, "prefs.backup")}</p>
         <div class="flex flex-wrap gap-2">
           <button type="button" data-backup-export class="btn-secondary flex-1 px-3 py-2 text-xs">
-            Export backup
+            {t(locale, "prefs.exportBackup")}
           </button>
           <button type="button" data-backup-import class="btn-secondary flex-1 px-3 py-2 text-xs">
-            Import backup
+            {t(locale, "prefs.importBackup")}
           </button>
-          <input type="file" accept="application/json,.json" data-backup-file hidden aria-label="Backup file to import" />
+          <input type="file" accept="application/json,.json" data-backup-file hidden aria-label={t(locale, "prefs.backupFileAria")} />
         </div>
         <p data-backup-status class="mt-1.5 text-xs text-ink-muted" role="status" aria-live="polite">
-          Save your pinned tools, reminders, timers and preferences to a local JSON file.
+          {t(locale, "prefs.backupNote")}
         </p>
       </div>
 
       <div class="border-t border-line pt-4">
         <button type="button" data-install-app hidden class="btn-secondary w-full gap-2 px-3 py-2 text-xs">
-          Install Chronova app
+          {t(locale, "palette.actInstall")}
         </button>
         <p class="mt-1.5 text-xs text-ink-muted">
-          Works offline after the first visit. Nothing leaves your device.
+          {t(locale, "prefs.installNote")}
         </p>
       </div>
     </div>
   </div>
 
   <div id="mobile-menu" data-menu-panel hidden class="border-t border-line bg-surface md:hidden">
-    <nav class="container-page flex flex-col gap-0.5 py-3" aria-label="Mobile">
+    <nav class="container-page flex flex-col gap-0.5 py-3" aria-label={t(locale, "header.navMobile")}>
       {primaryNav.map((link, index) => (
         <a
           href={localePath(locale, link.href)}
@@ -307,6 +307,18 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
   import { downloadTextFile } from "../lib/ics";
   import { trapFocus } from "../lib/focus-trap";
   import { showToast } from "../lib/tool-ui";
+  import { t } from "../i18n/strings";
+  import type { Locale } from "../i18n/config";
+
+  const locale = (document.body.dataset.locale || "en") as Locale;
+  const backupErrorKeys = {
+    invalidJson: "backup.invalidJson",
+    unknownFormat: "backup.unknownFormat",
+    notChronova: "backup.notChronova",
+    newerVersion: "backup.newerVersion",
+    noData: "backup.noData",
+    noSettings: "backup.noSettings",
+  } as const;
 
   const initHeader = () => {
     const header = document.querySelector<HTMLElement>("[data-header]");
@@ -603,7 +615,7 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
       if (top.length === 0) {
         const li = document.createElement("li");
         li.className = "text-xs text-ink-muted";
-        li.textContent = "No usage data yet — tools you open will show up here.";
+        li.textContent = t(locale, "prefs.usageEmpty");
         usageList.append(li);
         return;
       }
@@ -637,7 +649,7 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
     usageClear?.addEventListener("click", () => {
       clearToolUsage();
       renderUsage();
-      showToast("Usage stats cleared");
+      showToast(t(locale, "prefs.usageCleared"));
     });
 
     // Backup & restore ----------------------------------------------------
@@ -653,8 +665,8 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
       const payload = collectBackup();
       const count = Object.keys(payload.data).length;
       if (count === 0) {
-        setBackupStatus("Nothing to export yet — save a reminder, timer, or preference first.");
-        showToast("No saved data to export yet");
+        setBackupStatus(t(locale, "prefs.exportEmptyStatus"));
+        showToast(t(locale, "prefs.exportEmptyToast"));
         return;
       }
       const stamp = payload.exportedAt.slice(0, 10);
@@ -663,7 +675,9 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
         serializeBackup(payload),
         "application/json;charset=utf-8",
       );
-      const message = `Exported ${count} saved item${count === 1 ? "" : "s"} to a JSON file.`;
+      const message = t(locale, count === 1 ? "prefs.exportStatusOne" : "prefs.exportStatusMany", {
+        count,
+      });
       setBackupStatus(message);
       showToast(message, "success");
     });
@@ -682,32 +696,41 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
         const text = await file.text();
         const result = parseBackup(text);
         if (!result.ok) {
-          setBackupStatus(result.error);
-          showToast(result.error, "default", { duration: 4200 });
+          const message = t(locale, backupErrorKeys[result.code]);
+          setBackupStatus(message);
+          showToast(message, "default", { duration: 4200 });
           return;
         }
         const ok = window.confirm(
-          `Restore ${result.entryCount} saved item${result.entryCount === 1 ? "" : "s"} from this backup? This replaces saved Chronova data in this browser.`,
+          t(
+            locale,
+            result.entryCount === 1 ? "prefs.restoreConfirmOne" : "prefs.restoreConfirmMany",
+            { count: result.entryCount },
+          ),
         );
         if (!ok) {
-          setBackupStatus("Import cancelled.");
+          setBackupStatus(t(locale, "prefs.importCancelled"));
           return;
         }
         const applied = applyBackup(result.payload, { replace: true });
-        const message = `Restored ${applied} item${applied === 1 ? "" : "s"}. Reloading…`;
+        const message = t(locale, applied === 1 ? "prefs.restoreStatusOne" : "prefs.restoreStatusMany", {
+          count: applied,
+        });
         setBackupStatus(message);
         showToast(message, "success");
         window.setTimeout(() => window.location.reload(), 650);
       } catch {
-        setBackupStatus("Couldn't read that file. Try exporting a fresh backup.");
-        showToast("Couldn't read that backup file");
+        setBackupStatus(t(locale, "prefs.importErrorStatus"));
+        showToast(t(locale, "prefs.importErrorToast"));
       }
     });
 
     const localCount = countLocalEntries();
     if (localCount > 0) {
       setBackupStatus(
-        `${localCount} saved item${localCount === 1 ? "" : "s"} in this browser. Export them to keep a copy.`,
+        t(locale, localCount === 1 ? "prefs.localItemsOne" : "prefs.localItemsMany", {
+          count: localCount,
+        }),
       );
     }
   };

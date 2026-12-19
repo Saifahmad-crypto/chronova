@@ -14,9 +14,18 @@ export type BackupPayload = {
   data: Record<string, string>;
 };
 
+/** Stable error codes — callers map them to localized copy. */
+export type BackupErrorCode =
+  | "invalidJson"
+  | "unknownFormat"
+  | "notChronova"
+  | "newerVersion"
+  | "noData"
+  | "noSettings";
+
 export type BackupParseResult =
   | { ok: true; payload: BackupPayload; entryCount: number }
-  | { ok: false; error: string };
+  | { ok: false; code: BackupErrorCode };
 
 /** Collects all Chronova-owned localStorage entries. */
 export function collectBackup(storage: Storage | null = safeStorage()): BackupPayload {
@@ -48,20 +57,20 @@ export function parseBackup(text: string): BackupParseResult {
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, error: "That file isn't valid JSON." };
+    return { ok: false, code: "invalidJson" };
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return { ok: false, error: "The backup file format isn't recognised." };
+    return { ok: false, code: "unknownFormat" };
   }
   const candidate = parsed as Partial<BackupPayload>;
   if (candidate.app !== BACKUP_APP) {
-    return { ok: false, error: "This isn't a Chronova backup file." };
+    return { ok: false, code: "notChronova" };
   }
   if (typeof candidate.version !== "number" || candidate.version > BACKUP_VERSION) {
-    return { ok: false, error: "This backup was made by a newer version of Chronova." };
+    return { ok: false, code: "newerVersion" };
   }
   if (!candidate.data || typeof candidate.data !== "object" || Array.isArray(candidate.data)) {
-    return { ok: false, error: "The backup doesn't contain any saved data." };
+    return { ok: false, code: "noData" };
   }
   const data: Record<string, string> = {};
   for (const [key, value] of Object.entries(candidate.data as Record<string, unknown>)) {
@@ -71,7 +80,7 @@ export function parseBackup(text: string): BackupParseResult {
   }
   const entryCount = Object.keys(data).length;
   if (entryCount === 0) {
-    return { ok: false, error: "No Chronova settings were found in that backup." };
+    return { ok: false, code: "noSettings" };
   }
   return {
     ok: true,

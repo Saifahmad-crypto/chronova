@@ -115,6 +115,37 @@ const notFound = read("404.html");
 check("404 built", notFound.includes("This page slipped out of time."));
 check("404 view count dynamic", notFound.includes("View all 82"));
 
+// Offline fallback carries all three locales for client-side swapping
+const offline = read("offline/index.html");
+check("offline i18n payload", offline.includes('data-offline-i18n') && offline.includes('"hi"') && offline.includes('"es"'));
+check("offline swap script", offline.includes("data-offline-title"));
+
+// strings.ts key parity — every key exists exactly once per locale
+{
+  const src = readFileSync(new URL("../src/i18n/strings.ts", import.meta.url), "utf8");
+  const counts = { en: 0, hi: 0, es: 0 };
+  let current = null;
+  for (const line of src.split("\n")) {
+    const open = line.match(/^  (en|hi|es): \{$/);
+    if (open) {
+      current = open[1];
+      continue;
+    }
+    if (current) {
+      if (/^  \},?$/.test(line)) {
+        current = null;
+        continue;
+      }
+      if (/^    "[^"]+":/.test(line)) counts[current] += 1;
+    }
+  }
+  check(
+    "strings key parity (en=hi=es)",
+    counts.en === counts.hi && counts.hi === counts.es && counts.en > 250,
+    `en=${counts.en} hi=${counts.hi} es=${counts.es}`,
+  );
+}
+
 let failed = 0;
 for (const [ok, name, detail] of checks) {
   if (!ok) {

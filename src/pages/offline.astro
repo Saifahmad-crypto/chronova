@@ -1,5 +1,21 @@
 ---
 // Self-contained offline fallback (no external styles or scripts needed).
+// The service worker serves this file for any failed navigation, so the
+// browser URL still shows the original locale path — the inline script
+// below picks the right language from location.pathname.
+import { strings } from "@/i18n/strings";
+
+const payload = Object.fromEntries(
+  (["en", "hi", "es"] as const).map((locale) => [
+    locale,
+    {
+      title: strings[locale]["offline.title"],
+      body: strings[locale]["offline.body"],
+      goHome: strings[locale]["offline.goHome"],
+      browseTools: strings[locale]["offline.browseTools"],
+    },
+  ]),
+);
 ---
 <!doctype html>
 <html lang="en">
@@ -97,15 +113,50 @@
   <body>
     <main>
       <img src="/icon1.png" alt="" width="48" height="48" />
-      <h1>You're offline</h1>
-      <p>
-        This page hasn't been saved for offline use yet. Pages and tools you've already visited
-        still work — reconnect to load something new.
+      <h1 data-offline-title>You're offline</h1>
+      <p data-offline-body>
+        Chronova works offline for pages you've visited. Reconnect to load new ones.
       </p>
       <div class="actions">
-        <a class="primary" href="/">Go to home</a>
-        <a href="/tools/">Browse tools</a>
+        <a class="primary" data-offline-home href="/">Go to home</a>
+        <a data-offline-tools href="/tools/">Browse tools</a>
       </div>
     </main>
+    <script type="application/json" data-offline-i18n set:html={JSON.stringify(payload)}></script>
+    <script is:inline>
+      (() => {
+        const path = location.pathname;
+        const locale = path === "/hi" || path.startsWith("/hi/")
+          ? "hi"
+          : path === "/es" || path.startsWith("/es/")
+            ? "es"
+            : "en";
+        const data = document.querySelector("[data-offline-i18n]");
+        if (!data || locale === "en") return;
+        let strings;
+        try {
+          strings = JSON.parse(data.textContent || "{}")[locale];
+        } catch {
+          return;
+        }
+        if (!strings) return;
+        document.documentElement.lang = locale;
+        document.title = strings.title + " — Chronova";
+        const title = document.querySelector("[data-offline-title]");
+        const body = document.querySelector("[data-offline-body]");
+        const home = document.querySelector("[data-offline-home]");
+        const tools = document.querySelector("[data-offline-tools]");
+        if (title) title.textContent = strings.title;
+        if (body) body.textContent = strings.body;
+        if (home) {
+          home.textContent = strings.goHome;
+          home.href = "/" + locale + "/";
+        }
+        if (tools) {
+          tools.textContent = strings.browseTools;
+          tools.href = "/" + locale + "/tools/";
+        }
+      })();
+    </script>
   </body>
 </html>

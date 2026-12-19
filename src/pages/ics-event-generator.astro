@@ -1,5 +1,9 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { t } from "@/i18n/strings";
+import { localeFromPath } from "@/i18n/config";
+
+const locale = localeFromPath(Astro.url.pathname);
 ---
 
 <ToolLayout
@@ -32,7 +36,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     <div class="grid gap-4 sm:grid-cols-2">
       <div class="sm:col-span-2">
         <label for="ics-title" class="field-label">Event title</label>
-        <input id="ics-title" type="text" class="input" placeholder="Team standup" maxlength="120" />
+        <input id="ics-title" type="text" class="input" placeholder={t(locale, "ph.teamStandup")} maxlength="120" />
       </div>
       <div>
         <label for="ics-date" class="field-label">Date</label>
@@ -64,7 +68,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       </div>
       <div>
         <label for="ics-loc" class="field-label">Location (optional)</label>
-        <input id="ics-loc" type="text" class="input" placeholder="Meeting room / link" maxlength="200" />
+        <input id="ics-loc" type="text" class="input" placeholder={t(locale, "ph.meetingRoom")} maxlength="200" />
       </div>
       <div>
         <label for="ics-reminder" class="field-label">Reminder</label>

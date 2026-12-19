@@ -1,11 +1,15 @@
 ---
 import { Clock3, Earth } from "@lucide/astro";
+import { t } from "@/i18n/strings";
+import { localeFromPath } from "@/i18n/config";
+
+const locale = localeFromPath(Astro.url.pathname);
 ---
 
 <section
   class="card relative overflow-hidden p-6 shadow-soft sm:p-7"
   data-local-clock
-  aria-label="Current local time"
+  aria-label={t(locale, "clock.ariaLabel")}
 >
   <div class="flex items-start justify-between gap-4">
     <div class="flex items-center gap-2.5">
@@ -16,16 +20,16 @@ import { Clock3, Earth } from "@lucide/astro";
         <Clock3 class="size-[17px]" />
       </span>
       <div>
-        <p class="text-sm font-medium text-ink">Your local time</p>
-        <p class="text-xs text-ink-muted">Live, from this device</p>
+        <p class="text-sm font-medium text-ink">{t(locale, "clock.title")}</p>
+        <p class="text-xs text-ink-muted">{t(locale, "clock.live")}</p>
       </div>
     </div>
     <span
       class="inline-flex max-w-[45%] items-center gap-1.5 truncate rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-muted"
-      title="Detected timezone"
+      title={t(locale, "clock.zoneTitle")}
     >
       <Earth class="size-3 shrink-0" aria-hidden="true" />
-      <span class="truncate" data-clock-zone-label>Detecting…</span>
+      <span class="truncate" data-clock-zone-label>{t(locale, "clock.detectZone")}</span>
     </span>
   </div>
 
@@ -37,30 +41,34 @@ import { Clock3, Earth } from "@lucide/astro";
       --:--:--
     </time>
     <p data-clock-date class="mt-3 text-sm text-ink-secondary">
-      Detecting your local date…
+      {t(locale, "clock.detectDate")}
     </p>
   </div>
 
   <div class="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-xs text-ink-muted">
     <span>
-      UTC offset
+      {t(locale, "clock.utcOffset")}
       <span class="ml-1 font-medium text-ink-secondary tabular-nums" data-clock-offset>—</span>
     </span>
     <span class="inline-flex items-center gap-1.5">
       <span class="live-dot size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
-      Updates every second
+      {t(locale, "clock.updates")}
     </span>
   </div>
 </section>
 
 <script>
   import { formatSiteDate, getPrefs, onPrefsChange, type SitePrefs } from "../lib/prefs";
+  import { t } from "../i18n/strings";
+  import { localeTag, type Locale } from "../i18n/config";
+
+  const locale = (document.body.dataset.locale || "en") as Locale;
 
   let prefs: SitePrefs = getPrefs();
 
   const makeTimeFormat = (current: SitePrefs) =>
     new Intl.DateTimeFormat(
-      undefined,
+      localeTag[locale],
       current.timeFormat === "12"
         ? { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }
         : { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" },
@@ -85,7 +93,7 @@ import { Clock3, Earth } from "@lucide/astro";
     return `UTC${sign}${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
   };
 
-  let zoneName = "Local timezone";
+  let zoneName = t(locale, "clock.localTz");
   try {
     zoneName = Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll("_", " ");
   } catch {

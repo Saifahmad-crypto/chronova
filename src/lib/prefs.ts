@@ -3,6 +3,8 @@
  * Shared by the header settings popover and tool pages.
  */
 
+import { defaultLocale, localeFromPath, localeTag, type Locale } from "../i18n/config.ts";
+
 export type TimeFormatPref = "24" | "12";
 export type WeekStartPref = "mon" | "sun";
 export type DateFormatPref = "mdy" | "dmy" | "ymd";
@@ -136,8 +138,19 @@ export function weekStartsOnPref(): 0 | 1 {
   return getPrefs().weekStart === "sun" ? 0 : 1;
 }
 
+/** Locale of the current page URL (client-side; tests/SSR fall back to English). */
+function siteLocale(): Locale {
+  if (typeof location === "undefined") return defaultLocale;
+  return localeFromPath(location.pathname);
+}
+
 /** Locale used for date formatting according to the date-format preference. */
 export function dateLocalePref(pref: DateFormatPref = getPrefs().dateFormat): string {
+  const site = siteLocale();
+  if (site !== defaultLocale) {
+    // The site language wins; the ISO (ymd) preference keeps its canonical order.
+    return pref === "ymd" ? "en-CA" : localeTag[site];
+  }
   if (pref === "dmy") return "en-GB";
   if (pref === "ymd") return "en-CA";
   return "en-US";

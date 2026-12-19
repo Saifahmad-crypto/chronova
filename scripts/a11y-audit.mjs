@@ -76,6 +76,9 @@ const byRule = new Map();
 
 for (const route of sorted) {
   await page.goto(BASE + route, { waitUntil: "networkidle" });
+  // Transient toasts (offline/online, copy feedback) can pop up mid-scan with
+  // partial-opacity animations that axe flags as contrast failures.
+  await page.addStyleTag({ content: "[data-toast-root]{display:none !important}" });
   await page.addScriptTag({ content: axeSource });
   const results = await page.evaluate(async () => {
     // @ts-expect-error injected at runtime
@@ -86,7 +89,11 @@ for (const route of sorted) {
     totalViolations += 1;
     byRule.set(violation.id, (byRule.get(violation.id) ?? 0) + 1);
     if (violation.impact === "serious" || violation.impact === "critical") {
-      serious.push(`${route} → ${violation.id} (${violation.impact}) × ${violation.nodes.length}: ${violation.help}`);
+      const detail = violation.nodes
+        .slice(0, 3)
+        .map((n) => `      ${JSON.stringify(n.target)} :: ${n.html.slice(0, 160)}`)
+        .join("\n");
+      serious.push(`${route} → ${violation.id} (${violation.impact}) × ${violation.nodes.length}: ${violation.help}\n${detail}`);
     }
   }
 }

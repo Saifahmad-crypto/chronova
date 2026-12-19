@@ -525,12 +525,13 @@ check("backup serialize round trip", () => {
 check("backup parse rejects invalid JSON", () => {
   const result = parseBackup("{not json");
   assert.equal(result.ok, false);
-  assert.ok(result.error.includes("JSON"));
+  if (!result.ok) assert.equal(result.code, "invalidJson");
 });
 
 check("backup parse rejects wrong app", () => {
   const result = parseBackup(JSON.stringify({ app: "not-chronova", version: 1, data: { "chronova-x": "1" } }));
   assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.code, "notChronova");
 });
 
 check("backup apply writes entries", () => {

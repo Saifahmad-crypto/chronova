@@ -22,6 +22,13 @@ export const localeHrefLang: Record<Locale, string> = {
   es: "es",
 };
 
+/** BCP-47 tags for Intl APIs that must follow the site locale. */
+export const localeTag: Record<Locale, string> = {
+  en: "en-US",
+  hi: "hi-IN",
+  es: "es-ES",
+};
+
 export function isLocale(value: string): value is Locale {
   return (locales as readonly string[]).includes(value);
 }
