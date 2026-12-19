@@ -1,7 +1,7 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
-import ZoneSelect from "@/components/ZoneSelect.astro";
+import SearchableSelect from "@/components/SearchableSelect.astro";
 import { localeFromPath } from "@/i18n/config";
 import { useToolUi } from "@/i18n/content";
 
@@ -98,11 +98,11 @@ const ui = useToolUi(locale, "timezone-converter", {
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
         <label for="tc-from" class="field-label">{ui.fromZone}</label>
-        <ZoneSelect id="tc-from" selected="Asia/Kolkata" />
+        <SearchableSelect id="tc-from" selected="Asia/Kolkata" />
       </div>
       <div>
         <label for="tc-to" class="field-label">{ui.toZone}</label>
-        <ZoneSelect id="tc-to" selected="Europe/London" />
+        <SearchableSelect id="tc-to" selected="Europe/London" />
       </div>
     </div>
 

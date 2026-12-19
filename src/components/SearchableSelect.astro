@@ -12,11 +12,13 @@ interface Props {
 
 const { id, selected = "UTC", all = true, ariaLabel = `Select timezone`, placeholder = "Search city or timezone" } = Astro.props;
 
+let seen = new Set();
+
 /* Build option lists */
 const popularCities = cities.filter((city) => {
   if (seen.has(city.timeZone)) return false;
   seen.add(city.timeZone);
-  return true);
+  return true;
 });
 const popularSet = new Set(popularCities.map((c) => c.timeZone));
 const allZones = getTimeZones().filter((zone) => !popularSet.has(zone));
@@ -111,4 +113,4 @@ const options = `
 `;
 
 /* Render: combine input + options */
-return ${input}${options}`;
+return ${input}${options};
