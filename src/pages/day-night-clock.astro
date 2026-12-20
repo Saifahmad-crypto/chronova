@@ -54,7 +54,7 @@ const ui = useToolUi(locale, "day-night-clock", {
 </ToolLayout>
 
 <script>
-  import { cities } from "../lib/cities";
+  import { cities, localizedCityName } from "../lib/cities";
   import { formatInZone, formatOffsetLabel, getOffsetMinutes, getZonedParts } from "../lib/timezone";
   import { byId, el, getToolUi } from "../lib/tool-ui";
   import { siteLocaleTag } from "../lib/prefs";
@@ -85,7 +85,7 @@ const ui = useToolUi(locale, "day-night-clock", {
         else selected.delete(city.id);
         renderClock();
       });
-      label.append(checkbox, document.createTextNode(city.city));
+      label.append(checkbox, document.createTextNode(localizedCityName(city).city));
       picker.append(label);
     }
   }
@@ -104,7 +104,8 @@ const ui = useToolUi(locale, "day-night-clock", {
       const isDay = parts.hour >= 6 && parts.hour < 18;
       const card = el("div", "rounded-card border border-line bg-surface p-4");
       const top = el("div", "flex items-center justify-between gap-2");
-      top.append(el("p", "text-sm font-semibold text-ink", city.city));
+      const cityName = localizedCityName(city);
+      top.append(el("p", "text-sm font-semibold text-ink", cityName.city));
       top.append(el("span", isDay ? "badge-accent" : "badge", isDay ? ui.dayBadge : ui.nightBadge));
       const time = el("p", "mt-2 text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums");
       const pad = (n: number) => String(n).padStart(2, "0");
@@ -114,7 +115,7 @@ const ui = useToolUi(locale, "day-night-clock", {
         "mt-1 text-xs text-ink-muted",
         formatInZone(now, city.timeZone, { weekday: "short", day: "numeric", month: "short", year: "numeric" }, siteLocaleTag()),
       );
-      const offset = el("p", "mt-2 text-[11px] text-ink-muted tabular-nums", `${city.country} · ${formatOffsetLabel(getOffsetMinutes(now, city.timeZone))}`);
+      const offset = el("p", "mt-2 text-[11px] text-ink-muted tabular-nums", `${cityName.country} · ${formatOffsetLabel(getOffsetMinutes(now, city.timeZone))}`);
       card.append(top, time, date, offset);
       grid.append(card);
     }

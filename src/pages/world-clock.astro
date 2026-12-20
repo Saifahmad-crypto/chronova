@@ -1,6 +1,6 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
-import { cities } from "@/lib/cities";
+import { cities, localizedCityName } from "@/lib/cities";
 import { formatZoneLabel, getTimeZones } from "@/lib/timezone";
 import { localeFromPath } from "@/i18n/config";
 import { useToolUi } from "@/i18n/content";
@@ -93,11 +93,14 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
         <select id="wc-add-zone" class="input">
           <optgroup label={ui.popularCities}>
             {
-              popularOptions.map((city) => (
-                <option value={city.timeZone}>
-                  {city.city} — {city.country}
-                </option>
-              ))
+              popularOptions.map((city) => {
+                const label = localizedCityName(city, locale);
+                return (
+                  <option value={city.timeZone}>
+                    {label.city} — {label.country}
+                  </option>
+                );
+              })
             }
           </optgroup>
           <optgroup label={ui.allZones}>

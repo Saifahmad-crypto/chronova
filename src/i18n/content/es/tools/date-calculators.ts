@@ -285,6 +285,7 @@ const tools: Record<string, ToolContent> = {
     ],
         ui: {
         yearLabel: "Año",
+        yearPlaceholder: "p. ej., 2026",
         resetThisYear: "Restablecer a este año",
         hint: "Utiliza la regla gregoriana (divisible por 4, años del siglo sólo cuando es divisible por 400), extendida prolépticamente durante los años 1 a 9999.",
         resultAria: "Resultado del año bisiesto",

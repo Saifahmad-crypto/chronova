@@ -1,6 +1,7 @@
 ---
-import { cities } from "@/lib/cities";
+import { cities, localizedCityName, localizedZoneGroup } from "@/lib/cities";
 import { formatZoneLabel, getTimeZones } from "@/lib/timezone";
+import { localeFromPath } from "@/i18n/config";
 
 interface Props {
   id: string;
@@ -11,6 +12,7 @@ interface Props {
 }
 
 const { id, selected = "UTC", all = true, ariaLabel } = Astro.props;
+const locale = localeFromPath(Astro.url.pathname);
 
 const seen = new Set<string>();
 const popular = cities.filter((city) => {
@@ -22,18 +24,21 @@ const zones = all ? getTimeZones().filter((zone) => !seen.has(zone)) : [];
 ---
 
 <select id={id} class="input" aria-label={ariaLabel}>
-  <optgroup label="Popular cities">
+  <optgroup label={localizedZoneGroup("popular", locale)}>
     {
-      popular.map((city) => (
-        <option value={city.timeZone} selected={city.timeZone === selected}>
-          {city.city} — {city.country}
-        </option>
-      ))
+      popular.map((city) => {
+        const label = localizedCityName(city, locale);
+        return (
+          <option value={city.timeZone} selected={city.timeZone === selected}>
+            {label.city} — {label.country}
+          </option>
+        );
+      })
     }
   </optgroup>
   {
     zones.length > 0 && (
-      <optgroup label="All IANA timezones">
+      <optgroup label={localizedZoneGroup("all", locale)}>
         {zones.map((zone) => (
           <option value={zone} selected={zone === selected}>
             {formatZoneLabel(zone)}

@@ -1,5 +1,6 @@
 ---
 import { localeFromPath, localePath } from "@/i18n/config";
+import { t } from "@/i18n/strings";
 
 interface Crumb {
   label: string;
@@ -17,7 +18,7 @@ const locale = localeFromPath(Astro.url.pathname);
 const withLocale = (href: string) => localePath(locale, href);
 ---
 
-<nav aria-label="Breadcrumb" class="text-xs text-ink-muted">
+<nav aria-label={t(locale, "crumb.label")} class="text-xs text-ink-muted">
   <ol class="flex flex-wrap items-center gap-1.5">
     {
       items.map((item, index) => (

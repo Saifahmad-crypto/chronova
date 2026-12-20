@@ -19,6 +19,16 @@ function isActive(href: string): boolean {
   return pathname === bare || pathname.startsWith(`${bare}/`);
 }
 
+const ACCENT_LABEL_KEYS: Record<string, string> = {
+  default: "prefs.accentBlue",
+  violet: "prefs.accentViolet",
+  emerald: "prefs.accentEmerald",
+  rose: "prefs.accentRose",
+  amber: "prefs.accentAmber",
+  blue: "prefs.accentIndigo",
+};
+const accentLabel = (key: string) => t(locale, ACCENT_LABEL_KEYS[key] ?? "prefs.accentBlue");
+
 // Nav labels come from the i18n strings, keyed by the link's target path.
 const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" | "nav.contact" => {
   if (href.startsWith("/tools")) return "nav.tools";
@@ -205,8 +215,8 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
               type="button"
               data-pref-accent={key}
               aria-pressed={key === "default" ? "true" : "false"}
-              aria-label={t(locale, "prefs.accentOption", { name: preset.label })}
-              title={preset.label}
+              aria-label={t(locale, "prefs.accentOption", { name: accentLabel(key) })}
+              title={accentLabel(key)}
               class="size-8 rounded-full border-2 border-line transition-transform duration-150 hover:scale-110 focus-ring"
               style={`background: ${preset.swatch}`}
             />

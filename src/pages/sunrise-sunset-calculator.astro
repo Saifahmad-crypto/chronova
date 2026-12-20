@@ -1,6 +1,6 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
-import { cities } from "@/lib/cities";
+import { cities, localizedCityName } from "@/lib/cities";
 import { localeFromPath } from "@/i18n/config";
 import { useToolUi } from "@/i18n/content";
 
@@ -55,11 +55,14 @@ const ui = useToolUi(locale, "sunrise-sunset-calculator", {
       <div>
         <label for="ss-city" class="field-label">{ui.cityLabel}</label>
         <select id="ss-city" class="input">
-          {sunCities.map((city) => (
-            <option value={city.id}>
-              {city.city}, {city.country}
-            </option>
-          ))}
+          {sunCities.map((city) => {
+            const label = localizedCityName(city, locale);
+            return (
+              <option value={city.id}>
+                {label.city}, {label.country}
+              </option>
+            );
+          })}
         </select>
       </div>
       <div>
@@ -94,7 +97,7 @@ const ui = useToolUi(locale, "sunrise-sunset-calculator", {
 </ToolLayout>
 
 <script>
-  import { cities } from "../lib/cities";
+  import { cities, localizedCityName } from "../lib/cities";
   import { dayLengthMinutes, getSunTimesUtc, utcMinutesToDate } from "../lib/sun";
   import { byId, fmt, getToolUi, localISODate, setText } from "../lib/tool-ui";
   import { siteLocaleTag } from "../lib/prefs";
@@ -125,7 +128,8 @@ const ui = useToolUi(locale, "sunrise-sunset-calculator", {
     const [year, month, day] = dateInput.value.split("-").map(Number);
     const times = getSunTimesUtc(year, month, day, city.lat, city.lon);
 
-    setText(cityLabel, `${city.city}, ${city.country} — ${dateInput.value}`);
+    const cityName = localizedCityName(city);
+    setText(cityLabel, `${cityName.city}, ${cityName.country} — ${dateInput.value}`);
 
     if (times.kind !== "normal" || times.sunriseUtcMinutes === null || times.sunsetUtcMinutes === null) {
       setText(sunriseEl, "—");

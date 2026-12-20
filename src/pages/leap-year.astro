@@ -7,6 +7,7 @@ import { useToolUi } from "@/i18n/content";
 const locale = localeFromPath(Astro.url.pathname);
 const ui = useToolUi(locale, "leap-year", {
   yearLabel: "Year",
+  yearPlaceholder: "e.g. 2026",
   resetThisYear: "Reset to this year",
   hint: "Uses the Gregorian rule (divisible by 4, century years only when divisible by 400), extended prolepticly for years 1–9999.",
   resultAria: "Leap year result",
@@ -94,7 +95,7 @@ const ui = useToolUi(locale, "leap-year", {
     <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
       <div>
         <label for="ly-year" class="field-label">{ui.yearLabel}</label>
-        <input id="ly-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder="e.g. 2026" />
+        <input id="ly-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder={ui.yearPlaceholder} />
       </div>
       <button type="button" id="ly-reset" class="btn-secondary">{ui.resetThisYear}</button>
     </div>

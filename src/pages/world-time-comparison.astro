@@ -73,7 +73,7 @@ const ui = useToolUi(locale, "world-time-comparison", {
 </ToolLayout>
 
 <script>
-  import { cities } from "../lib/cities";
+  import { cities, localizedCityName } from "../lib/cities";
   import { formatInZone, formatOffsetLabel, getOffsetMinutes, getZonedParts } from "../lib/timezone";
   import { byId, el, fmt, getToolUi } from "../lib/tool-ui";
   import { siteLocaleTag } from "../lib/prefs";
@@ -105,7 +105,7 @@ const ui = useToolUi(locale, "world-time-comparison", {
         else selected.delete(city.id);
         renderTable();
       });
-      label.append(checkbox, document.createTextNode(city.city));
+      label.append(checkbox, document.createTextNode(localizedCityName(city).city));
       picker.append(label);
     }
   }
@@ -137,8 +137,9 @@ const ui = useToolUi(locale, "world-time-comparison", {
       const tr = document.createElement("tr");
       tr.className = "border-b border-line last:border-0";
       const cityCell = el("td", "px-4 py-2.5");
-      cityCell.append(el("p", "font-medium text-ink", city.city));
-      cityCell.append(el("p", "text-xs text-ink-muted", city.country));
+      const cityName = localizedCityName(city);
+      cityCell.append(el("p", "font-medium text-ink", cityName.city));
+      cityCell.append(el("p", "text-xs text-ink-muted", cityName.country));
       const timeCell = el("td", "px-4 py-2.5 font-medium text-ink tabular-nums", `${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`);
       const dateCell = el("td", "px-4 py-2.5 text-ink-secondary", formatInZone(now, city.timeZone, { weekday: "short", day: "numeric", month: "short" }, siteLocaleTag()));
       const offsetCell = el("td", "px-4 py-2.5 text-ink-secondary tabular-nums", formatOffsetLabel(offset));

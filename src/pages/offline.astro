@@ -4,6 +4,9 @@
 // browser URL still shows the original locale path — the inline script
 // below picks the right language from location.pathname.
 import { strings } from "@/i18n/strings";
+import { site } from "@/data/site";
+
+const canonical = new URL("/offline/", site.url).href;
 
 const payload = Object.fromEntries(
   (["en", "hi", "es"] as const).map((locale) => [
@@ -23,6 +26,11 @@ const payload = Object.fromEntries(
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
+    <meta
+      name="description"
+      content="Chronova works offline for pages you've already visited. Reconnect to load new pages and tools."
+    />
+    <link rel="canonical" href={canonical} />
     <title>You're offline — Chronova</title>
     <style>
       :root {

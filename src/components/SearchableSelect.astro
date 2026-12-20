@@ -1,5 +1,5 @@
 ---
-import { cities } from "@/lib/cities";
+import { cities, localizedCityName, localizedZoneGroup } from "@/lib/cities";
 import { getTimeZones } from "@/lib/timezone";
 import { localeFromPath } from "@/i18n/config";
 import { t } from "@/i18n/strings";
@@ -46,14 +46,17 @@ const zones = all ? getTimeZones().filter((zone) => !popularSet.has(zone)) : [];
   />
   <select id={id} class="input" aria-label={ariaLabel} data-ss-select>
     <optgroup label={popularCitiesLabel}>
-      {popular.map((city) => (
-        <option value={city.timeZone} selected={city.timeZone === selected}>
-          {city.city}, {city.country}
-        </option>
-      ))}
+      {popular.map((city) => {
+        const label = localizedCityName(city, locale);
+        return (
+          <option value={city.timeZone} selected={city.timeZone === selected}>
+            {label.city}, {label.country}
+          </option>
+        );
+      })}
     </optgroup>
     {zones.length > 0 && (
-      <optgroup label="All IANA timezones">
+      <optgroup label={localizedZoneGroup("all", locale)}>
         {zones.map((zone) => (
           <option value={zone} selected={zone === selected}>
             {zone}

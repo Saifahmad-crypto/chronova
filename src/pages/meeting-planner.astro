@@ -244,7 +244,7 @@ const hourLabel = (hour: number) =>
 </ToolLayout>
 
 <script>
-  import { cities, labelForZone } from "../lib/cities";
+  import { cities, labelForZone, localizedCityName } from "../lib/cities";
   import { formatCivilDate, parseISODate, type DateParts } from "../lib/date-math";
   // `cities` backs the popular-city hop lookup used in zoneSubtitle below.
   import {
@@ -496,7 +496,7 @@ const hourLabel = (hour: number) =>
 
   function zoneSubtitle(zone: string): string {
     const city = cities.find((item) => item.id !== "utc" && item.timeZone === zone);
-    return city ? `${city.country} · ${zone}` : zone;
+    return city ? `${localizedCityName(city).country} · ${zone}` : zone;
   }
 
   function setError(message: string | null) {
