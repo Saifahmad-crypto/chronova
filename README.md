@@ -46,7 +46,7 @@ Canonical URLs, Open Graph URLs, `robots.txt`, and the sitemap all derive from t
 
 ## Deployment
 
-The site is fully static (`dist/`). Security headers (CSP, HSTS, frame-ancestors, permissions policy) and long-lived immutable caching for `/_astro/*` are provided in both `public/_headers` (Netlify/Cloudflare Pages style) and `vercel.json`. Set `SITE_URL` in the hosting provider so the canonical origin is correct at build time.
+The site is fully static (`dist/`). Security headers (CSP, HSTS, frame-ancestors, permissions policy) and long-lived immutable caching for `/_astro/*` are provided in `public/_headers` (Netlify/Cloudflare Pages), `vercel.json` (Vercel) and `netlify.toml` (Netlify build settings). Set `SITE_URL` in the hosting provider so the canonical origin is correct at build time; `npm run verify:site` checks that canonical, Open Graph and JSON-LD URLs all consistently use it.
 
 ## Features
 
