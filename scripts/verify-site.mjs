@@ -132,12 +132,18 @@ const fontBytes = assetFiles.filter((f) => f.path.endsWith(".woff2")).reduce((a,
 const maxHtml = Math.max(...htmlFiles.map((f) => f.size));
 const toolsHtml = statSync(join(DIST, "tools/index.html")).size;
 const homeHtml = statSync(join(DIST, "index.html")).size;
-console.log(`budget: JS ${(jsBytes / 1024).toFixed(1)} KB, CSS ${(cssBytes / 1024).toFixed(1)} KB, fonts ${(fontBytes / 1024).toFixed(1)} KB, home HTML ${(homeHtml / 1024).toFixed(1)} KB, tools HTML ${(toolsHtml / 1024).toFixed(1)} KB, max HTML ${(maxHtml / 1024).toFixed(1)} KB`);
+const ogBytes = walk(join(DIST, "og"))
+  .filter((f) => f.path.endsWith(".png"))
+  .reduce((a, f) => a + f.size, 0);
+console.log(
+  `budget: JS ${(jsBytes / 1024).toFixed(1)} KB, CSS ${(cssBytes / 1024).toFixed(1)} KB, fonts ${(fontBytes / 1024).toFixed(1)} KB, home HTML ${(homeHtml / 1024).toFixed(1)} KB, tools HTML ${(toolsHtml / 1024).toFixed(1)} KB, max HTML ${(maxHtml / 1024).toFixed(1)} KB, OG ${(ogBytes / 1048576).toFixed(1)} MB`,
+);
 if (jsBytes > 700 * 1024) fail(`JS budget exceeded: ${(jsBytes / 1024).toFixed(1)} KB > 700 KB`);
 if (cssBytes > 130 * 1024) fail(`CSS budget exceeded: ${(cssBytes / 1024).toFixed(1)} KB > 130 KB`);
 if (fontBytes > 260 * 1024) fail(`Font budget exceeded: ${(fontBytes / 1024).toFixed(1)} KB > 260 KB`);
 if (toolsHtml > 360 * 1024) fail(`/tools/ HTML too large: ${(toolsHtml / 1024).toFixed(1)} KB > 360 KB`);
 if (maxHtml > 420 * 1024) fail(`HTML budget exceeded: ${(maxHtml / 1024).toFixed(1)} KB > 420 KB`);
+if (ogBytes > 8 * 1024 * 1024) fail(`OG image budget exceeded: ${(ogBytes / 1048576).toFixed(1)} MB > 8 MB`);
 
 console.log(`\n${failed === 0 ? "Site verification passed." : `${failed} site verification check(s) failed.`}`);
 process.exit(failed === 0 ? 0 : 1);

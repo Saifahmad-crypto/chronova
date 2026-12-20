@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 import { tools } from "../src/data/tools.ts";
 import { guides } from "../src/data/guides.ts";
 import { categories } from "../src/data/categories.ts";
@@ -73,7 +74,16 @@ function titleStyle(name: string): string {
   return "";
 }
 
-function main() {
+/** Re-encode the screenshot as a palette PNG (roughly 4–5× smaller, visually identical). */
+async function optimisePng(path: string): Promise<void> {
+  const original = readFileSync(path);
+  const optimised = await sharp(original)
+    .png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 })
+    .toBuffer();
+  if (optimised.length < original.length) writeFileSync(path, optimised);
+}
+
+async function main() {
   if (!existsSync(templatePath)) {
     console.error(`Template not found: ${templatePath}`);
     process.exit(1);
@@ -162,6 +172,11 @@ function main() {
     }
 
     if (existsSync(item.outPath)) {
+      try {
+        await optimisePng(item.outPath);
+      } catch (error) {
+        console.error(`WARN ${item.slug}: PNG optimisation skipped (${String(error)})`);
+      }
       generated += 1;
       console.log(`ok   ${item.slug}.png`);
     } else {

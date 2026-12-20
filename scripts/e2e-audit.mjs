@@ -44,12 +44,18 @@ console.log(`Discovered ${toolHrefs.length} internal links from /tools/`);
 
 const routes = ["/", ...toolHrefs, "/guides/", "/offline/", "/about/", "/contact/", "/privacy/"];
 
-// 1. Every route returns 200 and renders an h1.
+// 1. Every route returns 200, renders an h1, and throws no runtime errors.
+const runtimeErrors = [];
+page.on("pageerror", (error) => runtimeErrors.push(String(error)));
 for (const route of routes) {
+  runtimeErrors.length = 0;
   const response = await page.goto(BASE + route, { waitUntil: "domcontentloaded" });
+  // Give deferred module scripts a moment to finish running.
+  await page.waitForTimeout(120);
   check(`GET ${route}`, response && response.status() === 200, `status ${response?.status()}`);
   const h1 = await page.$("h1");
   check(`h1 on ${route}`, Boolean(h1));
+  check(`no runtime errors on ${route}`, runtimeErrors.length === 0, runtimeErrors.join(" | "));
 }
 
 // 2. Tool count expectation.
