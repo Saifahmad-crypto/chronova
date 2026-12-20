@@ -145,5 +145,44 @@ if (toolsHtml > 360 * 1024) fail(`/tools/ HTML too large: ${(toolsHtml / 1024).t
 if (maxHtml > 420 * 1024) fail(`HTML budget exceeded: ${(maxHtml / 1024).toFixed(1)} KB > 420 KB`);
 if (ogBytes > 8 * 1024 * 1024) fail(`OG image budget exceeded: ${(ogBytes / 1048576).toFixed(1)} MB > 8 MB`);
 
+// 6. Every internal href/src resolves to a file in dist/.
+function existsTarget(pathname) {
+  let clean;
+  try {
+    clean = decodeURIComponent(pathname.split("?")[0].split("#")[0]);
+  } catch {
+    clean = pathname.split("?")[0].split("#")[0];
+  }
+  if (clean === "/") return existsSync(join(DIST, "index.html"));
+  const rel = clean.replace(/^\//, "");
+  const direct = join(DIST, rel);
+  if (existsSync(direct) && statSync(direct).isFile()) return true;
+  if (clean.endsWith("/") && existsSync(join(DIST, rel, "index.html"))) return true;
+  if (!extname(clean) && existsSync(join(DIST, `${rel}.html`))) return true;
+  if (!extname(clean) && existsSync(join(DIST, rel, "index.html"))) return true;
+  return false;
+}
+const brokenLinks = new Map();
+for (const f of htmlFiles) {
+  const html = readFileSync(f.path, "utf8");
+  for (const m of html.matchAll(/(?:href|src)="(\/[^"#?]*)(?:[?#][^"]*)?"/g)) {
+    const target = m[1];
+    if (target.startsWith("//")) continue;
+    if (!existsTarget(target)) {
+      if (!brokenLinks.has(target)) brokenLinks.set(target, []);
+      brokenLinks.get(target).push(relative(DIST, f.path));
+    }
+  }
+}
+if (brokenLinks.size) {
+  const sample = [...brokenLinks.entries()]
+    .slice(0, 5)
+    .map(([target, files]) => `${target} (in ${files.length} page(s), e.g. ${files[0]})`)
+    .join("; ");
+  fail(`${brokenLinks.size} broken internal link target(s): ${sample}`);
+} else {
+  ok(`all internal href/src targets resolve across ${htmlFiles.length} HTML pages`);
+}
+
 console.log(`\n${failed === 0 ? "Site verification passed." : `${failed} site verification check(s) failed.`}`);
 process.exit(failed === 0 ? 0 : 1);

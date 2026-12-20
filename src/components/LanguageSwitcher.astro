@@ -10,8 +10,11 @@ import { t } from "@/i18n/strings";
 const locale = localeFromPath(Astro.url.pathname);
 // Strip the current locale prefix so every switcher link maps to the same page.
 const barePath = stripLocale(Astro.url.pathname);
+// The 404 page is a single English-hosted static page, so "same page" in
+// another language means that locale's home rather than a missing /xx/404/.
+const targetPath = barePath === "/404" || barePath === "/404/" || barePath === "/" ? "/" : barePath;
 
-const hrefFor = (target: Locale) => localePath(target, barePath === "/" ? "/" : barePath);
+const hrefFor = (target: Locale) => localePath(target, targetPath);
 ---
 
 <div class="relative" data-lang-switcher>
