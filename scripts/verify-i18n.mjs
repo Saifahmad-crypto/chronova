@@ -125,7 +125,7 @@ check("offline swap script", offline.includes("data-offline-title"));
   const src = readFileSync(new URL("../src/i18n/strings.ts", import.meta.url), "utf8");
   const counts = { en: 0, hi: 0, es: 0 };
   let current = null;
-  for (const line of src.split("\n")) {
+  for (const line of src.split(/\r?\n/)) {
     const open = line.match(/^  (en|hi|es): \{$/);
     if (open) {
       current = open[1];
@@ -172,7 +172,9 @@ check("offline swap script", offline.includes("data-offline-title"));
     if (!match) continue;
     converted += 1;
     const slug = match[1];
-    const keys = [...match[2].matchAll(/(\w+):\s*"/g)].map((m) => m[1]);
+    // Keys are declared one per line at 2-space indent; scanning raw text would
+    // also match "word:" inside string values (e.g. "browser's timezone:").
+    const keys = [...match[2].matchAll(/^  (\w+):\s*"/gm)].map((m) => m[1]);
     for (const locale of ["hi", "es"]) {
       const ui = overlayByLocale[locale][slug];
       const missing = keys.filter((k) => !ui || !(k in ui));

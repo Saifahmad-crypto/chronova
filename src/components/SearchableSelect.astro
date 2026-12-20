@@ -12,7 +12,7 @@ interface Props {
 
 const { id, selected = "UTC", all = true, ariaLabel = `Select timezone`, placeholder = "Search city or timezone" } = Astro.props;
 
-let seen = new Set<string>();
+const seen = new Set<string>();
 
 /* Build option lists */
 const popular = cities.filter((city) => {
@@ -24,34 +24,83 @@ const popularSet = new Set(popular.map((c) => c.timeZone));
 const zones = all ? getTimeZones().filter((zone) => !popularSet.has(zone)) : [];
 ---
 
-<select id={id} class="input" aria-label={ariaLabel} aria-controls={id + "-options"}>
+<div class="space-y-2" data-searchable-select data-for={id}>
   <input
     type="text"
     class="input"
     placeholder={placeholder}
-    value={selected ?? ""}
+    aria-label={`Search ${ariaLabel}`}
+    autocomplete="off"
+    spellcheck="false"
+    data-ss-search
   />
-  <optgroup label="Popular cities">
-    {popular.map((city) => (
-      <option
-        value={city.timeZone}
-        selected={city.timeZone === selected}
-      >
-        <span class="font-medium">{city.city}</span>
-        <span class="text-[var(--chroma-fg-muted)] text-xs ml-1 opacity-60">{city.country}</span>
-      </option>
-    ))}
-  </optgroup>
-  {zones.length > 0 && (
-    <optgroup label="All IANA timezones">
-      {zones.map((zone) => (
-        <option
-          value={zone}
-          selected={zone === selected}
-        >
-          {zone}
+  <select id={id} class="input" aria-label={ariaLabel} data-ss-select>
+    <optgroup label="Popular cities">
+      {popular.map((city) => (
+        <option value={city.timeZone} selected={city.timeZone === selected}>
+          {city.city}, {city.country}
         </option>
       ))}
     </optgroup>
-  )}
-</select>
+    {zones.length > 0 && (
+      <optgroup label="All IANA timezones">
+        {zones.map((zone) => (
+          <option value={zone} selected={zone === selected}>
+            {zone}
+          </option>
+        ))}
+      </optgroup>
+    )}
+  </select>
+</div>
+
+<script>
+  function initSearchable(root: HTMLElement): void {
+    if (root.dataset.ssBound === "1") return;
+    root.dataset.ssBound = "1";
+
+    const input = root.querySelector<HTMLInputElement>("[data-ss-search]");
+    const select = root.querySelector<HTMLSelectElement>("[data-ss-select]");
+    if (!input || !select) return;
+
+    const options = Array.from(select.querySelectorAll<HTMLOptionElement>("option"));
+    const groups = Array.from(select.querySelectorAll<HTMLOptGroupElement>("optgroup"));
+
+    const applyFilter = () => {
+      const query = input.value.trim().toLowerCase();
+      for (const option of options) {
+        const text = option.textContent?.toLowerCase() ?? "";
+        const value = option.value.toLowerCase();
+        const matches = !query || text.includes(query) || value.includes(query);
+        option.hidden = !matches;
+      }
+      for (const group of groups) {
+        const anyVisible = Array.from(group.querySelectorAll<HTMLOptionElement>("option")).some(
+          (option) => !option.hidden,
+        );
+        group.hidden = !anyVisible;
+      }
+    };
+
+    input.addEventListener("input", applyFilter);
+
+    // Pressing Enter in the search box jumps to the first visible match.
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      const first = options.find((option) => !option.hidden);
+      if (first) {
+        select.value = first.value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  }
+
+  function initAllSearchableSelects(): void {
+    document
+      .querySelectorAll<HTMLElement>("[data-searchable-select]")
+      .forEach((root) => initSearchable(root));
+  }
+
+  initAllSearchableSelects();
+  document.addEventListener("astro:page-load", initAllSearchableSelects);
+</script>

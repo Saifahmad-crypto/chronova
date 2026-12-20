@@ -5,17 +5,7 @@ import { localeFromPath } from "@/i18n/config";
 import { useToolUi } from "@/i18n/content";
 import { loadToolState, saveToolState, STATE_KEY } from "@/lib/storage";
 
-const search = Astro.url.searchParams;
 const locale = localeFromPath(Astro.url.pathname);
-
-// Shareable link parameters from URL
-const urlFrom = search.get("from") ?? "";
-const urlTo = search.get("to") ?? "";
-const urlDate = search.get("date") ?? "";
-const urlBreak = search.get("break") ?? "";
-const urlRate = search.get("rate") ?? "";
-const urlOtAfter = search.get("ot-after") ?? "";
-const urlOtMult = search.get("ot-mult") ?? "";
 
 const ui = useToolUi(locale, "time-card-calculator", {
   blockName: "Time card calculator",
@@ -105,9 +95,9 @@ const ui = useToolUi(locale, "time-card-calculator", {
       </div>
     </div>
     <!-- Progressive Disclosure: Basic/Advanced toggle -->
-    <div class="mb-4 progressive-toggle" role="group" aria-label="{ui.basicAdvancedToggle}">
-      <button type="button" id="tc-basic-toggle" class="btn-ghost px-2.5 py-1.5 text-xs {progressiveState === 'advanced' ? 'hidden' : ''} me-2">{ui.basic}</button>
-      <button type="button" id="tc-advanced-toggle" class="btn-ghost px-2.5 py-1.5 text-xs {progressiveState === 'basic' ? 'hidden' : ''} ml-2">{ui.advanced}</button>
+    <div class="mb-4 progressive-toggle" role="group" aria-label={ui.basicAdvancedToggle}>
+      <button type="button" id="tc-basic-toggle" class="btn-ghost px-2.5 py-1.5 text-xs me-2 hidden">{ui.basic}</button>
+      <button type="button" id="tc-advanced-toggle" class="btn-ghost px-2.5 py-1.5 text-xs ml-2">{ui.advanced}</button>
     </div>
 
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
@@ -120,7 +110,7 @@ const ui = useToolUi(locale, "time-card-calculator", {
     </div>
 
     <!-- Advanced fields (hidden by default in Basic mode) -->
-    <div id="tc-advanced-fields" class="mt-4 space-y-3 {progressiveState === 'advanced' ? '' : 'hidden'}">
+    <div id="tc-advanced-fields" class="mt-4 space-y-3">
       <div>
         <label for="tc-rate" class="field-label">{ui.rate} (USD, optional)</label>
         <input id="tc-rate" type="number" class="input tabular-nums" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 25" />
@@ -152,7 +142,7 @@ const ui = useToolUi(locale, "time-card-calculator", {
             <p id="tc-total" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">7h 30m</p>
             <p id="tc-total-decimal" class="mt-2 text-sm text-ink-secondary tabular-nums">7.50 hours</p>
           </div>
-          <CopyButton target="#tc-copy-summary" label="{ui.copySummary}" />
+          <CopyButton target="#tc-copy-summary" label={ui.copySummary} />
         </div>
         <p id="tc-copy-summary" class="sr-only"></p>
       </div>
@@ -175,8 +165,10 @@ const ui = useToolUi(locale, "time-card-calculator", {
 </ToolLayout>
 
 <script>
-  import { byId, parseHHMM, showToast } from "../lib/tool-ui";
+  import { byId, getToolUi, parseHHMM, showToast } from "../lib/tool-ui";
   import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
+
+  const ui = getToolUi();
 
   const STATE_KEY = "chronova.timecard.state";
   type SavedTimeCard = {
@@ -336,6 +328,13 @@ const ui = useToolUi(locale, "time-card-calculator", {
   }
 
   // Initialize from URL parameters (shareable links)
+  const params = new URLSearchParams(window.location.search);
+  const urlFrom = params.get("from") ?? "";
+  const urlTo = params.get("to") ?? "";
+  const urlBreak = params.get("break") ?? "";
+  const urlRate = params.get("rate") ?? "";
+  const urlOtAfter = params.get("ot-after") ?? "";
+  const urlOtMult = params.get("ot-mult") ?? "";
   if (urlFrom && inInput) inInput.value = urlFrom;
   if (urlTo && outInput) outInput.value = urlTo;
   if (urlBreak && breakInput) breakInput.value = urlBreak;
@@ -392,6 +391,8 @@ const ui = useToolUi(locale, "time-card-calculator", {
 
   document.getElementById("tc-basic-toggle")?.addEventListener("click", () => toggleProgressive("basic"));
   document.getElementById("tc-advanced-toggle")?.addEventListener("click", () => toggleProgressive("advanced"));
+  // Apply the saved mode (defaults to "advanced") once the DOM is ready.
+  toggleProgressive(progressiveState);
 
   [inInput, outInput, breakInput, rateInput, otAfterInput, otMultInput].forEach((input) => {
     input?.addEventListener("input", () => {
@@ -413,7 +414,7 @@ const ui = useToolUi(locale, "time-card-calculator", {
     if (otMultInput) otMultInput.value = "1.5";
     clearToolState(STATE_KEY);
     compute();
-    showToast("{ui.reset}");
+    showToast(ui.reset);
   });
 
   compute();
