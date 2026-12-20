@@ -1429,3 +1429,29 @@ details[open] > :not(summary) {
     border-color: var(--color-ink-secondary);
   }
 }
+
+/* Embed mode (?embed=1): strip site chrome so the tool can live in an iframe. */
+html[data-embed="true"] [data-header],
+html[data-embed="true"] footer,
+html[data-embed="true"] [data-mobile-bar],
+html[data-embed="true"] [data-back-to-top],
+html[data-embed="true"] [data-palette-root],
+html[data-embed="true"] #cv-scroll-progress,
+html[data-embed="true"] body > a[href="#main-content"] {
+  display: none !important;
+}
+
+html[data-embed="true"] body {
+  min-height: 0;
+}
+
+html[data-embed="true"] .container-page {
+  padding-top: 1.25rem;
+  padding-bottom: 1.25rem;
+}
+
+@media print {
+  [data-toolbar-embed] {
+    display: none !important;
+  }
+}

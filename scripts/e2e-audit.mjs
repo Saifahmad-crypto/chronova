@@ -42,6 +42,16 @@ const toolHrefs = await page.$$eval('a[href^="/"]', (links) =>
 );
 console.log(`Discovered ${toolHrefs.length} internal links from /tools/`);
 
+// Skip the first-visit welcome card during the interaction sweep; it is
+// exercised deliberately in the persona onboarding check at the end.
+await page.evaluate(() => {
+  try {
+    localStorage.setItem("chronova-onboarded", "1");
+  } catch {
+    /* ignore */
+  }
+});
+
 const routes = ["/", ...toolHrefs, "/guides/", "/offline/", "/about/", "/contact/", "/privacy/"];
 
 // 1. Every route returns 200, renders an h1, and throws no runtime errors.
@@ -361,6 +371,89 @@ check("calculation history renders entries", historyRows > 0, `got ${historyRows
 await page.goto(`${BASE}/offline/`, { waitUntil: "domcontentloaded" });
 const offlineOg = await page.$eval('meta[property="og:image"]', (m) => m.content).catch(() => "");
 check("offline page has og:image", offlineOg.includes("/og-image.png"), offlineOg);
+
+// 10g. Natural-language date phrases fill the calculator form.
+await page.goto(`${BASE}/date-calculator/`, { waitUntil: "networkidle" });
+await page.fill("#dc-phrase", "in 30 days");
+await page.click("#dc-phrase-apply");
+await page.waitForTimeout(150);
+const phraseDays = await page.$eval("#dc-days", (el) => el.value);
+const phraseOut = await page.$eval("#dc-out-value", (el) => el.textContent?.trim() ?? "");
+check("date phrase sets 30-day shift", phraseDays === "30", phraseDays);
+check("date phrase produces a result date", phraseOut.length > 4 && phraseOut !== "--", phraseOut);
+
+await page.fill("#dc-phrase", "next Friday");
+await page.click("#dc-phrase-apply");
+await page.waitForTimeout(150);
+const phraseWeekday = await page.$eval("#dc-out-weekday", (el) => el.textContent ?? "");
+check("next Friday resolves to a Friday", phraseWeekday.includes("Friday"), phraseWeekday);
+
+await page.fill("#dc-phrase", "banana");
+await page.click("#dc-phrase-apply");
+const phraseErrHidden = await page.$eval("#dc-phrase-error", (el) => el.hidden);
+check("unrecognised date phrase shows an error", phraseErrHidden === false);
+
+// 10h. Embed mode strips site chrome and the toolbar exposes embed code.
+await page.goto(`${BASE}/date-calculator/?embed=1`, { waitUntil: "networkidle" });
+const embedAttr = await page.evaluate(() => document.documentElement.dataset.embed);
+const headerDisplay = await page.$eval("[data-header]", (el) => getComputedStyle(el).display).catch(() => "missing");
+const footerDisplay = await page.$eval("footer", (el) => getComputedStyle(el).display).catch(() => "missing");
+check("embed=1 sets embed mode", embedAttr === "true", String(embedAttr));
+check("embed mode hides header", headerDisplay === "none", headerDisplay);
+check("embed mode hides footer", footerDisplay === "none", footerDisplay);
+const embedBtn = await page.$("[data-toolbar-embed]");
+check("toolbar has embed button", Boolean(embedBtn));
+
+await page.goto(`${BASE}/date-calculator/`, { waitUntil: "networkidle" });
+const noEmbedAttr = await page.evaluate(() => document.documentElement.dataset.embed);
+check("normal mode clears embed mode", noEmbedAttr === undefined, String(noEmbedAttr));
+
+// 10i. Global history & favorites page lists saved items and deep-links restore.
+await page.goto(`${BASE}/date-calculator/`, { waitUntil: "networkidle" });
+await page.waitForTimeout(1300);
+await page.fill("#dc-days", "7");
+await page.waitForTimeout(1300);
+await page.click("[data-favorite-toggle]");
+await page.goto(`${BASE}/history/`, { waitUntil: "networkidle" });
+const historyPageTitle = await page.$eval("h1", (el) => el.textContent?.trim() ?? "");
+check("history page renders heading", historyPageTitle.includes("History"), historyPageTitle);
+const favCards = await page.$$eval("[data-history-favorites] > *", (els) => els.length);
+check("history page lists pinned tools", favCards > 0, `got ${favCards}`);
+const restoreHref = await page.$eval("[data-history-page-list] a", (a) => a.getAttribute("href")).catch(() => "");
+check("history page links to restore snapshot", Boolean(restoreHref && restoreHref.includes("?restore=")), String(restoreHref));
+if (restoreHref) {
+  await page.goto(`${BASE}${restoreHref}`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(500);
+  const restoredDays = await page.$eval("#dc-days", (el) => el.value);
+  check("restore deep link refills the tool", restoredDays === "7", restoredDays);
+}
+
+await page.goto(`${BASE}/hi/history/`, { waitUntil: "networkidle" });
+const hiHistoryTitle = await page.$eval("h1", (el) => el.textContent?.trim() ?? "");
+check("hi history page localized", hiHistoryTitle.includes("इतिहास"), hiHistoryTitle);
+await page.goto(`${BASE}/history/`, { waitUntil: "networkidle" });
+await page.click("[data-history-page-clear]");
+await page.waitForTimeout(150);
+const clearedRows = await page.$$eval("[data-history-page-list] li", (els) => els.length);
+check("history page clear empties list", clearedRows === 0, `got ${clearedRows}`);
+
+// 10j. Persona onboarding personalises the homepage.
+await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+await page.evaluate(() => {
+  localStorage.removeItem("chronova-onboarded");
+  localStorage.removeItem("chronova-persona");
+});
+await page.reload({ waitUntil: "networkidle" });
+const personaButtons = await page.$$("[data-onboard-persona]");
+check("onboarding offers persona choices", personaButtons.length >= 4, `got ${personaButtons.length}`);
+if (personaButtons.length > 0) {
+  await personaButtons[0].click();
+  await page.waitForTimeout(200);
+  const personaSectionVisible = await page.$eval("[data-persona-section]", (el) => !el.hidden);
+  const personaPanelVisible = await page.$$eval("[data-persona-panel]", (els) => els.filter((el) => !el.hidden).length);
+  check("persona section appears on homepage", personaSectionVisible);
+  check("exactly one persona panel is shown", personaPanelVisible === 1, `got ${personaPanelVisible}`);
+}
 
 // 11. OG images exist for the new tools (served from public/).
 for (const og of [

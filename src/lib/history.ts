@@ -73,3 +73,8 @@ export function addHistoryEntry(entry: HistoryEntry): void {
 export function clearHistoryForPath(path: string): void {
   writeHistory(readHistory().filter((entry) => entry.path !== path));
 }
+
+/** Removes every saved calculation snapshot (all tools). */
+export function clearHistory(): void {
+  writeHistory([]);
+}

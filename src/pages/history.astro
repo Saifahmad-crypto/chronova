@@ -1,0 +1,227 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { categories } from "@/data/categories";
+import { tools } from "@/data/tools";
+import { localeFromPath, localePath, type Locale } from "@/i18n/config";
+import { localizedCategory } from "@/i18n/content";
+import { localizedTool } from "@/i18n/tools";
+import { t } from "@/i18n/strings";
+
+const locale: Locale = localeFromPath(Astro.url.pathname);
+const categoryName = new Map(
+  categories.map((category) => [category.slug, localizedCategory(locale, category).name]),
+);
+
+const toolIndex = tools.map((tool) => {
+  const copy = localizedTool(locale, tool.slug);
+  return {
+    path: tool.route,
+    name: copy?.name ?? tool.name,
+    summary: copy?.summary ?? tool.summary,
+    category: categoryName.get(tool.category) ?? "",
+  };
+});
+
+const config = {
+  prefix: locale === "en" ? "" : `/${locale}`,
+  tools: toolIndex,
+  strings: {
+    remove: t(locale, "historyPage.remove"),
+    restore: t(locale, "historyPage.restore"),
+    cleared: t(locale, "historyPage.cleared"),
+  },
+};
+
+const title = t(locale, "historyPage.title");
+const description = t(locale, "historyPage.description");
+---
+
+<BaseLayout title={title} description={description} path="/history">
+  <div class="container-page pt-10 sm:pt-14" data-history-app>
+    <p class="eyebrow">{t(locale, "historyPage.eyebrow")}</p>
+    <h1 class="mt-2 text-balance text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
+      {t(locale, "historyPage.heading")}
+    </h1>
+    <p class="mt-3 max-w-2xl text-pretty text-[16px] leading-relaxed text-ink-secondary">
+      {t(locale, "historyPage.intro")}
+    </p>
+    <p class="mt-2 text-xs text-ink-muted">{t(locale, "historyPage.localOnly")}</p>
+
+    <section class="mt-10" aria-labelledby="history-favorites-heading">
+      <h2 id="history-favorites-heading" class="text-lg font-semibold tracking-[-0.02em] text-ink">
+        {t(locale, "historyPage.favorites")}
+      </h2>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-history-favorites hidden></div>
+      <p class="mt-3 text-sm leading-relaxed text-ink-muted" data-history-favorites-empty>
+        {t(locale, "historyPage.noFavorites")}
+      </p>
+    </section>
+
+    <section class="mt-12" aria-labelledby="history-recent-heading">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="history-recent-heading" class="text-lg font-semibold tracking-[-0.02em] text-ink">
+          {t(locale, "historyPage.recent")}
+        </h2>
+        <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-history-page-clear hidden>
+          {t(locale, "historyPage.clearAll")}
+        </button>
+      </div>
+      <ul class="mt-4 space-y-2" data-history-page-list hidden></ul>
+      <p class="mt-3 text-sm leading-relaxed text-ink-muted" data-history-page-empty>
+        {t(locale, "historyPage.noHistory")}
+      </p>
+    </section>
+
+    <p class="mt-10">
+      <a
+        href={localePath(locale, "/tools/")}
+        class="inline-flex items-center gap-1.5 text-sm font-medium text-accent-strong underline-offset-4 hover:underline"
+      >
+        {t(locale, "historyPage.browse")} →
+      </a>
+    </p>
+  </div>
+
+  <script type="application/json" id="history-page-config" set:html={JSON.stringify(config).replace(/</g, "\\u003c")}>
+  </script>
+</BaseLayout>
+
+<script>
+  import { FAVORITES_EVENT, getFavoriteHrefs, toggleFavoriteHref } from "../lib/favorites";
+  import { clearHistory, readHistory } from "../lib/history";
+  import { showToast } from "../lib/tool-ui";
+
+  type ToolMeta = { path: string; name: string; summary: string; category: string };
+  type Config = {
+    prefix: string;
+    tools: ToolMeta[];
+    strings: { remove: string; restore: string; cleared: string };
+  };
+
+  const normalizePath = (value: string): string => {
+    let path = value.split("?")[0].split("#")[0];
+    path = path.replace(/^\/(hi|es)(?=\/|$)/, "") || "/";
+    if (!path.startsWith("/")) path = `/${path}`;
+    if (!path.endsWith("/")) path = `${path}/`;
+    return path;
+  };
+
+  const initHistoryPage = () => {
+    const root = document.querySelector<HTMLElement>("[data-history-app]");
+    const configEl = document.getElementById("history-page-config");
+    if (!root || !configEl || root.dataset.bound === "1") return;
+
+    let config: Config;
+    try {
+      config = JSON.parse(configEl.textContent || "{}") as Config;
+    } catch {
+      return;
+    }
+    if (!Array.isArray(config.tools)) return;
+    root.dataset.bound = "1";
+
+    const byPath = new Map(config.tools.map((tool) => [normalizePath(tool.path), tool]));
+    const favList = root.querySelector<HTMLElement>("[data-history-favorites]");
+    const favEmpty = root.querySelector<HTMLElement>("[data-history-favorites-empty]");
+    const histList = root.querySelector<HTMLElement>("[data-history-page-list]");
+    const histEmpty = root.querySelector<HTMLElement>("[data-history-page-empty]");
+    const clearBtn = root.querySelector<HTMLButtonElement>("[data-history-page-clear]");
+    const dateFormatter = new Intl.DateTimeFormat(document.documentElement.lang || "en", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+
+    const hrefFor = (path: string): string => `${config.prefix}${normalizePath(path)}`;
+
+    const renderFavorites = () => {
+      if (!favList || !favEmpty) return;
+      const hrefs = getFavoriteHrefs();
+      favList.replaceChildren();
+      favList.hidden = hrefs.length === 0;
+      favEmpty.hidden = hrefs.length > 0;
+
+      for (const bare of hrefs) {
+        const meta = byPath.get(normalizePath(bare));
+        const card = document.createElement("div");
+        card.className = "card flex items-start justify-between gap-3 p-4";
+
+        const link = document.createElement("a");
+        link.href = hrefFor(bare);
+        link.className = "group min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+        const name = document.createElement("span");
+        name.className = "block text-sm font-semibold text-ink transition-colors group-hover:text-accent-strong";
+        name.textContent = meta?.name ?? bare;
+        const summary = document.createElement("span");
+        summary.className = "mt-1 block text-xs leading-relaxed text-ink-secondary";
+        summary.textContent = meta?.summary ?? "";
+        link.append(name, summary);
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "btn-ghost shrink-0 px-2.5 py-1.5 text-xs";
+        remove.textContent = config.strings.remove;
+        remove.setAttribute("aria-label", `${config.strings.remove}: ${meta?.name ?? bare}`);
+        remove.addEventListener("click", () => {
+          toggleFavoriteHref(bare);
+        });
+
+        card.append(link, remove);
+        favList.append(card);
+      }
+    };
+
+    const renderHistory = () => {
+      if (!histList || !histEmpty) return;
+      const entries = readHistory();
+      histList.replaceChildren();
+      const hasEntries = entries.length > 0;
+      histList.hidden = !hasEntries;
+      histEmpty.hidden = hasEntries;
+      if (clearBtn) clearBtn.hidden = !hasEntries;
+
+      for (const entry of entries) {
+        const meta = byPath.get(normalizePath(entry.path));
+        const li = document.createElement("li");
+        li.className = "flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3";
+
+        const info = document.createElement("div");
+        info.className = "min-w-0 flex-1";
+        const name = document.createElement("p");
+        name.className = "truncate text-sm font-medium text-ink";
+        name.textContent = meta?.name ?? entry.path;
+        const summary = document.createElement("p");
+        summary.className = "mt-0.5 truncate text-xs text-ink-secondary";
+        summary.textContent = entry.summary || meta?.category || "";
+        summary.title = entry.summary;
+        const time = document.createElement("p");
+        time.className = "mt-0.5 text-[11px] text-ink-muted";
+        time.textContent = dateFormatter.format(new Date(entry.at));
+        info.append(name, summary, time);
+
+        const restore = document.createElement("a");
+        restore.className = "btn-secondary shrink-0 px-3 py-1.5 text-xs";
+        restore.href = `${hrefFor(entry.path)}?restore=${encodeURIComponent(String(entry.at))}`;
+        restore.textContent = config.strings.restore;
+
+        li.append(info, restore);
+        histList.append(li);
+      }
+    };
+
+    if (clearBtn && clearBtn.dataset.boundClear !== "1") {
+      clearBtn.dataset.boundClear = "1";
+      clearBtn.addEventListener("click", () => {
+        clearHistory();
+        renderHistory();
+        showToast(config.strings.cleared || "Calculation history cleared", "success");
+      });
+    }
+
+    window.addEventListener(FAVORITES_EVENT, renderFavorites);
+    renderFavorites();
+    renderHistory();
+  };
+
+  initHistoryPage();
+  document.addEventListener("astro:page-load", initHistoryPage);
+</script>

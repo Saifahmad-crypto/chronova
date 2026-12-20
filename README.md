@@ -31,6 +31,7 @@ Chronova ships **82 working time and date tools** across 7 categories — each o
 | `npm run verify`        | Run check + tests + build + i18n/site verification in one go            |
 | `npm run audit:e2e`     | Browser end-to-end audit (needs `npm run preview` running)              |
 | `npm run audit:a11y`    | axe-core WCAG 2.1 A/AA sweep (needs `npm run preview` running)          |
+| `npx @lhci/cli autorun` | Lighthouse CI performance, a11y, SEO and resource budgets (needs `npm run preview` running) |
 
 `npm test` exercises the shared date/time math directly — leap years, month-end clamping, ISO weeks, age (including 29 February births), business days, DST offsets, wall-time resolution, calculation history persistence, and URL state serialisation.
 
@@ -46,7 +47,15 @@ Canonical URLs, Open Graph URLs, `robots.txt`, and the sitemap all derive from t
 
 ## Deployment
 
-The site is fully static (`dist/`). Security headers (CSP, HSTS, frame-ancestors, permissions policy) and long-lived immutable caching for `/_astro/*` are provided in `public/_headers` (Netlify/Cloudflare Pages), `vercel.json` (Vercel) and `netlify.toml` (Netlify build settings). Set `SITE_URL` in the hosting provider so the canonical origin is correct at build time; `npm run verify:site` checks that canonical, Open Graph and JSON-LD URLs all consistently use it.
+The site is fully static (`dist/`). Security headers (CSP, HSTS, permissions policy) and long-lived immutable caching for `/_astro/*` are provided in `public/_headers` (Netlify/Cloudflare Pages), `vercel.json` (Vercel) and `netlify.toml` (Netlify build settings). Tool pages are embeddable (`?embed=1`), so the CSP allows framing via `frame-ancestors *` and no `X-Frame-Options` header is sent. Set `SITE_URL` in the hosting provider so the canonical origin is correct at build time; `npm run verify:site` checks that canonical, Open Graph and JSON-LD URLs all consistently use it.
+
+### Embedding a tool
+
+Any tool page can be embedded in an iframe by adding `?embed=1`, which hides the site header, footer, mobile bar and command palette. The toolbar's Embed button copies a ready-to-paste iframe snippet:
+
+```html
+<iframe src="https://chronova.tools/date-calculator/?embed=1" title="Date Calculator" loading="lazy" style="width:100%;height:640px;border:0;border-radius:12px" allow="clipboard-write"></iframe>
+```
 
 ## Features
 
@@ -57,6 +66,10 @@ The site is fully static (`dist/`). Security headers (CSP, HSTS, frame-ancestors
 - **Shareable meeting links** — Meeting Planner puts non-default zones, date and hours in the URL with a Copy link button.
 - **Command palette** — `Ctrl/⌘ + K` searches tools and runs actions (theme, preferences, copy page link, clear recents, install app); the empty state shows your recent and most-used tools first.
 - **Most-used tools** — the homepage tracks local usage stats and surfaces your frequent tools with a one-click reset.
+- **Natural-language date phrases** — the Date Calculator understands `in 30 days`, `next Friday`, `2 weeks ago`, `in 3 business days`, `next month` and similar English, romanised Hindi/Devanagari and Spanish phrases.
+- **Global history & favorites page** — `/history/` lists every pinned tool and your recent calculations (stored locally), with a one-click Restore deep link (`?restore=…`) that refills the original inputs and a Clear history action.
+- **Persona onboarding** — first-time visitors can pick Student, Freelancer, Remote team or Developer; the choice is saved locally and surfaces a personalised "Picked for your workflow" section on the homepage.
+- **Embeddable tools** — `?embed=1` strips site chrome for iframe embeds, and each tool toolbar offers a copyable embed snippet.
 - **Guided tools with history & shareable state** — a mobile action bar, copy-all/CSV export, calculation history (last 6 snapshots per tool, stored locally), saveable presets for Pomodoro, Shift Planner and Meeting Planner, and opt-in URL sync on six tools so a calculation can be shared as a link.
 - **Installable PWA** — service worker with a warmed offline cache (including maskable icons and an offline fallback page), install prompt in preferences, and an update toast with a Reload action.
 - **Guides** — twelve plain-English explainers at `/guides/` with a sticky "On this page" scrollspy, covering IST vs UTC, ISO weeks, DST, Unix timestamps, working days, cross-timezone scheduling, 12h/24h time, Pomodoro and more.
@@ -93,7 +106,8 @@ See `src/data/tools.ts` for the full registry.
 ## Project Structure
 
 ```text
-.github/workflows/ci.yml  CI: check, build, tests, i18n/site verification, e2e + a11y audits
+.github/workflows/ci.yml  CI: check, build, tests, i18n/site verification, e2e + a11y audits, Lighthouse CI
+lighthouserc.cjs          Lighthouse CI assertions and resource budgets
 scripts/
   verify-calc.ts          Calculation, history and URL-state checks
   verify-i18n.mjs         Locale parity + per-tool UI overlay checks
@@ -141,12 +155,14 @@ src/
     prefs.ts              Theme/preferences and tool-state persistence helpers
     favorites.ts          Pinned tools storage and events
     history.ts            Local-only per-tool calculation history
+    nl-date.ts            Natural-language date phrase parser (EN/HI/ES)
     url-state.ts          Opt-in form state <-> URL query synchronisation
     tools-filter.ts       /tools/ search, category filter, sort and compare logic
     export.ts             Copy-all / CSV export helpers
     tool-ui.ts            Unified toolbar, DOM helpers, notifications, toasts, copy handling
   pages/
-    index.astro           Homepage with recent + pinned tools
+    index.astro           Homepage with recent, pinned, persona picks + today widgets
+    history.astro         Global favorites and calculation history page
     tools/index.astro     All tools with filter/sort/search
     guides/               Guides index and article pages
     categories/           Category index and detail pages
@@ -193,7 +209,7 @@ Every tool page shares the same structure through `ToolLayout.astro`: breadcrumb
 
 ## Local data & privacy
 
-Nothing you type is sent anywhere. The only storage used is `localStorage` for preferences (theme, recent tools, pinned tools, search history), calculation history (`chronova-calc-history`), opt-in tool state/presets, plus a service-worker cache for offline use. Keys include `chronova.timer.state`, `chronova.stopwatch.state`, `chronova.countdown.state`, `chronova.timer.presets`, `chronova.meeting-planner.state`, `chronova.pomodoro.state`, `chronova.timesheet.state`, `chronova.timecard.state`, `chronova-favorite-tools` and `chronova-reminders-notified`.
+Nothing you type is sent anywhere. The only storage used is `localStorage` for preferences (theme, recent tools, pinned tools, search history), calculation history (`chronova-calc-history`), opt-in tool state/presets, plus a service-worker cache for offline use. Keys include `chronova.timer.state`, `chronova.stopwatch.state`, `chronova.countdown.state`, `chronova.timer.presets`, `chronova.meeting-planner.state`, `chronova.pomodoro.state`, `chronova.timesheet.state`, `chronova.timecard.state`, `chronova-favorite-tools`, `chronova-persona` and `chronova-reminders-notified`.
 
 ## Known Limitations
 

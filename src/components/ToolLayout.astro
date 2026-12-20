@@ -82,6 +82,9 @@ const toolStrings = {
   copyResult: t(locale, "toolbar.copyResult"),
   copyLink: t(locale, "toolbar.copyLink"),
   print: t(locale, "toolbar.print"),
+  embed: t(locale, "toolbar.embed"),
+  embedCopied: t(locale, "toolbar.embedCopied"),
+  embedFailed: t(locale, "toolbar.embedFailed"),
   noResult: t(locale, "toolbar.noResult"),
   linkCopied: t(locale, "toolbar.linkCopied"),
   copyFailed: t(locale, "toolbar.copyFailed"),
@@ -231,6 +234,9 @@ const jsonLd = [
           </button>
           <button type="button" class="btn-secondary px-3 py-1.5 text-xs" data-toolbar-print>
             {toolStrings.print}
+          </button>
+          <button type="button" class="btn-secondary px-3 py-1.5 text-xs" data-toolbar-embed>
+            {toolStrings.embed}
           </button>
         </div>
 
@@ -551,6 +557,25 @@ const jsonLd = [
       window.print();
     });
 
+    bindOnce(host.querySelector<HTMLElement>("[data-toolbar-embed]"), "boundEmbed", () => {
+      const title = document.title
+        .split(" — ")[0]
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .trim();
+      const src = `${window.location.origin}${window.location.pathname}?embed=1`;
+      const snippet = `<iframe src="${src}" title="${title}" loading="lazy" style="width:100%;height:640px;border:0;border-radius:12px" allow="clipboard-write"></iframe>`;
+      void copyText(snippet).then((ok) => {
+        showToast(
+          ok
+            ? strings.embedCopied || "Embed code copied to clipboard"
+            : strings.embedFailed || "Couldn't copy embed code — try again",
+          ok ? "success" : "default",
+        );
+        if (ok) announce(strings.embedCopied || "Embed code copied to clipboard");
+      });
+    });
+
     // ---- Tool-specific quick tips -----------------------------------------
     const tips = host.querySelector<HTMLDetailsElement>("[data-tool-tips]");
     if (tips && tips.dataset.boundTips !== "1") {
@@ -638,6 +663,19 @@ const jsonLd = [
         }
       };
       renderHistory();
+      // Deep link from the History page: /tool/?restore=<timestamp>
+      const restoreAt = Number(new URLSearchParams(window.location.search).get("restore") || "");
+      if (Number.isFinite(restoreAt) && restoreAt > 0) {
+        const entry = getHistoryForPath(normalizeHistoryPath(window.location.pathname)).find(
+          (item) => item.at === restoreAt,
+        );
+        if (entry) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("restore");
+          window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+          window.setTimeout(() => restoreEntry(entry), 160);
+        }
+      }
       if (clearHistoryBtn && clearHistoryBtn.dataset.boundHistory !== "1") {
         clearHistoryBtn.dataset.boundHistory = "1";
         clearHistoryBtn.addEventListener("click", () => {

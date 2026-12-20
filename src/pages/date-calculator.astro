@@ -52,6 +52,14 @@ const ui = useToolUi(locale, "date-calculator", {
   backward: "backward",
   copyShift: "{start} {sign} {shift} = {result} ({iso}).",
   copyNoShift: "{result} ({iso}) — no shift applied.",
+  phraseLabel: "Quick phrase",
+  phrasePlaceholder: "e.g. in 30 days, next Friday, 2 weeks ago",
+  phraseApply: "Apply phrase",
+  phraseHint: "Type a phrase and press Apply — the starting date and shift fields are filled in for you.",
+  phraseExamples: "Try:",
+  phraseErrEmpty: "Type a phrase such as “in 30 days” or “next Friday”.",
+  phraseErrUnrecognized: "Couldn't understand that phrase. Try “in 30 days”, “next Friday”, or “2 weeks ago”.",
+  phraseErrRange: "That phrase lands outside the supported calendar range (years 1 to 9999).",
 });
 ---
 
@@ -91,6 +99,41 @@ const ui = useToolUi(locale, "date-calculator", {
   related={["days-between-dates", "business-days-calculator", "age-calculator"]}
 >
   <div hidden data-tool-ui={JSON.stringify(ui)}></div>
+
+  <div class="panel mb-5">
+    <label for="dc-phrase" class="field-label">{ui.phraseLabel}</label>
+    <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+      <input
+        id="dc-phrase"
+        type="text"
+        class="input sm:flex-1"
+        placeholder={ui.phrasePlaceholder}
+        autocomplete="off"
+        spellcheck="false"
+        enterkeyhint="go"
+      />
+      <button type="button" id="dc-phrase-apply" class="btn-primary shrink-0 px-4 py-2 text-sm">
+        {ui.phraseApply}
+      </button>
+    </div>
+    <p class="field-hint">{ui.phraseHint}</p>
+    <p id="dc-phrase-error" class="field-error" role="alert" hidden></p>
+    <div class="mt-3 flex flex-wrap items-center gap-1.5">
+      <span class="text-xs text-ink-muted">{ui.phraseExamples}</span>
+      {
+        ["in 30 days", "next Friday", "2 weeks ago", "in 3 business days", "next month"].map((example) => (
+          <button
+            type="button"
+            class="rounded-full border border-line bg-surface px-2.5 py-1 text-xs text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"
+            data-dc-example={example}
+          >
+            {example}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
       <div>
@@ -191,6 +234,7 @@ const ui = useToolUi(locale, "date-calculator", {
     toISO,
     type DateParts,
   } from "../lib/date-math";
+  import { parseDatePhrase } from "../lib/nl-date";
   import { byId, fmt, getToolUi, localISODate, setInvalid, setText } from "../lib/tool-ui";
 
   const ui = getToolUi();
@@ -410,6 +454,59 @@ const ui = useToolUi(locale, "date-calculator", {
   startInput?.addEventListener("input", calculate);
   offsetInputs.forEach((input) => input.addEventListener("input", calculate));
   resetBtn?.addEventListener("click", reset);
+
+  const phraseInput = byId<HTMLInputElement>("dc-phrase");
+  const phraseApply = byId<HTMLButtonElement>("dc-phrase-apply");
+  const phraseError = byId("dc-phrase-error");
+
+  function setPhraseError(message: string | null) {
+    if (phraseInput) setInvalid(phraseInput, Boolean(message));
+    if (!phraseError) return;
+    phraseError.textContent = message ?? "";
+    phraseError.hidden = !message;
+  }
+
+  function applyPhrase() {
+    if (!phraseInput) return;
+    const today = parseISODate(localISODate());
+    if (!today) return;
+    const parsed = parseDatePhrase(phraseInput.value, today);
+    if (!parsed.ok) {
+      const message =
+        parsed.error === "empty"
+          ? ui.phraseErrEmpty
+          : parsed.error === "range"
+            ? ui.phraseErrRange
+            : ui.phraseErrUnrecognized;
+      setPhraseError(message);
+      return;
+    }
+    setPhraseError(null);
+    if (startInput) startInput.value = toISO(parsed.start);
+    setOperation(parsed.op);
+    if (yearsInput) yearsInput.value = String(parsed.years);
+    if (monthsInput) monthsInput.value = String(parsed.months);
+    if (weeksInput) weeksInput.value = String(parsed.weeks);
+    if (daysInput) daysInput.value = String(parsed.days);
+    calculate();
+    flashResultBox();
+  }
+
+  phraseApply?.addEventListener("click", applyPhrase);
+  phraseInput?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      applyPhrase();
+    }
+  });
+  phraseInput?.addEventListener("input", () => setPhraseError(null));
+  document.querySelectorAll<HTMLButtonElement>("[data-dc-example]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (!phraseInput) return;
+      phraseInput.value = button.dataset.dcExample ?? "";
+      applyPhrase();
+    });
+  });
 
   reset();
 </script>

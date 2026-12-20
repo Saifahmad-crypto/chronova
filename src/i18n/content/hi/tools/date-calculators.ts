@@ -976,6 +976,14 @@ const tools: Record<string, ToolContent> = {
         backward: "पिछड़ा",
         copyShift: "{start} {sign} {shift} = {result} ({iso}).",
         copyNoShift: "{result} ({iso}) - कोई शिफ्ट लागू नहीं।",
+        phraseLabel: "त्वरित वाक्यांश",
+        phrasePlaceholder: "जैसे in 30 days, next Friday, 2 weeks ago",
+        phraseApply: "वाक्यांश लागू करें",
+        phraseHint: "वाक्यांश लिखकर लागू करें दबाएँ — आरंभ तिथि और शिफ्ट फ़ील्ड अपने आप भर जाएँगे।",
+        phraseExamples: "आज़माएँ:",
+        phraseErrEmpty: "“in 30 days” या “next Friday” जैसा वाक्यांश लिखें।",
+        phraseErrUnrecognized: "यह वाक्यांश समझ नहीं आया। “in 30 days”, “next Friday”, या “2 weeks ago” आज़माएँ।",
+        phraseErrRange: "यह वाक्यांश समर्थित कैलेंडर सीमा (वर्ष 1 से 9999) से बाहर है।",
     },},
 };
 

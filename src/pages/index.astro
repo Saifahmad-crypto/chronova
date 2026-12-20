@@ -9,7 +9,7 @@ import CategoryCard from "@/components/CategoryCard.astro";
 import { ShieldCheck, Zap, Layers } from "@lucide/astro";
 import { site } from "@/data/site";
 import { categories } from "@/data/categories";
-import { tools } from "@/data/tools";
+import { getTool, tools, type Tool } from "@/data/tools";
 import { localeFromPath, type Locale } from "@/i18n/config";
 import { localizedCategory } from "@/i18n/content";
 import { t } from "@/i18n/strings";
@@ -27,6 +27,21 @@ const recentIndex = tools.map((tool) => ({
   name: tool.name,
   summary: tool.summary,
   category: categoryShort.get(tool.category) ?? "Tool",
+}));
+
+const personaPanels = (
+  [
+    { id: "student", labelKey: "persona.student", slugs: ["pomodoro-timer", "sleep-calculator", "days-between-dates"] },
+    { id: "freelancer", labelKey: "persona.freelancer", slugs: ["timesheet-calculator", "meeting-cost-calculator", "payment-due-date-calculator"] },
+    { id: "remote", labelKey: "persona.remote", slugs: ["meeting-planner", "timezone-converter", "world-clock"] },
+    { id: "developer", labelKey: "persona.developer", slugs: ["unix-timestamp-converter", "cron-expression-explainer", "time-difference"] },
+  ] as const
+).map((panel) => ({
+  id: panel.id,
+  label: t(locale, panel.labelKey),
+  tools: panel.slugs
+    .map((slug) => getTool(slug))
+    .filter((tool): tool is Tool => Boolean(tool)),
 }));
 
 const jsonLd = [
@@ -231,6 +246,34 @@ const whyChronova = [
       </button>
     </div>
     <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-usage-list></div>
+  </section>
+
+  <!-- Persona-based recommendations (shown once a persona is picked during onboarding) -->
+  <section class="container-page pt-12 sm:pt-16" data-persona-section hidden aria-labelledby="persona-heading">
+    <div>
+      <p class="eyebrow">
+        <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+        {t(locale, "home.personaEyebrow")}
+      </p>
+      <h2 id="persona-heading" class="mt-2.5 text-2xl font-semibold tracking-[-0.03em] text-ink sm:text-3xl">
+        {t(locale, "home.personaTitle")}
+      </h2>
+      <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
+        {t(locale, "home.personaDesc")}
+      </p>
+    </div>
+    {
+      personaPanels.map((panel) => (
+        <div class="mt-6" data-persona-panel={panel.id} hidden>
+          <p class="text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">{panel.label}</p>
+          <div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {panel.tools.map((tool) => (
+              <ToolCard tool={tool} />
+            ))}
+          </div>
+        </div>
+      ))
+    }
   </section>
 
   <!-- Categories -->
@@ -617,6 +660,25 @@ const whyChronova = [
     window.addEventListener("astro:before-swap", () => window.clearInterval(clockTimer), { once: true });
   };
 
+  const initPersona = () => {
+    const section = document.querySelector<HTMLElement>("[data-persona-section]");
+    if (!section) return;
+    let persona = "";
+    try {
+      persona = localStorage.getItem("chronova-persona") || "";
+    } catch {
+      return;
+    }
+    const panels = Array.from(section.querySelectorAll<HTMLElement>("[data-persona-panel]"));
+    const match = panels.find((panel) => panel.dataset.personaPanel === persona) ?? null;
+    section.hidden = !match;
+    for (const panel of panels) panel.hidden = panel !== match;
+  };
+
   initYourDay();
+  initPersona();
   document.addEventListener("astro:page-load", initYourDay);
+  document.addEventListener("astro:page-load", initPersona);
+  window.addEventListener("chronova:persona", initPersona);
+  document.addEventListener("chronova:persona", initPersona);
 </script>

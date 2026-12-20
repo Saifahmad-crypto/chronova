@@ -30,6 +30,7 @@ const columnTitle: Record<string, "footer.product" | "footer.popular" | "footer.
 const linkLabel = (link: NavLink): string => {
   const href = link.href;
   if (href === "/tools") return t(locale, "footer.allTools");
+  if (href === "/history") return t(locale, "footer.history");
   if (href === "/categories") return t(locale, "nav.categories");
   if (href === "/guides") return t(locale, "footer.guides");
   if (href === "/about") return t(locale, "nav.about");

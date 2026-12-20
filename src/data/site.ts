@@ -26,6 +26,7 @@ export const footerColumns: { title: string; links: NavLink[] }[] = [
     title: "Product",
     links: [
       { label: "All tools", href: "/tools" },
+      { label: "History & favorites", href: "/history" },
       { label: "Categories", href: "/categories" },
       { label: "Guides", href: "/guides" },
       { label: "About", href: "/about" },

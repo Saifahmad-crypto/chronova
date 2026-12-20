@@ -23,8 +23,10 @@ import {
   parseISODate,
   previousLeapYear,
   toISO,
+  weekdayIndex,
   type DateParts,
 } from "../src/lib/date-math.ts";
+import { parseDatePhrase } from "../src/lib/nl-date.ts";
 import {
   convertWallTime,
   formatMinutesDuration,
@@ -69,6 +71,7 @@ import {
 } from "../src/lib/ics.ts";
 import {
   addHistoryEntry,
+  clearHistory,
   clearHistoryForPath,
   getHistoryForPath,
   readHistory,
@@ -1427,6 +1430,13 @@ check("history: validation, ordering, dedupe, limits and clearing", () => {
     assert.equal(getHistoryForPath("/b/").length, 1);
     clearHistoryForPath("/b/");
     assert.equal(store.has("chronova-calc-history"), false);
+
+    addHistoryEntry({ path: "/c/", at: 6000, summary: "c1", fields: { z: "1" } });
+    addHistoryEntry({ path: "/d/", at: 7000, summary: "d1", fields: { z: "2" } });
+    assert.equal(readHistory().length, 2);
+    clearHistory();
+    assert.equal(readHistory().length, 0);
+    assert.equal(store.has("chronova-calc-history"), false);
   } finally {
     g.window = previous;
   }
@@ -1465,6 +1475,112 @@ check("url state: buildSyncedUrl adds, removes and preserves unrelated params", 
     { key: "b", value: "y", fallback: "y" },
   ]);
   assert.equal(clean, "/t/");
+});
+
+check("natural-language date phrases: English relative expressions", () => {
+  const today: DateParts = { year: 2026, month: 12, day: 20 };
+
+  const in30 = parseDatePhrase("in 30 days", today);
+  assert.ok(in30.ok);
+  assert.equal(in30.op, "add");
+  assert.equal(in30.days, 30);
+  assert.deepEqual(in30.start, today);
+
+  const ago = parseDatePhrase("30 days ago", today);
+  assert.ok(ago.ok);
+  assert.equal(ago.op, "subtract");
+  assert.equal(ago.days, 30);
+
+  const fromNow = parseDatePhrase("2 weeks from today", today);
+  assert.ok(fromNow.ok);
+  assert.equal(fromNow.op, "add");
+  assert.equal(fromNow.weeks, 2);
+
+  const month = parseDatePhrase("next month", today);
+  assert.ok(month.ok);
+  assert.equal(month.months, 1);
+  assert.equal(month.op, "add");
+
+  const word = parseDatePhrase("a fortnight later", today);
+  assert.ok(word.ok);
+  assert.equal(word.days, 14);
+});
+
+check("natural-language date phrases: weekdays, business days and ISO dates", () => {
+  const sunday: DateParts = { year: 2026, month: 12, day: 20 };
+  const nextFri = parseDatePhrase("next Friday", sunday);
+  assert.ok(nextFri.ok);
+  assert.equal(nextFri.days, 5);
+  assert.equal(weekdayIndex(addDays(sunday, nextFri.days)) === 5, true);
+
+  const friday: DateParts = { year: 2026, month: 12, day: 18 };
+  assert.equal(weekdayIndex(friday), 5);
+  const thisFri = parseDatePhrase("this friday", friday);
+  assert.ok(thisFri.ok);
+  assert.equal(thisFri.days, 0);
+  const nextFromFri = parseDatePhrase("next friday", friday);
+  assert.ok(nextFromFri.ok);
+  assert.equal(nextFromFri.days, 7);
+  const lastFromFri = parseDatePhrase("last friday", friday);
+  assert.ok(lastFromFri.ok);
+  assert.equal(lastFromFri.op, "subtract");
+  assert.equal(lastFromFri.days, 7);
+
+  // Friday + 3 business days skips the weekend → Wednesday (5 calendar days).
+  const business = parseDatePhrase("in 3 business days", friday);
+  assert.ok(business.ok);
+  assert.equal(business.op, "add");
+  assert.equal(business.days, 5);
+  assert.deepEqual(addDays(friday, business.days), { year: 2026, month: 12, day: 23 });
+
+  const businessAgo = parseDatePhrase("2 business days ago", friday);
+  assert.ok(businessAgo.ok);
+  assert.equal(businessAgo.op, "subtract");
+  assert.equal(businessAgo.days, 2);
+  assert.deepEqual(addDays(friday, -businessAgo.days), { year: 2026, month: 12, day: 16 });
+
+  const iso = parseDatePhrase("2026-01-15", sunday);
+  assert.ok(iso.ok);
+  assert.deepEqual(iso.start, { year: 2026, month: 1, day: 15 });
+  assert.equal(iso.days, 0);
+});
+
+check("natural-language date phrases: Hindi, Spanish and error handling", () => {
+  const today: DateParts = { year: 2026, month: 12, day: 20 };
+
+  const hi = parseDatePhrase("30 din baad", today);
+  assert.ok(hi.ok);
+  assert.equal(hi.days, 30);
+  assert.equal(hi.op, "add");
+
+  const hiAgo = parseDatePhrase("2 hafte pehle", today);
+  assert.ok(hiAgo.ok);
+  assert.equal(hiAgo.weeks, 2);
+  assert.equal(hiAgo.op, "subtract");
+
+  const hiDev = parseDatePhrase("3 महीने बाद", today);
+  assert.ok(hiDev.ok);
+  assert.equal(hiDev.months, 3);
+  assert.equal(hiDev.op, "add");
+
+  const es = parseDatePhrase("en 30 días", today);
+  assert.ok(es.ok);
+  assert.equal(es.days, 30);
+  assert.equal(es.op, "add");
+
+  const esAgo = parseDatePhrase("hace 2 semanas", today);
+  assert.ok(esAgo.ok);
+  assert.equal(esAgo.weeks, 2);
+  assert.equal(esAgo.op, "subtract");
+
+  const empty = parseDatePhrase("   ", today);
+  assert.ok(!empty.ok && empty.error === "empty");
+  const junk = parseDatePhrase("someday maybe", today);
+  assert.ok(!junk.ok && junk.error === "unrecognized");
+  const badIso = parseDatePhrase("2026-02-30", today);
+  assert.ok(!badIso.ok && badIso.error === "unrecognized");
+  const overflow = parseDatePhrase("50000 years from now", today);
+  assert.ok(!overflow.ok && overflow.error === "range");
 });
 
 console.log(`All ${passed} calculation checks passed.`);

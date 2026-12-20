@@ -970,6 +970,14 @@ const tools: Record<string, ToolContent> = {
         backward: "hacia atrás",
         copyShift: "{start} {sign} {shift} = {result} ({iso}).",
         copyNoShift: "{result} ({iso}): no se aplica ningún turno.",
+        phraseLabel: "Frase rápida",
+        phrasePlaceholder: "p. ej. in 30 days, next Friday, 2 weeks ago",
+        phraseApply: "Aplicar frase",
+        phraseHint: "Escribe una frase y pulsa Aplicar: la fecha de inicio y los campos de desplazamiento se completan solos.",
+        phraseExamples: "Prueba:",
+        phraseErrEmpty: "Escribe una frase como «in 30 days» o «next Friday».",
+        phraseErrUnrecognized: "No se entendió esa frase. Prueba «in 30 days», «next Friday» o «2 weeks ago».",
+        phraseErrRange: "Esa frase queda fuera del rango de calendario admitido (años 1 a 9999).",
     },},
 };
 

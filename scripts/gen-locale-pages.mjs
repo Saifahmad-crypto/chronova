@@ -26,6 +26,7 @@ const routes = [
   "tools/for-freelancers",
   "tools/for-remote-teams",
   "tools/for-students",
+  "history",
   "categories/index",
   "guides/index",
   ...tools.map((tool) => tool.slug),
