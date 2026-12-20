@@ -67,6 +67,13 @@ import {
   slugifyFilename,
   addIsoDays,
 } from "../src/lib/ics.ts";
+import {
+  addHistoryEntry,
+  clearHistoryForPath,
+  getHistoryForPath,
+  readHistory,
+} from "../src/lib/history.ts";
+import { buildSyncedUrl } from "../src/lib/url-state.ts";
 
 let passed = 0;
 function check(name: string, fn: () => void) {
@@ -1366,6 +1373,98 @@ check("streak normalize, toggle and month grid", () => {
   assert.equal(grid.length, 30);
   assert.equal(grid[14].done, true);
   assert.equal(grid[0].done, false);
+});
+
+check("history: validation, ordering, dedupe, limits and clearing", () => {
+  const store = new Map<string, string>();
+  const fakeWindow = {
+    localStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+    },
+  };
+  const g = globalThis as unknown as { window?: unknown };
+  const previous = g.window;
+  g.window = fakeWindow;
+  try {
+    assert.deepEqual(readHistory(), []);
+
+    store.set("chronova-calc-history", "{not json");
+    assert.deepEqual(readHistory(), []);
+    store.set("chronova-calc-history", JSON.stringify({ nope: true }));
+    assert.deepEqual(readHistory(), []);
+    store.set(
+      "chronova-calc-history",
+      JSON.stringify([
+        { path: "/a/", at: 1, summary: "ok", fields: { x: "1" } },
+        { path: "/b/", at: "bad", summary: "no", fields: {} },
+        null,
+      ]),
+    );
+    assert.equal(readHistory().length, 1);
+
+    store.delete("chronova-calc-history");
+    for (let i = 0; i < 8; i += 1) {
+      addHistoryEntry({ path: "/a/", at: 1000 + i, summary: `s${i}`, fields: { x: String(i) } });
+    }
+    const forA = getHistoryForPath("/a/");
+    assert.equal(forA.length, 6);
+    assert.equal(forA[0].summary, "s7");
+    assert.equal(forA[5].summary, "s2");
+
+    // Consecutive duplicate collapses instead of adding a new row.
+    addHistoryEntry({ path: "/a/", at: 9999, summary: "dup", fields: { x: "7" } });
+    const deduped = getHistoryForPath("/a/");
+    assert.equal(deduped.length, 6);
+    assert.equal(deduped[0].summary, "dup");
+    assert.equal(deduped[0].at, 1007);
+
+    addHistoryEntry({ path: "/b/", at: 5000, summary: "b", fields: { y: "2" } });
+    assert.equal(readHistory().length, 7);
+    clearHistoryForPath("/a/");
+    assert.equal(getHistoryForPath("/a/").length, 0);
+    assert.equal(getHistoryForPath("/b/").length, 1);
+    clearHistoryForPath("/b/");
+    assert.equal(store.has("chronova-calc-history"), false);
+  } finally {
+    g.window = previous;
+  }
+});
+
+check("url state: buildSyncedUrl adds, removes and preserves unrelated params", () => {
+  const base = "https://chronova.tools/date-calculator/?utm=1#result";
+  const next = buildSyncedUrl(base, [
+    { key: "start", value: "2026-01-02", fallback: "" },
+    { key: "days", value: "10", fallback: "0" },
+    { key: "mode", value: "add", fallback: "add" },
+    { key: "empty", value: "", fallback: "" },
+    { key: "keep", value: "same", fallback: "same" },
+  ]);
+  const parsed = new URL(next, "https://chronova.tools");
+  assert.equal(parsed.searchParams.get("start"), "2026-01-02");
+  assert.equal(parsed.searchParams.get("days"), "10");
+  assert.equal(parsed.searchParams.has("mode"), false);
+  assert.equal(parsed.searchParams.has("empty"), false);
+  assert.equal(parsed.searchParams.get("utm"), "1");
+  assert.equal(parsed.hash, "#result");
+
+  // Radio: checked non-default writes, then clears when it returns to default.
+  const radioOn = buildSyncedUrl("https://chronova.tools/t/", [
+    { key: "unit", value: "hours", fallback: "minutes", radio: true, checked: true },
+  ]);
+  assert.equal(new URL(radioOn, "https://chronova.tools").searchParams.get("unit"), "hours");
+  const radioOff = buildSyncedUrl("https://chronova.tools/t/?unit=hours", [
+    { key: "unit", value: "minutes", fallback: "minutes", radio: true, checked: true },
+  ]);
+  assert.equal(radioOff, "/t/");
+
+  // All defaults removes the query string entirely.
+  const clean = buildSyncedUrl("https://chronova.tools/t/?a=1&b=2", [
+    { key: "a", value: "x", fallback: "x" },
+    { key: "b", value: "y", fallback: "y" },
+  ]);
+  assert.equal(clean, "/t/");
 });
 
 console.log(`All ${passed} calculation checks passed.`);

@@ -1,5 +1,5 @@
 /* Chronova offline service worker — caches visited pages and static assets. */
-const CACHE = "chronova-offline-v7";
+const CACHE = "chronova-offline-v8";
 const PRECACHE = [
   "/",
   "/tools/",
@@ -16,6 +16,8 @@ const PRECACHE = [
   "/icon1.png",
   "/icon-192.png",
   "/icon-512.png",
+  "/icon-maskable-192.png",
+  "/icon-maskable-512.png",
   "/favicon.ico",
   // Warm the most-used tools so they work offline straight after install.
   "/world-clock/",

@@ -7,8 +7,31 @@ import { tools } from "@/data/tools";
 import { Compass, Feather, ShieldCheck, Mail, ArrowUpRight } from "@lucide/astro";
 import { localeFromPath, type Locale } from "@/i18n/config";
 import { t } from "@/i18n/strings";
+import { site } from "@/data/site";
 
 const locale: Locale = localeFromPath(Astro.url.pathname);
+
+const origin = (Astro.site ?? new URL(site.url)).origin;
+const pageUrl = Astro.url.href;
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "AboutPage",
+    name: t(locale, "about.title"),
+    description: t(locale, "about.metaDesc"),
+    url: pageUrl,
+    inLanguage: locale,
+    isPartOf: { "@type": "WebSite", name: site.name, url: site.url },
+    mainEntity: {
+      "@type": "Person",
+      name: creator.name,
+      jobTitle: t(locale, "about.role"),
+      email: creator.email,
+      image: new URL(creator.photo, origin).href,
+      sameAs: creator.socials.map((social) => social.href),
+    },
+  },
+];
 
 const principles = [
   {
@@ -32,6 +55,7 @@ const principles = [
 <BaseLayout
   title={t(locale, "about.title")}
   description={t(locale, "about.metaDesc")}
+  jsonLd={jsonLd}
 >
   <div class="container-narrow pt-10 sm:pt-14">
     <Breadcrumbs items={[{ label: t(locale, "crumb.home"), href: "/" }, { label: t(locale, "nav.about") }]} />

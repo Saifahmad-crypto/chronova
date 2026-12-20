@@ -500,13 +500,13 @@ const tools: Record<string, ToolContent> = {
     },
   },
   "yearly-progress": {
-    seoTitle: "progreso anual — cuánto del año ha pasado",
-    seoDescription: "Descubre cuánto del año ha pasado y cuánto queda, en días, semanas y meses.",
-    intro: "Descubre cuánto del año ha pasado y cuánto queda. Observa los resultados en días, semanas y meses del año calendario.",
+    seoTitle: "Progreso anual — porcentaje del año con desglose mensual",
+    seoDescription: "Consulta el progreso del año en días y porcentaje con un desglose mes a mes y manejo correcto de años bisiestos. Se actualiza en vivo para el año actual.",
+    intro: "Descubre cuánto ha pasado del año con un desglose mes a mes. Mira los días transcurridos y restantes, el porcentaje completado y exactamente qué meses ya terminaron, con manejo correcto de años bisiestos y actualización en vivo para el año actual.",
     howTo: [
-      "Ingresa un año.",
-      "Observa el porcentaje de progreso.",
-      "Observa los días, semanas y meses transcurridos y restantes.",
+      "Introduce un año o deja el año actual para ver el progreso en vivo.",
+      "Revisa el porcentaje y la barra de progreso en la parte superior.",
+      "Recorre el desglose mes a mes para ver qué meses están completos.",
     ],
     faqs: [
       {

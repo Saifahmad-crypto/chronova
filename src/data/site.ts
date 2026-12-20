@@ -3,8 +3,8 @@ export const site = {
   tagline: "Time, made simple.",
   description:
     "Chronova is a clean, fast time and date toolkit — world clocks, date calculators, timers, meeting planners and developer utilities in one place.",
-  /** Placeholder until the production domain is finalised (override with SITE_URL). */
-  url: "https://chronova.example.com",
+  /** Production origin (override at build time with SITE_URL). */
+  url: "https://chronova.tools",
   locale: "en_US",
   twitterHandle: "",
 } as const;

@@ -5,11 +5,47 @@ import { guides } from "@/data/guides";
 import { localeFromPath, localePath, type Locale } from "@/i18n/config";
 import { localizedGuide } from "@/i18n/content";
 import { t } from "@/i18n/strings";
+import { site } from "@/data/site";
 
 const locale: Locale = localeFromPath(Astro.url.pathname);
+const pageTitle = t(locale, "guides.title");
+const pageDescription = t(locale, "guides.metaDesc");
+const origin = (Astro.site ?? new URL(site.url)).origin;
+const pageUrl = new URL(localePath(locale, "/guides/"), origin).href;
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: pageTitle,
+    description: pageDescription,
+    url: pageUrl,
+    inLanguage: locale,
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: guides.length,
+      itemListElement: guides.map((raw, index) => {
+        const guide = localizedGuide(locale, raw);
+        return {
+          "@type": "ListItem",
+          position: index + 1,
+          name: guide.title,
+          url: new URL(localePath(locale, `/guides/${guide.slug}/`), origin).href,
+        };
+      }),
+    },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: t(locale, "crumb.home"), item: new URL(localePath(locale, "/"), origin).href },
+      { "@type": "ListItem", position: 2, name: pageTitle, item: pageUrl },
+    ],
+  },
+];
 ---
 
-<BaseLayout title={t(locale, "guides.title")} description={t(locale, "guides.metaDesc")}>
+<BaseLayout title={pageTitle} description={pageDescription} jsonLd={jsonLd}>
   <div class="container-page pt-10 sm:pt-14">
     <Breadcrumbs items={[{ label: t(locale, "crumb.home"), href: "/" }, { label: t(locale, "crumb.guides") }]} />
 

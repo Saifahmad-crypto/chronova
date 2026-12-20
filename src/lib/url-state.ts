@@ -45,6 +45,31 @@ function writeValue(control: HTMLInputElement | HTMLSelectElement | HTMLTextArea
   }
 }
 
+export interface UrlFieldSnapshot {
+  key: string;
+  value: string;
+  fallback: string;
+  radio?: boolean;
+  checked?: boolean;
+}
+
+/** Computes the shareable URL for the current form snapshot (pure, testable). */
+export function buildSyncedUrl(currentHref: string, snapshots: UrlFieldSnapshot[]): string {
+  const url = new URL(currentHref);
+  const params = url.searchParams;
+  for (const snapshot of snapshots) {
+    const { key, value, fallback } = snapshot;
+    if (snapshot.radio) {
+      if (snapshot.checked && value !== fallback) params.set(key, value);
+      else if (snapshot.checked && params.has(key)) params.delete(key);
+      continue;
+    }
+    if (value === fallback || value === "") params.delete(key);
+    else params.set(key, value);
+  }
+  return `${url.pathname}${params.toString() ? `?${params}` : ""}${url.hash}`;
+}
+
 /** Initializes URL sync for the first `[data-url-sync]` container on the page. */
 export function initUrlState(root: HTMLElement | null): void {
   if (!root || root.dataset.urlBound === "1") return;
@@ -59,21 +84,17 @@ export function initUrlState(root: HTMLElement | null): void {
 
   const writeUrl = () => {
     if (suppress) return;
-    const url = new URL(window.location.href);
-    const params = url.searchParams;
-    for (const field of fields) {
-      const key = field.id;
-      const value = readValue(field);
-      const fallback = defaultValue(field);
-      if (field instanceof HTMLInputElement && field.type === "radio") {
-        if (field.checked && value !== fallback) params.set(key, value);
-        else if (field.checked && params.has(key)) params.delete(key);
-        continue;
-      }
-      if (value === fallback || value === "") params.delete(key);
-      else params.set(key, value);
-    }
-    const next = `${url.pathname}${params.toString() ? `?${params}` : ""}${url.hash}`;
+    const snapshots: UrlFieldSnapshot[] = fields.map((field) => {
+      const radio = field instanceof HTMLInputElement && field.type === "radio";
+      return {
+        key: field.id,
+        value: readValue(field),
+        fallback: defaultValue(field),
+        radio,
+        checked: radio ? (field as HTMLInputElement).checked : undefined,
+      };
+    });
+    const next = buildSyncedUrl(window.location.href, snapshots);
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(window.history.state, "", next);
     }
@@ -104,23 +125,27 @@ export function initUrlState(root: HTMLElement | null): void {
   const relevant = [...params.keys()].filter((key) => managedIds.has(key));
   if (relevant.length === 0) return;
 
-  suppress = true;
-  for (const field of fields) {
-    if (!params.has(field.id)) continue;
-    if (field instanceof HTMLInputElement && field.type === "radio") {
-      if (field.value === params.get(field.id)) writeValue(field, params.get(field.id) ?? "");
-    } else {
-      writeValue(field, params.get(field.id) ?? "");
-    }
-  }
+  // Apply shared values after the page's own module script has initialised
+  // its defaults (e.g. "now" buttons), otherwise those defaults overwrite us.
   window.setTimeout(() => {
+    suppress = true;
     for (const field of fields) {
       if (!params.has(field.id)) continue;
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-      field.dispatchEvent(new Event("change", { bubbles: true }));
+      if (field instanceof HTMLInputElement && field.type === "radio") {
+        if (field.value === params.get(field.id)) writeValue(field, params.get(field.id) ?? "");
+      } else {
+        writeValue(field, params.get(field.id) ?? "");
+      }
     }
     window.setTimeout(() => {
-      suppress = false;
-    }, 120);
-  }, 60);
+      for (const field of fields) {
+        if (!params.has(field.id)) continue;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      window.setTimeout(() => {
+        suppress = false;
+      }, 120);
+    }, 60);
+  }, 0);
 }

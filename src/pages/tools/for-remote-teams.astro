@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { site } from "@/data/site";
 import ToolCard from "@/components/ToolCard.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import { getTool } from "@/data/tools";
@@ -28,7 +29,7 @@ const jsonLd = {
   "@type": "CollectionPage",
   name: title,
   description,
-  url: `https://chronova.tools/tools/${collectionSlug}/`,
+  url: new URL(`/tools/${collectionSlug}/`, Astro.site ?? site.url).href,
 };
 
 ---

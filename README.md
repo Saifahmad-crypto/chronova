@@ -18,26 +18,35 @@ Chronova ships **82 working time and date tools** across 7 categories — each o
 
 ## Commands
 
-| Command            | Action                                                            |
-| ------------------ | ----------------------------------------------------------------- |
-| `npm install`      | Install dependencies                                              |
-| `npm run dev`      | Start the dev server at `localhost:4321`                          |
-| `npm run build`    | Build the production site to `./dist/`                            |
-| `npm run preview`  | Preview the production build locally                              |
-| `npm run check`    | Run `astro check` (TypeScript + Astro diagnostics)                |
-| `npm test`         | Run the calculation unit checks (`node scripts/verify-calc.ts`)   |
+| Command                 | Action                                                                  |
+| ----------------------- | ----------------------------------------------------------------------- |
+| `npm install`           | Install dependencies                                                    |
+| `npm run dev`           | Start the dev server at `localhost:4321`                                |
+| `npm run build`         | Build the production site to `./dist/`                                  |
+| `npm run preview`       | Preview the production build locally                                    |
+| `npm run check`         | Run `astro check` (TypeScript + Astro diagnostics)                      |
+| `npm test`              | Run the calculation and storage unit checks (`node scripts/verify-calc.ts`) |
+| `npm run verify:i18n`   | Verify locale parity and localized tool overlays (run after build)      |
+| `npm run verify:site`   | Post-build domain, SEO, JSON-LD, sitemap and asset-budget checks        |
+| `npm run verify`        | Run check + tests + build + i18n/site verification in one go            |
+| `npm run audit:e2e`     | Browser end-to-end audit (needs `npm run preview` running)              |
+| `npm run audit:a11y`    | axe-core WCAG 2.1 A/AA sweep (needs `npm run preview` running)          |
 
-`npm test` exercises the shared date/time math directly — leap years, month-end clamping, ISO weeks, age (including 29 February births), business days, DST offsets, and wall-time resolution for valid, skipped, and repeated local times.
+`npm test` exercises the shared date/time math directly — leap years, month-end clamping, ISO weeks, age (including 29 February births), business days, DST offsets, wall-time resolution, calculation history persistence, and URL state serialisation.
 
 ## Configuration
 
-Site metadata lives in `src/data/site.ts`. The canonical origin is configured in `astro.config.mjs` and defaults to the placeholder `https://chronova.example.com`. Set the `SITE_URL` environment variable once the production domain is finalised:
+Site metadata lives in `src/data/site.ts`. The canonical origin defaults to `https://chronova.tools` in `astro.config.mjs` and can be overridden with `SITE_URL` at build time (see `.env.example`):
 
 ```bash
 SITE_URL=https://your-domain.com npm run build
 ```
 
-Canonical URLs, Open Graph URLs, `robots.txt`, and the sitemap all derive from this value.
+Canonical URLs, Open Graph URLs, `robots.txt`, and the sitemap all derive from this value. `npm run verify:site` fails if the placeholder domain `chronova.example.com` appears anywhere in `dist/`.
+
+## Deployment
+
+The site is fully static (`dist/`). Security headers (CSP, HSTS, frame-ancestors, permissions policy) and long-lived immutable caching for `/_astro/*` are provided in both `public/_headers` (Netlify/Cloudflare Pages style) and `vercel.json`. Set `SITE_URL` in the hosting provider so the canonical origin is correct at build time.
 
 ## Features
 
@@ -48,10 +57,11 @@ Canonical URLs, Open Graph URLs, `robots.txt`, and the sitemap all derive from t
 - **Shareable meeting links** — Meeting Planner puts non-default zones, date and hours in the URL with a Copy link button.
 - **Command palette** — `Ctrl/⌘ + K` searches tools and runs actions (theme, preferences, copy page link, clear recents, install app); the empty state shows your recent and most-used tools first.
 - **Most-used tools** — the homepage tracks local usage stats and surfaces your frequent tools with a one-click reset.
-- **Installable PWA** — service worker with a warmed offline cache, install prompt in preferences, and an update toast with a Reload action.
+- **Guided tools with history & shareable state** — a mobile action bar, copy-all/CSV export, calculation history (last 6 snapshots per tool, stored locally), saveable presets for Pomodoro, Shift Planner and Meeting Planner, and opt-in URL sync on six tools so a calculation can be shared as a link.
+- **Installable PWA** — service worker with a warmed offline cache (including maskable icons and an offline fallback page), install prompt in preferences, and an update toast with a Reload action.
 - **Guides** — twelve plain-English explainers at `/guides/` with a sticky "On this page" scrollspy, covering IST vs UTC, ISO weeks, DST, Unix timestamps, working days, cross-timezone scheduling, 12h/24h time, Pomodoro and more.
-- **Hindi & Spanish (i18n pilot)** — site chrome, navigation, search and tool names/summaries in Hindi (`/hi/`) and Spanish (`/es/`) via the header language switcher; every page ships `hreflang` alternates. Tool body copy stays English until the content-translation phase.
-- **Themes** — light, dark and system modes with subtle, reduced-motion-aware transitions.
+- **Hindi & Spanish (i18n)** — site chrome, navigation, search, tool names/summaries, tool body copy (intros, how-to, FAQs, UI labels, errors) and guides are localized in Hindi (`/hi/`) and Spanish (`/es/`) via the header language switcher; every page ships `hreflang` alternates and localized JSON-LD.
+- **Themes & accessibility** — light, dark and system modes, accent colours, font size, high-contrast and reduce-motion preferences, keyboard-friendly command palette, skip link, and reduced-motion-aware transitions.
 
 ## Tools by category
 
@@ -83,10 +93,16 @@ See `src/data/tools.ts` for the full registry.
 ## Project Structure
 
 ```text
-.github/workflows/ci.yml  CI: astro check, build and calculation tests
+.github/workflows/ci.yml  CI: check, build, tests, i18n/site verification, e2e + a11y audits
 scripts/
-  verify-calc.ts          Calculation checks for shared date/time/math libraries
+  verify-calc.ts          Calculation, history and URL-state checks
+  verify-i18n.mjs         Locale parity + per-tool UI overlay checks
+  verify-site.mjs         Placeholder domain, SEO, JSON-LD, sitemap and budget gates
+  e2e-audit.mjs           Browser interaction smoke suite
+  a11y-audit.mjs          axe-core accessibility sweep across built routes
   gen-og.ts               Regenerates per-tool Open Graph images (headless Chrome)
+  gen-locale-pages.mjs    Generates locale route wrappers for tool pages
+  scan-ui-english.mjs     Scans localized pages for untranslated UI text
 templates/
   og.html                 OG image template used by gen-og.ts
 src/
@@ -124,6 +140,11 @@ src/
     tool-ui.ts            DOM helpers, notifications, toasts, copy handling, alarm
     prefs.ts              Theme/preferences and tool-state persistence helpers
     favorites.ts          Pinned tools storage and events
+    history.ts            Local-only per-tool calculation history
+    url-state.ts          Opt-in form state <-> URL query synchronisation
+    tools-filter.ts       /tools/ search, category filter, sort and compare logic
+    export.ts             Copy-all / CSV export helpers
+    tool-ui.ts            Unified toolbar, DOM helpers, notifications, toasts, copy handling
   pages/
     index.astro           Homepage with recent + pinned tools
     tools/index.astro     All tools with filter/sort/search
@@ -172,7 +193,7 @@ Every tool page shares the same structure through `ToolLayout.astro`: breadcrumb
 
 ## Local data & privacy
 
-Nothing you type is sent anywhere. The only storage used is `localStorage` for preferences (theme, recent tools, pinned tools) and opt-in tool state/presets, plus a service-worker cache for offline use. Keys include `chronova.timer.state`, `chronova.stopwatch.state`, `chronova.countdown.state`, `chronova.timer.presets`, `chronova.meeting-planner.state`, `chronova.pomodoro.state`, `chronova.timesheet.state`, `chronova.timecard.state`, `chronova-favorite-tools` and `chronova-reminders-notified`.
+Nothing you type is sent anywhere. The only storage used is `localStorage` for preferences (theme, recent tools, pinned tools, search history), calculation history (`chronova-calc-history`), opt-in tool state/presets, plus a service-worker cache for offline use. Keys include `chronova.timer.state`, `chronova.stopwatch.state`, `chronova.countdown.state`, `chronova.timer.presets`, `chronova.meeting-planner.state`, `chronova.pomodoro.state`, `chronova.timesheet.state`, `chronova.timecard.state`, `chronova-favorite-tools` and `chronova-reminders-notified`.
 
 ## Known Limitations
 
@@ -193,3 +214,4 @@ Nothing you type is sent anywhere. The only storage used is `localStorage` for p
 3. Put reusable math in `src/lib/` (`date-math.ts`, `timezone.ts`) and add matching checks to `scripts/verify-calc.ts`. Keep logic separate from DOM code; tool page scripts handle UI state and call the shared helpers.
 4. Once a route goes live, add it to a warm-cache list in `public/sw.js` and bump the cache name when cached assets change.
 5. Run `node scripts/gen-og.ts` to generate the tool's Open Graph image; `ToolLayout` picks up `/og/tools/<slug>.png` automatically when the file exists.
+6. Add Hindi/Spanish pages via `node scripts/gen-locale-pages.mjs`, add tool name/summary overlays in `src/i18n/tools.ts` and body/UI overlays in `src/i18n/content/<locale>/tools/`, then run `npm run build && npm run verify:i18n`.

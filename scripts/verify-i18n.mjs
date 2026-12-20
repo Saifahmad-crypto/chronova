@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 
+const origin = (process.env.SITE_URL ?? "https://chronova.tools").replace(/\/$/, "");
 const read = (p) => readFileSync(`dist/${p}`, "utf8");
 const checks = [];
 const check = (name, ok, detail = "") => checks.push([ok, name, detail]);
@@ -10,8 +11,8 @@ check("hi lang attr", hi.includes('<html lang="hi">'));
 check("hi h1 localized", /<h1[^>]*>\s*वर्ल्ड क्लॉक\s*<\/h1>/.test(hi));
 check("hi nav localized", />\s*टूल्स\s*</.test(hi));
 check("hi footer tagline", hi.includes("समय, सरल"));
-check("hi canonical", hi.includes('rel="canonical" href="https://chronova.example.com/hi/world-clock/"'));
-check("hi hreflang es", hi.includes('hreflang="es" href="https://chronova.example.com/es/world-clock/"'));
+check("hi canonical", hi.includes(`rel="canonical" href="${origin}/hi/world-clock/"`));
+check("hi hreflang es", hi.includes(`hreflang="es" href="${origin}/es/world-clock/"`));
 check("hi switcher", />\s*हिन्दी\s*</.test(hi));
 
 // Spanish tools index
@@ -19,20 +20,20 @@ const es = read("es/tools/index.html");
 check("es lang attr", es.includes('<html lang="es">'));
 check("es h1", /<h1[^>]*>\s*Todas las herramientas\s*<\/h1>/.test(es));
 check("es tool card localized", es.includes("Reloj mundial"));
-check("es canonical", es.includes('rel="canonical" href="https://chronova.example.com/es/tools/"'));
+check("es canonical", es.includes(`rel="canonical" href="${origin}/es/tools/"`));
 
 // English unchanged
 const en = read("tools/index.html");
 check("en lang attr", en.includes('<html lang="en">'));
 check("en h1", /<h1[^>]*>\s*All tools\s*<\/h1>/.test(en));
-check("en canonical", en.includes('rel="canonical" href="https://chronova.example.com/tools/"'));
-check("en hreflang hi alternate", en.includes('hreflang="hi" href="https://chronova.example.com/hi/tools/"'));
+check("en canonical", en.includes(`rel="canonical" href="${origin}/tools/"`));
+check("en hreflang hi alternate", en.includes(`hreflang="hi" href="${origin}/hi/tools/"`));
 check("en no locale prefix in nav", en.includes('href="/tools/"'));
 
 // English tool page keeps English name
 const enTool = read("world-clock/index.html");
 check("en tool h1 English", /<h1[^>]*>\s*World Clock\s*<\/h1>/.test(enTool));
-check("en tool canonical", enTool.includes('rel="canonical" href="https://chronova.example.com/world-clock/"'));
+check("en tool canonical", enTool.includes(`rel="canonical" href="${origin}/world-clock/"`));
 
 // Hindi category page (dynamic route wrapper)
 const hiCat = read("hi/categories/timers-clocks/index.html");

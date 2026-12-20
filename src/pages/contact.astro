@@ -6,8 +6,24 @@ import { creator } from "@/data/creator";
 import { Mail, MessageCircle, Bug, Lightbulb } from "@lucide/astro";
 import { localeFromPath, type Locale } from "@/i18n/config";
 import { t } from "@/i18n/strings";
+import { site } from "@/data/site";
 
 const locale: Locale = localeFromPath(Astro.url.pathname);
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "ContactPage",
+  name: t(locale, "contact.title"),
+  description: t(locale, "contact.metaDesc"),
+  url: Astro.url.href,
+  inLanguage: locale,
+  isPartOf: { "@type": "WebSite", name: site.name, url: site.url },
+  mainEntity: {
+    "@type": "Person",
+    name: creator.name,
+    email: creator.email,
+  },
+};
 
 const reasonCards = [
   {
@@ -31,6 +47,7 @@ const reasonCards = [
 <BaseLayout
   title={t(locale, "contact.title")}
   description={t(locale, "contact.metaDesc")}
+  jsonLd={jsonLd}
 >
   <div class="container-narrow pt-10 sm:pt-14">
     <Breadcrumbs items={[{ label: t(locale, "crumb.home"), href: "/" }, { label: t(locale, "nav.contact") }]} />

@@ -114,7 +114,9 @@ const zones = all ? getTimeZones().filter((zone) => !popularSet.has(zone)) : [];
     const applyFilter = () => {
       const query = input.value.trim().toLowerCase();
       for (const option of options) {
-        const text = option.textContent?.toLowerCase() ?? "";
+        // Filter on the stable base label (not the live time/offset suffix),
+        // otherwise queries like "10" would match every zone whose clock shows 10.
+        const text = (option.dataset.baseLabel ?? option.textContent ?? "").toLowerCase();
         const value = option.value.toLowerCase();
         const matches = !query || text.includes(query) || value.includes(query);
         option.hidden = !matches;

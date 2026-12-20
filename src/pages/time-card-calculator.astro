@@ -3,7 +3,6 @@ import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
 import { localeFromPath } from "@/i18n/config";
 import { useToolUi } from "@/i18n/content";
-import { loadToolState, saveToolState, STATE_KEY } from "@/lib/storage";
 
 const locale = localeFromPath(Astro.url.pathname);
 

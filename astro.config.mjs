@@ -2,8 +2,8 @@ import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
 import sitemap from "@astrojs/sitemap";
 
-// Update SITE_URL (or set the env var) once the production domain is finalised.
-const site = process.env.SITE_URL ?? "https://chronova.example.com";
+// Default brand origin; override with SITE_URL when deploying on a custom domain.
+const site = process.env.SITE_URL ?? "https://chronova.tools";
 
 export default defineConfig({
   site,

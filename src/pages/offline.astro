@@ -31,6 +31,10 @@ const payload = Object.fromEntries(
       content="Chronova works offline for pages you've already visited. Reconnect to load new pages and tools."
     />
     <link rel="canonical" href={canonical} />
+    <meta property="og:title" content="You're offline — Chronova" />
+    <meta property="og:description" content="Chronova works offline for pages you've already visited." />
+    <meta property="og:image" content={new URL("/og-image.png", site.url).href} />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>You're offline — Chronova</title>
     <style>
       :root {

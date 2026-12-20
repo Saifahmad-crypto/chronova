@@ -19,7 +19,7 @@ function isActive(href: string): boolean {
   return pathname === bare || pathname.startsWith(`${bare}/`);
 }
 
-const ACCENT_LABEL_KEYS: Record<string, string> = {
+const ACCENT_LABEL_KEYS: Record<string, Parameters<typeof t>[1]> = {
   default: "prefs.accentBlue",
   violet: "prefs.accentViolet",
   emerald: "prefs.accentEmerald",

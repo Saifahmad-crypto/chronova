@@ -8,6 +8,8 @@ import { toolsInCategory } from "@/data/tools";
 import { getIcon } from "@/lib/icons";
 import { localeFromPath, localePath, type Locale } from "@/i18n/config";
 import { localizedCategory } from "@/i18n/content";
+import { localizedTool } from "@/i18n/tools";
+import { site } from "@/data/site";
 import { t } from "@/i18n/strings";
 import type { GetStaticPaths } from "astro";
 
@@ -26,6 +28,37 @@ const total = categories.length;
 const otherCategories = categories
   .filter((item) => item.slug !== category.slug)
   .map((item) => localizedCategory(locale, item));
+const origin = (Astro.site ?? new URL(site.url)).origin;
+const pageUrl = new URL(localePath(locale, `/categories/${category.slug}/`), origin).href;
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: category.name,
+    description: category.description,
+    url: pageUrl,
+    inLanguage: locale,
+    mainEntity: {
+      "@type": "ItemList",
+      numberOfItems: tools.length,
+      itemListElement: tools.map((tool, index) => ({
+        "@type": "ListItem",
+        position: index + 1,
+        name: localizedTool(locale, tool.slug)?.name ?? tool.name,
+        url: new URL(localePath(locale, tool.route), origin).href,
+      })),
+    },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: t(locale, "crumb.home"), item: new URL(localePath(locale, "/"), origin).href },
+      { "@type": "ListItem", position: 2, name: t(locale, "crumb.categories"), item: new URL(localePath(locale, "/categories/"), origin).href },
+      { "@type": "ListItem", position: 3, name: category.name, item: pageUrl },
+    ],
+  },
+];
 ---
 
 <BaseLayout
@@ -33,6 +66,7 @@ const otherCategories = categories
   image={`/og/categories/${category.slug}.png`}
   description={category.description}
   path={`/categories/${category.slug}/`}
+  jsonLd={jsonLd}
 >
   <div class="container-page pt-10 sm:pt-14">
     <Breadcrumbs

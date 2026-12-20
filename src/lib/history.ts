@@ -58,8 +58,9 @@ export function getHistoryForPath(path: string): HistoryEntry[] {
 
 /** Adds a snapshot, collapsing consecutive duplicates for the same path. */
 export function addHistoryEntry(entry: HistoryEntry): void {
-  const rest = readHistory().filter((item) => item.path !== entry.path);
-  const existing = rest.length === 0 ? [] : getHistoryForPath(entry.path);
+  const all = readHistory();
+  const existing = all.filter((item) => item.path === entry.path).slice(0, MAX_PER_PATH);
+  const rest = all.filter((item) => item.path !== entry.path);
   const last = existing[0];
   const fieldsKey = JSON.stringify(entry.fields);
   const nextForPath =

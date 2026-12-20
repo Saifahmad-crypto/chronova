@@ -1,7 +1,8 @@
 import type { APIRoute } from "astro";
+import { site } from "@/data/site";
 
-export const GET: APIRoute = ({ site }) => {
-  const origin = (site ?? new URL("https://chronova.example.com")).origin;
+export const GET: APIRoute = ({ site: astroSite }) => {
+  const origin = (astroSite ?? new URL(site.url)).origin;
   const body = `User-agent: *
 Allow: /
 

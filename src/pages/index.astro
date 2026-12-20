@@ -28,14 +28,28 @@ const recentIndex = tools.map((tool) => ({
   category: categoryShort.get(tool.category) ?? "Tool",
 }));
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: site.name,
-  url: site.url,
-  description: site.description,
-  inLanguage: locale,
-};
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: site.name,
+    url: site.url,
+    description: site.description,
+    inLanguage: locale,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: `${site.url}/tools/?q={search_term_string}`,
+      "query-input": "required name=search_term_string",
+    },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: site.name,
+    url: site.url,
+    logo: `${site.url}/icon-512.png`,
+  },
+];
 
 const whyChronova = [
   {

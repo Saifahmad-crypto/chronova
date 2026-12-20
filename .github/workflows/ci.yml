@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+env:
+  SITE_URL: https://chronova.tools
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -26,10 +29,16 @@ jobs:
       - name: Build site
         run: npm run build
 
-      - name: Calculation tests
+      - name: Calculation and storage tests
         run: npm test
 
-  e2e:
+      - name: i18n parity checks
+        run: npm run verify:i18n
+
+      - name: Post-build site verification (domain, SEO, JSON-LD, budgets)
+        run: npm run verify:site
+
+  audits:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +54,7 @@ jobs:
       - name: Build site
         run: npm run build
 
-      - name: Install Chromium for the audit
+      - name: Install Chromium for the audits
         run: npx playwright-core install --with-deps chromium
 
       - name: Start preview server
@@ -55,3 +64,6 @@ jobs:
 
       - name: E2E audit
         run: npm run audit:e2e
+
+      - name: Accessibility audit (axe-core)
+        run: npm run audit:a11y

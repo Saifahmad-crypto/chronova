@@ -30,21 +30,34 @@ const relatedTools = guide.relatedTools
   .filter((tool): tool is NonNullable<typeof tool> => Boolean(tool));
 const otherGuides = guides.filter((item) => item.slug !== guide.slug).slice(0, 4);
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Article",
-  headline: guide.title,
-  description: guide.description,
-  datePublished: "2026-12-17",
-  dateModified: "2026-12-17",
-  author: { "@type": "Organization", name: site.name },
-  publisher: {
-    "@type": "Organization",
-    name: site.name,
-    logo: { "@type": "ImageObject", url: new URL("/icon1.png", origin).href },
+const guideUrl = new URL(href(`/guides/${guide.slug}/`), origin).href;
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: guide.title,
+    description: guide.description,
+    datePublished: "2026-12-17",
+    dateModified: "2026-12-17",
+    inLanguage: locale,
+    author: { "@type": "Organization", name: site.name, url: origin },
+    publisher: {
+      "@type": "Organization",
+      name: site.name,
+      logo: { "@type": "ImageObject", url: new URL("/icon1.png", origin).href },
+    },
+    mainEntityOfPage: guideUrl,
   },
-  mainEntityOfPage: new URL(href(`/guides/${guide.slug}/`), origin).href,
-};
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: t(locale, "crumb.home"), item: new URL(href("/"), origin).href },
+      { "@type": "ListItem", position: 2, name: t(locale, "crumb.guides"), item: new URL(href("/guides/"), origin).href },
+      { "@type": "ListItem", position: 3, name: guide.title, item: guideUrl },
+    ],
+  },
+];
 ---
 
 <BaseLayout

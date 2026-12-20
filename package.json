@@ -12,7 +12,10 @@
     "check": "astro check",
     "test": "node scripts/verify-calc.ts",
     "audit:e2e": "node scripts/e2e-audit.mjs",
-    "audit:a11y": "node scripts/a11y-audit.mjs"
+    "audit:a11y": "node scripts/a11y-audit.mjs",
+    "verify:i18n": "node scripts/verify-i18n.mjs",
+    "verify:site": "node scripts/verify-site.mjs",
+    "verify": "npm run check && npm test && npm run build && npm run verify:i18n && npm run verify:site"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",

@@ -213,9 +213,14 @@ await page.click("[data-theme-toggle]");
 
 // 8. Service worker file version.
 const sw = await page.evaluate(async () => (await fetch("/sw.js")).text());
-check("sw cache is v7", sw.includes("chronova-offline-v7"));
+check("sw cache is v8", sw.includes("chronova-offline-v8"));
+check("sw precaches maskable icon", sw.includes("/icon-maskable-512.png"));
 check("sw precaches shift-planner", sw.includes("/shift-planner/"));
 check("sw precaches fasting-tracker", sw.includes("/fasting-tracker/"));
+for (const icon of ["/icon-maskable-192.png", "/icon-maskable-512.png"]) {
+  const res = await page.goto(BASE + icon, { waitUntil: "domcontentloaded" });
+  check(`maskable icon ${icon}`, res && res.status() === 200, `status ${res?.status()}`);
+}
 
 // 9. A11y basics across key routes.
 const a11yRoutes = [
@@ -319,6 +324,37 @@ const howToJsonLd = await page.$$eval('script[type="application/ld+json"]', (scr
   }),
 );
 check("tool page ships HowTo JSON-LD", howToJsonLd);
+
+// 10d. Regression: payment due date renders a populated result, lead and stats.
+await page.goto(`${BASE}/payment-due-date-calculator/`, { waitUntil: "networkidle" });
+await page.fill("#dd-invoice", "2026-01-15");
+await page.waitForTimeout(150);
+const dueOut = await page.$eval("#dd-out", (el) => el.textContent?.trim() ?? "");
+const dueLead = await page.$eval("#dd-lead", (el) => el.textContent?.trim() ?? "");
+const dueRaw = await page.$eval("#dd-raw", (el) => el.textContent?.trim() ?? "");
+const dueDays = await page.$eval("#dd-days", (el) => el.textContent?.trim() ?? "");
+check("payment due date fills due date", dueOut.length > 5 && dueOut !== "--", dueOut);
+check("payment due date fills lead", dueLead.includes("Net 30"), dueLead);
+check("payment due date fills raw date", dueRaw.length > 5, dueRaw);
+check("payment due date fills calendar days", /^\d+ days$/.test(dueDays), dueDays);
+
+// 10e. URL sync restores shared inputs and writes changes back to the query string.
+await page.goto(`${BASE}/unix-timestamp-converter/?ut-ts=1700000000`, { waitUntil: "networkidle" });
+await page.waitForTimeout(500);
+const restoredTs = await page.$eval("#ut-ts", (el) => el.value);
+check("url sync restores query input", restoredTs === "1700000000", restoredTs);
+// History capture enables after 1.1s to avoid recording page defaults.
+await page.waitForTimeout(1300);
+await page.fill("#ut-ts", "1710000000");
+await page.waitForTimeout(1300);
+check("url sync writes query after edit", page.url().includes("ut-ts=1710000000"), page.url());
+const historyRows = await page.$$eval("[data-history-list] li", (rows) => rows.length);
+check("calculation history renders entries", historyRows > 0, `got ${historyRows}`);
+
+// 10f. Offline fallback page ships social metadata.
+await page.goto(`${BASE}/offline/`, { waitUntil: "domcontentloaded" });
+const offlineOg = await page.$eval('meta[property="og:image"]', (m) => m.content).catch(() => "");
+check("offline page has og:image", offlineOg.includes("/og-image.png"), offlineOg);
 
 // 11. OG images exist for the new tools (served from public/).
 for (const og of [

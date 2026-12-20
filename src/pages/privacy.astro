@@ -3,14 +3,25 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import Breadcrumbs from "@/components/Breadcrumbs.astro";
 import { localeFromPath, type Locale } from "@/i18n/config";
 import { t } from "@/i18n/strings";
+import { site } from "@/data/site";
 
 const locale: Locale = localeFromPath(Astro.url.pathname);
 const updated = t(locale, "legal.updatedDate");
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  name: t(locale, "privacy.title"),
+  description: t(locale, "privacy.metaDesc"),
+  url: Astro.url.href,
+  inLanguage: locale,
+  isPartOf: { "@type": "WebSite", name: site.name, url: site.url },
+};
 ---
 
 <BaseLayout
   title={t(locale, "privacy.title")}
   description={t(locale, "privacy.metaDesc")}
+  jsonLd={jsonLd}
 >
   <div class="container-narrow pt-10 sm:pt-14">
     <Breadcrumbs items={[{ label: t(locale, "crumb.home"), href: "/" }, { label: t(locale, "footer.privacy") }]} />

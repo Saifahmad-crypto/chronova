@@ -159,20 +159,20 @@ const ui = useToolUi(locale, "payment-due-date-calculator", {
     };
 
     const result = computeDueDate(invoice, terms, options);
-    const fmt = (parts: Parameters<typeof formatCivilDate>[0]) =>
+    const fmtDate = (parts: Parameters<typeof formatCivilDate>[0]) =>
       formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-    setText(byId("dd-out"), fmt(result.effective));
+    setText(byId("dd-out"), fmtDate(result.effective));
     setText(
       byId("dd-lead"),
       fmt(ui.lead, {
         terms,
-        invoice: fmt(invoice),
-        due: fmt(result.effective),
+        invoice: fmtDate(invoice),
+        due: fmtDate(result.effective),
         rolled: result.rolled ? ui.rolledNote : "",
       }),
     );
-    setText(byId("dd-raw"), fmt(result.due));
+    setText(byId("dd-raw"), fmtDate(result.due));
     setText(byId("dd-days"), fmt(ui.daysValue, { n: result.calendarDays }));
     setText(byId("dd-rolled"), result.rolled ? ui.yes : ui.no);
   }
