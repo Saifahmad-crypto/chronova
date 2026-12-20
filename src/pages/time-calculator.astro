@@ -5,21 +5,16 @@ import { useToolUi } from "@/i18n/content";
 
 const locale = localeFromPath(Astro.url.pathname);
 const ui = useToolUi(locale, "time-calculator", {
-  blockName: "Time calculator",
   from: "From",
   to: "To",
-  startDate: "Start time",
-  weekday: "Weekday",
-  nth: "Nth",
-  month: "Month",
-  find: "Find",
-  list: "List",
+  tabAdd: "Add",
+  tabSub: "Subtract",
+  tabDiff: "Difference",
+  operationAria: "Operation",
+  placeholderTime: "2:30 PM or 14:30",
+  placeholderDuration: "45, 1:30 or 1.5",
   resultLabel: "Result",
-  occurrences: "Occurrences",
-  noOccurrences: "No occurrences",
-  error: "Error",
-  generate: "Calculate",
-  clear: "Clear",
+  emptyLead: "Enter values above.",
 });
 
 ---
@@ -52,27 +47,27 @@ const ui = useToolUi(locale, "time-calculator", {
 >
   <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
-    <div class="flex flex-wrap gap-2" role="tablist" aria-label="Operation">
-      <button type="button" id="tc-tab-add" role="tab" aria-selected="true" class="btn-primary text-sm">{ui.from}</button>
-      <button type="button" id="tc-tab-sub" role="tab" aria-selected="false" class="btn-secondary text-sm">Subtract</button>
-      <button type="button" id="tc-tab-diff" role="tab" aria-selected="false" class="btn-secondary text-sm">Difference</button>
+    <div class="flex flex-wrap gap-2" role="tablist" aria-label={ui.operationAria}>
+      <button type="button" id="tc-tab-add" role="tab" aria-selected="true" class="btn-primary text-sm">{ui.tabAdd}</button>
+      <button type="button" id="tc-tab-sub" role="tab" aria-selected="false" class="btn-secondary text-sm">{ui.tabSub}</button>
+      <button type="button" id="tc-tab-diff" role="tab" aria-selected="false" class="btn-secondary text-sm">{ui.tabDiff}</button>
     </div>
 
     <div class="mt-5 grid gap-4 sm:grid-cols-2">
       <div id="tc-field-a">
         <label for="tc-a" class="field-label" id="tc-label-a">{ui.from}</label>
-        <input id="tc-a" type="text" class="input font-mono" placeholder="2:30 PM or 14:30" />
+        <input id="tc-a" type="text" class="input font-mono" placeholder={ui.placeholderTime} />
       </div>
       <div id="tc-field-b">
         <label for="tc-b" class="field-label" id="tc-label-b">{ui.to}</label>
-        <input id="tc-b" type="text" class="input font-mono" placeholder="45, 1:30 or 1.5" />
+        <input id="tc-b" type="text" class="input font-mono" placeholder={ui.placeholderDuration} />
       </div>
     </div>
 
     <div class="result-box mt-4">
       <p class="result-label">{ui.resultLabel}</p>
       <p id="tc-out" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-4xl">—</p>
-      <p id="tc-lead" class="mt-2 text-sm text-ink-secondary">Enter values above.</p>
+      <p id="tc-lead" class="mt-2 text-sm text-ink-secondary">{ui.emptyLead}</p>
     </div>
   </div>
 </ToolLayout>

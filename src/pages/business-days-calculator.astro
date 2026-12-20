@@ -1,6 +1,66 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "business-days-calculator", {
+  startDate: "Start date",
+  endDate: "End date (included)",
+  includeStart: "Include the start date too (if it's a working day)",
+  excludeWeekends: "Exclude weekends (Saturday & Sunday)",
+  holidaysLabel: "Holidays to exclude",
+  optional: "(optional)",
+  holidaysPlaceholder: "2026-12-25, 2027-01-01",
+  holidaysHint: "Dates as YYYY-MM-DD, separated by commas, spaces, or new lines.",
+  swapDates: "Swap dates",
+  reset: "Reset",
+  resultsLive: "Results update as you type.",
+  resultAria: "Business days result",
+  result: "Result",
+  emptyInitial: "Pick a start and end date to count the business days between them.",
+  businessDays: "Business days",
+  copyResult: "Copy result",
+  calendarDays: "Calendar days counted",
+  weekendDays: "Weekend days excluded",
+  holidaysExcluded: "Holidays excluded",
+  holidaysNote: "Holidays that fall on a day already excluded (such as a weekend) are not subtracted twice.",
+  invalidWarnOne: "Ignored {count} entry that isn't a valid date: {shown}.",
+  invalidWarnMany: "Ignored {count} entries that aren't valid dates: {shown}.",
+  andMore: " and {n} more",
+  invalidHint: " Use YYYY-MM-DD format, for example 2026-12-25.",
+  pickBoth: "Pick both a start date and an end date — the business-day count will appear here.",
+  errStart: "The start date isn't valid. Check the day and month and try again.",
+  errEnd: "The end date isn't valid. Check the day and month and try again.",
+  fixDate: "Fix the highlighted date to see the result.",
+  errOrder: "The end date is before the start date. Swap the dates or choose a later end date.",
+  orderNote: "The end date needs to be on or after the start date.",
+  errTooLarge: "That range is too large to count (over a million days). Choose dates closer together.",
+  tooLargeNote: "Choose dates closer together to count business days.",
+  businessDayOne: "{n} business day",
+  businessDayMany: "{n} business days",
+  dayOne: "{n} day",
+  dayMany: "{n} days",
+  entryOne: "{n} entry",
+  entryMany: "{n} entries",
+  rangeOn: "on {date}",
+  rangeFrom: "from {start} to {end}",
+  leadSingleInclude: "Counting the single date {range}{weekends}{holidays}.",
+  weekendsExcl: ", excluding weekends",
+  weekendsIncl: ", with weekends counted as working days",
+  holidaysApplied: ", with your holiday list applied",
+  holidaysExclList: ", and excluding holidays from your list",
+  leadSingleExcl: "The start and end date are both {date}. Nothing is counted unless you tick “Include the start date”.",
+  leadRange: "Counting {from} up to and including the end date, {range}{weekends}{holidays}.",
+  fromStart: "from the start date",
+  afterStart: "the days after the start date",
+  notExcluded: "Not excluded",
+  copySummary: "{days} {range}{include}{weekends}. Calendar days counted: {calendar}; weekend days excluded: {weekend}; holidays excluded: {holidays}.",
+  includeNote: " (start date included)",
+  weekendsExcludedCopy: ", weekends excluded",
+  weekendsCountedCopy: ", weekends counted",
+});
 ---
 
 <ToolLayout
@@ -38,14 +98,15 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["days-between-dates", "date-calculator", "monthly-calendar"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="bd-start" class="field-label">Start date</label>
+        <label for="bd-start" class="field-label">{ui.startDate}</label>
         <input id="bd-start" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <div>
-        <label for="bd-end" class="field-label">End date (included)</label>
+        <label for="bd-end" class="field-label">{ui.endDate}</label>
         <input id="bd-end" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
     </div>
@@ -53,28 +114,28 @@ import CopyButton from "@/components/CopyButton.astro";
     <div class="mt-4 flex flex-col gap-2.5">
       <label for="bd-include-start" class="inline-flex cursor-pointer items-center gap-2 text-sm text-ink-secondary">
         <input id="bd-include-start" type="checkbox" class="size-4 accent-accent" />
-        Include the start date too (if it's a working day)
+        {ui.includeStart}
       </label>
       <label for="bd-exclude-weekends" class="inline-flex cursor-pointer items-center gap-2 text-sm text-ink-secondary">
         <input id="bd-exclude-weekends" type="checkbox" class="size-4 accent-accent" checked />
-        Exclude weekends (Saturday &amp; Sunday)
+        {ui.excludeWeekends}
       </label>
     </div>
 
     <div class="mt-4">
       <label for="bd-holidays" class="field-label">
-        Holidays to exclude <span class="font-normal text-ink-muted">(optional)</span>
+        {ui.holidaysLabel} <span class="font-normal text-ink-muted">{ui.optional}</span>
       </label>
       <textarea
         id="bd-holidays"
         class="input min-h-[4.5rem] resize-y font-mono text-[13px]"
         rows="2"
         spellcheck="false"
-        placeholder="2026-12-25, 2027-01-01"
+        placeholder={ui.holidaysPlaceholder}
         aria-describedby="bd-holidays-hint"
       ></textarea>
       <p id="bd-holidays-hint" class="field-hint">
-        Dates as YYYY-MM-DD, separated by commas, spaces, or new lines.
+        {ui.holidaysHint}
       </p>
       <p id="bd-holiday-warning" class="mt-1.5 text-xs font-medium leading-relaxed text-amber-700 dark:text-amber-400" role="status" hidden></p>
     </div>
@@ -82,24 +143,24 @@ import CopyButton from "@/components/CopyButton.astro";
     <p id="bd-error" class="field-error" role="alert" hidden></p>
 
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
-      <button type="button" id="bd-swap" class="btn-secondary px-3 py-1.5 text-xs">Swap dates</button>
-      <button type="button" id="bd-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset</button>
-      <span class="text-xs text-ink-muted">Results update as you type.</span>
+      <button type="button" id="bd-swap" class="btn-secondary px-3 py-1.5 text-xs">{ui.swapDates}</button>
+      <button type="button" id="bd-reset" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.reset}</button>
+      <span class="text-xs text-ink-muted">{ui.resultsLive}</span>
     </div>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Business days result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="bd-empty" class="result-box">
-      <p class="result-label">Result</p>
+      <p class="result-label">{ui.result}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Pick a start and end date to count the business days between them.
+        {ui.emptyInitial}
       </p>
     </div>
 
     <div id="bd-valid" class="result-box" hidden>
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p class="result-label">Business days</p>
+          <p class="result-label">{ui.businessDays}</p>
           <p
             id="bd-out-value"
             class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-5xl"
@@ -108,26 +169,26 @@ import CopyButton from "@/components/CopyButton.astro";
           </p>
           <p id="bd-out-lead" class="mt-2 max-w-xl text-[15px] leading-relaxed text-ink-secondary"></p>
         </div>
-        <CopyButton target="#bd-copy-summary" label="Copy result" />
+        <CopyButton target="#bd-copy-summary" label={ui.copyResult} />
       </div>
       <p id="bd-copy-summary" class="sr-only"></p>
 
       <dl class="mt-5 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
-          <dt class="result-label">Calendar days counted</dt>
+          <dt class="result-label">{ui.calendarDays}</dt>
           <dd id="bd-out-calendar" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Weekend days excluded</dt>
+          <dt class="result-label">{ui.weekendDays}</dt>
           <dd id="bd-out-weekends" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Holidays excluded</dt>
+          <dt class="result-label">{ui.holidaysExcluded}</dt>
           <dd id="bd-out-holidays" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
       <p class="mt-3 text-xs leading-relaxed text-ink-muted">
-        Holidays that fall on a day already excluded (such as a weekend) are not subtracted twice.
+        {ui.holidaysNote}
       </p>
     </div>
   </section>
@@ -144,8 +205,9 @@ import CopyButton from "@/components/CopyButton.astro";
     toISO,
     type DateParts,
   } from "../lib/date-math";
-  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setInvalid, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const startInput = byId<HTMLInputElement>("bd-start");
   const endInput = byId<HTMLInputElement>("bd-end");
   const includeStart = byId<HTMLInputElement>("bd-include-start");
@@ -161,8 +223,8 @@ import CopyButton from "@/components/CopyButton.astro";
   const longDate = (parts: DateParts) =>
     formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-  function plural(count: number, unit: string): string {
-    return `${count.toLocaleString("en-US")} ${unit}${count === 1 ? "" : "s"}`;
+  function plural(count: number, one: string, many: string): string {
+    return fmt(count === 1 ? one : many, { n: count.toLocaleString("en-US") });
   }
 
   function setError(message: string | null) {
@@ -185,9 +247,13 @@ import CopyButton from "@/components/CopyButton.astro";
       holidayWarning.textContent = "";
       return;
     }
-    const shown = tokens.slice(0, 6).map((token) => `“${token}”`).join(", ");
-    const rest = tokens.length > 6 ? ` and ${tokens.length - 6} more` : "";
-    holidayWarning.textContent = `Ignored ${plural(tokens.length, "entry")} that ${tokens.length === 1 ? "isn't a valid date" : "aren't valid dates"}: ${shown}${rest}. Use YYYY-MM-DD format, for example 2026-12-25.`;
+    const shownBase = tokens.slice(0, 6).map((token) => `“${token}”`).join(", ");
+    const shown = tokens.length > 6 ? shownBase + fmt(ui.andMore, { n: tokens.length - 6 }) : shownBase;
+    holidayWarning.textContent =
+      fmt(tokens.length === 1 ? ui.invalidWarnOne : ui.invalidWarnMany, {
+        count: plural(tokens.length, ui.entryOne, ui.entryMany),
+        shown,
+      }) + ui.invalidHint;
     holidayWarning.hidden = false;
   }
 
@@ -214,7 +280,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const endRaw = endInput.value;
 
     if (!startRaw || !endRaw) {
-      showEmpty("Pick both a start date and an end date — the business-day count will appear here.");
+      showEmpty(ui.pickBoth);
       return;
     }
 
@@ -223,21 +289,21 @@ import CopyButton from "@/components/CopyButton.astro";
 
     if (!start) {
       setInvalid(startInput, true);
-      setError("The start date isn't valid. Check the day and month and try again.");
-      showEmpty("Fix the highlighted date to see the result.");
+      setError(ui.errStart);
+      showEmpty(ui.fixDate);
       return;
     }
     if (!end) {
       setInvalid(endInput, true);
-      setError("The end date isn't valid. Check the day and month and try again.");
-      showEmpty("Fix the highlighted date to see the result.");
+      setError(ui.errEnd);
+      showEmpty(ui.fixDate);
       return;
     }
 
     if (compareDates(start, end) > 0) {
       setInvalid(endInput, true);
-      setError("The end date is before the start date. Swap the dates or choose a later end date.");
-      showEmpty("The end date needs to be on or after the start date.");
+      setError(ui.errOrder);
+      showEmpty(ui.orderNote);
       return;
     }
 
@@ -251,46 +317,57 @@ import CopyButton from "@/components/CopyButton.astro";
     });
 
     if (!result) {
-      setError("That range is too large to count (over a million days). Choose dates closer together.");
-      showEmpty("Choose dates closer together to count business days.");
+      setError(ui.errTooLarge);
+      showEmpty(ui.tooLargeNote);
       return;
     }
 
-    setText(byId("bd-out-value"), plural(result.businessDays, "business day"));
+    const businessText = plural(result.businessDays, ui.businessDayOne, ui.businessDayMany);
+    setText(byId("bd-out-value"), businessText);
 
-    const rangeText =
-      compareDates(start, end) === 0
-        ? `on ${longDate(start)}`
-        : `from ${longDate(start)} to ${longDate(end)}`;
+    const sameDay = compareDates(start, end) === 0;
+    const rangeText = sameDay
+      ? fmt(ui.rangeOn, { date: longDate(start) })
+      : fmt(ui.rangeFrom, { start: longDate(start), end: longDate(end) });
 
+    const weekendsNote = noWeekends ? ui.weekendsExcl : ui.weekendsIncl;
     let lead: string;
-    if (compareDates(start, end) === 0) {
+    if (sameDay) {
       lead = include
-        ? `Counting the single date ${rangeText}${noWeekends ? ", excluding weekends" : ""}${
-            parsedHolidays.dates.length > 0 ? ", with your holiday list applied" : ""
-          }.`
-        : `The start and end date are both ${longDate(start)}. Nothing is counted unless you tick “Include the start date”.`;
+        ? fmt(ui.leadSingleInclude, {
+            range: rangeText,
+            weekends: noWeekends ? ui.weekendsExcl : "",
+            holidays: parsedHolidays.dates.length > 0 ? ui.holidaysApplied : "",
+          })
+        : fmt(ui.leadSingleExcl, { date: longDate(start) });
     } else {
-      lead = `Counting ${include ? "from the start date" : "the days after the start date"} up to and including the end date, ${rangeText}${
-        noWeekends ? ", excluding weekends" : ", with weekends counted as working days"
-      }${parsedHolidays.dates.length > 0 ? ", and excluding holidays from your list" : ""}.`;
+      lead = fmt(ui.leadRange, {
+        from: include ? ui.fromStart : ui.afterStart,
+        range: rangeText,
+        weekends: weekendsNote,
+        holidays: parsedHolidays.dates.length > 0 ? ui.holidaysExclList : "",
+      });
     }
     setText(byId("bd-out-lead"), lead);
 
-    setText(byId("bd-out-calendar"), plural(result.calendarDays, "day"));
+    setText(byId("bd-out-calendar"), plural(result.calendarDays, ui.dayOne, ui.dayMany));
     setText(
       byId("bd-out-weekends"),
-      noWeekends ? plural(result.weekendDays, "day") : "Not excluded",
+      noWeekends ? plural(result.weekendDays, ui.dayOne, ui.dayMany) : ui.notExcluded,
     );
-    setText(byId("bd-out-holidays"), plural(result.holidayDays, "day"));
+    setText(byId("bd-out-holidays"), plural(result.holidayDays, ui.dayOne, ui.dayMany));
 
     setText(
       byId("bd-copy-summary"),
-      `${plural(result.businessDays, "business day")} ${rangeText}${include ? " (start date included)" : ""}${
-        noWeekends ? ", weekends excluded" : ", weekends counted"
-      }. Calendar days counted: ${result.calendarDays}; weekend days excluded: ${
-        noWeekends ? result.weekendDays : "not excluded"
-      }; holidays excluded: ${result.holidayDays}.`,
+      fmt(ui.copySummary, {
+        days: businessText,
+        range: rangeText,
+        include: include ? ui.includeNote : "",
+        weekends: noWeekends ? ui.weekendsExcludedCopy : ui.weekendsCountedCopy,
+        calendar: result.calendarDays,
+        weekend: noWeekends ? result.weekendDays : ui.notExcluded,
+        holidays: result.holidayDays,
+      }),
     );
 
     if (empty) empty.hidden = true;

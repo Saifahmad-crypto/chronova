@@ -1,5 +1,7 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
 import {
   createSession,
   endSession,
@@ -25,6 +27,40 @@ const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
   ...info,
 }));
 
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "fasting-tracker", {
+  methodLabel: "Fasting method",
+  methodOption: "{label} ({hours}h fast)",
+  customMethod: "Custom",
+  customHours: "Custom fast hours",
+  startFast: "Start fast",
+  endFast: "End fast",
+  exportCsv: "Export CSV",
+  clearAll: "Clear all data",
+  notStarted: "Not started",
+  fastInProgress: "Fast in progress",
+  fastComplete: "Fast complete — time to eat!",
+  percentComplete: "{n}% complete",
+  started: "Started",
+  target: "Target",
+  elapsed: "Elapsed",
+  weeklySummary: "Weekly summary",
+  daysFasted: "Days fasted",
+  totalHours: "Total hours",
+  avgPerFast: "Avg per fast",
+  noDataTitle: "No fasting data yet",
+  noDataText: "Start your first fast to see your weekly summary here.",
+  noSessionsToast: "No sessions to export yet",
+  exportedToast: "Fasting log exported as CSV",
+  confirmClear: "Clear all fasting data? This cannot be undone.",
+  csvMethod: "Method",
+  csvStarted: "Started",
+  csvEnded: "Ended",
+  csvHours: "Hours",
+  csvCompleted: "Completed",
+  csvCustom: "custom {n}h",
+  csvInProgress: "in progress",
+});
 ---
 
 <ToolLayout
@@ -58,18 +94,23 @@ const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
   related={["sleep-calculator", "caffeine-half-life-calculator"]}
   image="/og/tools/fasting-tracker.png"
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div>
-        <label for="ft-method" class="field-label">Fasting method</label>
+        <label for="ft-method" class="field-label">{ui.methodLabel}</label>
         <select id="ft-method" class="input">
           {methods.map((m) => (
-            <option value={m.value}>{m.label} ({m.fastHours}h fast)</option>
+            <option value={m.value}>
+              {ui.methodOption
+                .replace("{label}", m.value === "custom" ? ui.customMethod : m.label)
+                .replace("{hours}", String(m.fastHours))}
+            </option>
           ))}
         </select>
       </div>
       <div id="ft-custom-wrap" class="mt-2 hidden">
-        <label for="ft-custom-hours" class="field-label">Custom fast hours</label>
+        <label for="ft-custom-hours" class="field-label">{ui.customHours}</label>
         <input
           id="ft-custom-hours"
           type="number"
@@ -84,17 +125,17 @@ const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
     </div>
 
     <div class="mt-6 flex items-center justify-center gap-4">
-      <button type="button" id="ft-start" class="btn-primary min-w-32">Start fast</button>
-      <button type="button" id="ft-end" class="btn-ghost min-w-32" hidden>End fast</button>
-      <button type="button" id="ft-csv" class="btn-ghost text-xs" hidden>Export CSV</button>
-      <button type="button" id="ft-clear" class="btn-ghost text-xs">Clear all data</button>
+      <button type="button" id="ft-start" class="btn-primary min-w-32">{ui.startFast}</button>
+      <button type="button" id="ft-end" class="btn-ghost min-w-32" hidden>{ui.endFast}</button>
+      <button type="button" id="ft-csv" class="btn-ghost text-xs" hidden>{ui.exportCsv}</button>
+      <button type="button" id="ft-clear" class="btn-ghost text-xs">{ui.clearAll}</button>
     </div>
   </div>
 
   <section class="mt-6">
     <div id="ft-timer-card" class="rounded-card border border-line bg-surface p-6 sm:p-8 text-center">
       <p id="ft-timer-status" class="text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted mb-2">
-        Not started
+        {ui.notStarted}
       </p>
       <div class="relative w-full max-w-md mx-auto mb-6">
         <svg class="w-full h-64 sm:h-80 transform -rotate-90" viewBox="0 0 100 100">
@@ -123,22 +164,22 @@ const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
         </svg>
         <div class="absolute inset-0 flex flex-col items-center justify-center">
           <p id="ft-time-left" class="text-5xl font-mono font-semibold text-ink tabular-nums sm:text-6xl">--:--</p>
-          <p id="ft-progress-text" class="mt-1 text-sm text-ink-secondary">0% complete</p>
+          <p id="ft-progress-text" class="mt-1 text-sm text-ink-secondary">{ui.percentComplete.replace("{n}", "0")}</p>
         </div>
       </div>
     </div>
 
     <div id="ft-session-info" class="mt-4 grid gap-3 sm:grid-cols-3 hidden">
       <div class="rounded-control border border-line bg-surface p-3 text-center">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Started</p>
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">{ui.started}</p>
         <p id="ft-started-at" class="text-sm font-medium text-ink">--</p>
       </div>
       <div class="rounded-control border border-line bg-surface p-3 text-center">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Target</p>
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">{ui.target}</p>
         <p id="ft-target" class="text-sm font-medium text-ink">--</p>
       </div>
       <div class="rounded-control border border-line bg-surface p-3 text-center">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Elapsed</p>
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">{ui.elapsed}</p>
         <p id="ft-elapsed" class="text-sm font-medium text-ink">--</p>
       </div>
     </div>
@@ -147,19 +188,19 @@ const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
   <!-- Weekly summary -->
   <section class="mt-6 panel">
     <div class="flex items-center justify-between gap-4 mb-4">
-      <h2 class="text-lg font-semibold tracking-[-0.01em] text-ink">Weekly summary</h2>
+      <h2 class="text-lg font-semibold tracking-[-0.01em] text-ink">{ui.weeklySummary}</h2>
     </div>
     <div class="grid gap-3 sm:grid-cols-3">
       <div class="rounded-control border border-line bg-surface p-4 text-center">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Days fasted</p>
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">{ui.daysFasted}</p>
         <p id="ft-week-days" class="text-3xl font-semibold text-ink tabular-nums">0</p>
       </div>
       <div class="rounded-control border border-line bg-surface p-4 text-center">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Total hours</p>
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">{ui.totalHours}</p>
         <p id="ft-week-hours" class="text-3xl font-semibold text-ink tabular-nums">0</p>
       </div>
       <div class="rounded-control border border-line bg-surface p-4 text-center">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Avg per fast</p>
+        <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">{ui.avgPerFast}</p>
         <p id="ft-week-avg" class="text-3xl font-semibold text-ink tabular-nums">0</p>
       </div>
     </div>
@@ -169,8 +210,8 @@ const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
           <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.5" fill="none" />
         </svg>
       </div>
-      <h3 class="text-lg font-semibold text-ink">No fasting data yet</h3>
-      <p class="text-sm text-ink-secondary max-w-xs mx-auto">Start your first fast to see your weekly summary here.</p>
+      <h3 class="text-lg font-semibold text-ink">{ui.noDataTitle}</h3>
+      <p class="text-sm text-ink-secondary max-w-xs mx-auto">{ui.noDataText}</p>
     </div>
   </section>
 </ToolLayout>
@@ -193,8 +234,10 @@ const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
     type FastingSession,
   } from "../lib/fasting";
   import { downloadCsv, type CsvRow } from "../lib/export";
-  import { showToast } from "../lib/tool-ui";
+  import { dateLocalePref } from "../lib/prefs";
+  import { fmt, getToolUi, showToast } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const methodSelect = document.getElementById("ft-method") as HTMLSelectElement | null;
   const customWrap = document.getElementById("ft-custom-wrap") as HTMLElement | null;
   const customHoursInput = document.getElementById("ft-custom-hours") as HTMLInputElement | null;
@@ -250,10 +293,10 @@ const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
       const remaining = remainingHours(activeSession, now);
       const pct = progressPercent(activeSession, now);
 
-      if (statusEl) statusEl.textContent = "Fast in progress";
+      if (statusEl) statusEl.textContent = ui.fastInProgress;
       if (statusEl) statusEl.className = "text-xs font-semibold uppercase tracking-[0.1em] text-accent-strong mb-2";
       if (timeLeftEl) timeLeftEl.textContent = formatHMM(remaining);
-      if (progressTextEl) progressTextEl.textContent = `${Math.round(pct)}% complete`;
+      if (progressTextEl) progressTextEl.textContent = fmt(ui.percentComplete, { n: Math.round(pct) });
       if (progressCircle) {
         progressCircle.style.strokeDashoffset = String(CIRCUMFERENCE * (1 - pct / 100));
       }
@@ -263,20 +306,25 @@ const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
       if (sessionInfo) sessionInfo.hidden = false;
       if (startedAtEl) {
         const d = new Date(activeSession.startedAt);
-        startedAtEl.textContent = d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+        startedAtEl.textContent = new Intl.DateTimeFormat(dateLocalePref(), {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(d);
       }
       if (targetEl) targetEl.textContent = `${target}h`;
       if (elapsedEl) elapsedEl.textContent = formatHMM(elapsed);
 
       if (isCompleted(activeSession, now)) {
-        if (statusEl) statusEl.textContent = "Fast complete — time to eat!";
+        if (statusEl) statusEl.textContent = ui.fastComplete;
         if (statusEl) statusEl.className = "text-xs font-semibold uppercase tracking-[0.1em] text-green-700 mb-2";
       }
     } else {
-      if (statusEl) statusEl.textContent = "Not started";
+      if (statusEl) statusEl.textContent = ui.notStarted;
       if (statusEl) statusEl.className = "text-xs font-semibold uppercase tracking-[0.1em] text-ink-muted mb-2";
       if (timeLeftEl) timeLeftEl.textContent = "--:--";
-      if (progressTextEl) progressTextEl.textContent = "0% complete";
+      if (progressTextEl) progressTextEl.textContent = fmt(ui.percentComplete, { n: 0 });
       if (progressCircle) progressCircle.style.strokeDashoffset = String(CIRCUMFERENCE);
       if (startBtn) startBtn.hidden = false;
       if (endBtn) endBtn.hidden = true;
@@ -299,24 +347,24 @@ const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
 
   function exportCsv(): void {
     if (sessions.length === 0) {
-      showToast("No sessions to export yet");
+      showToast(ui.noSessionsToast);
       return;
     }
-    const header: CsvRow = ["Method", "Started", "Ended", "Hours", "Completed"];
+    const header: CsvRow = [ui.csvMethod, ui.csvStarted, ui.csvEnded, ui.csvHours, ui.csvCompleted];
     const rows: CsvRow[] = sessions.map((s) => {
       const hours = s.endedAt
         ? elapsedHours(s.startedAt, new Date(s.endedAt))
         : elapsedHours(s.startedAt);
       return [
-        s.customFastHours ? `custom ${s.customFastHours}h` : s.method,
+        s.customFastHours ? fmt(ui.csvCustom, { n: s.customFastHours }) : s.method,
         s.startedAt,
         s.endedAt ?? "",
         hours.toFixed(2),
-        s.endedAt ? String(hours >= getTargetHours(s)) : "in progress",
+        s.endedAt ? String(hours >= getTargetHours(s)) : ui.csvInProgress,
       ];
     });
     downloadCsv(`fasting-log-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows]);
-    showToast("Fasting log exported as CSV", "success");
+    showToast(ui.exportedToast, "success");
   }
 
   function startFast(): void {
@@ -349,7 +397,7 @@ const methods = Object.entries(FASTING_METHODS).map(([key, info]) => ({
   }
 
   function clearAll(): void {
-    if (!confirm("Clear all fasting data? This cannot be undone.")) return;
+    if (!confirm(ui.confirmClear)) return;
     sessions = [];
     activeSession = null;
     localStorage.removeItem("chronova-fasting-sessions");

@@ -1,6 +1,57 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "leap-year", {
+  yearLabel: "Year",
+  resetThisYear: "Reset to this year",
+  hint: "Uses the Gregorian rule (divisible by 4, century years only when divisible by 400), extended prolepticly for years 1–9999.",
+  resultAria: "Leap year result",
+  result: "Result",
+  emptyInitial: "Enter a year to check whether it is a leap year.",
+  gregorianCalendar: "Gregorian calendar",
+  copyResult: "Copy result",
+  whyTitle: "Why: the rule step by step",
+  whatItMeans: "What it means",
+  daysInYearLabel: "Days in the year",
+  daysInFebruary: "Days in February",
+  prevLeapYear: "Previous leap year",
+  nextLeapYearLabel: "Next leap year",
+  upcomingLeapYears: "Upcoming leap years",
+  yes: "Yes",
+  no: "No",
+  emptyEnter: "Enter a year — for example 2024 or 2026 — to check whether it is a leap year.",
+  errWholeYear: "Enter a whole year between {min} and {max} — for example 2024.",
+  emptyFix: "Fix the year above to check it.",
+  errRange: "Year {year} is outside the supported range. Enter a year from {min} to {max}.",
+  titleLeap: "{year} is a leap year",
+  titleCommon: "{year} is not a leap year",
+  explainNotDiv4: "{year} is not divisible by 4, so it is a common year with 365 days and 28 days in February.",
+  explainCenturyLeap: "{year} is divisible by 4 and is a century year — and because it is also divisible by 400, it is a leap year with 366 days and 29 days in February.",
+  explainCenturyNot: "{year} is divisible by 4, but it is a century year that is not divisible by 400. Century years are only leap years when divisible by 400, so {year} is a common year with 365 days.",
+  explainDiv4: "{year} is divisible by 4 and is not a century year, so it is a leap year with 366 days and 29 days in February.",
+  stepDiv4: "Divisible by 4?",
+  stepDiv100: "Divisible by 100? (century year)",
+  stepDiv400: "Divisible by 400? (century leap exception)",
+  div4Exact: "{year} ÷ 4 = {quotient}",
+  div4Remainder: "{year} ÷ 4 = {quotient} remainder {rem}",
+  centuryYes: "{year} is a century year, so the stricter rule applies.",
+  centuryNo: "{year} is not a century year, so divisibility by 4 decides it.",
+  passesException: "{year} passes the century exception.",
+  failsException: "{year} fails the century exception, so it is not a leap year.",
+  onlyCentury: "Only matters for century years — this year is not one.",
+  daysValue: "{n} days",
+  beforeYear1: "Before year 1",
+  after9999: "After year 9999",
+  noUpcoming: "No later leap years fall within the supported range.",
+  noticeGap: "Notice the gap around 2100: century years not divisible by 400 are not leap years, which is why 2096 is followed by 2104.",
+  centuryNote: "Century years such as 1900 or 2100 are skipped because they are not divisible by 400 — which is why 2096 is followed by 2104, not 2100.",
+  copyLeap: "{year} is a leap year — {days} days, February has {feb} days. Divisible by 4: {d4}; by 100: {d100}; by 400: {d400}.",
+  copyCommon: "{year} is not a leap year — {days} days, February has {feb} days. Divisible by 4: {d4}; by 100: {d100}; by 400: {d400}.",
+});
 ---
 
 <ToolLayout
@@ -38,26 +89,26 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["date-calculator", "days-between-dates", "week-number"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
       <div>
-        <label for="ly-year" class="field-label">Year</label>
+        <label for="ly-year" class="field-label">{ui.yearLabel}</label>
         <input id="ly-year" type="number" class="input" min="1" max="9999" step="1" inputmode="numeric" placeholder="e.g. 2026" />
       </div>
-      <button type="button" id="ly-reset" class="btn-secondary">Reset to this year</button>
+      <button type="button" id="ly-reset" class="btn-secondary">{ui.resetThisYear}</button>
     </div>
     <p class="field-hint">
-      Uses the Gregorian rule (divisible by 4, century years only when divisible by 400), extended
-      prolepticly for years 1–9999.
+      {ui.hint}
     </p>
     <p id="ly-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Leap year result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="ly-empty" class="result-box">
-      <p class="result-label">Result</p>
+      <p class="result-label">{ui.result}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Enter a year to check whether it is a leap year.
+        {ui.emptyInitial}
       </p>
     </div>
 
@@ -65,40 +116,40 @@ import CopyButton from "@/components/CopyButton.astro";
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Gregorian calendar</p>
+            <p class="result-label">{ui.gregorianCalendar}</p>
             <p id="ly-out-title" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
               --
             </p>
             <p id="ly-out-explain" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#ly-copy-summary" label="Copy result" />
+          <CopyButton target="#ly-copy-summary" label={ui.copyResult} />
         </div>
         <p id="ly-copy-summary" class="sr-only"></p>
       </div>
 
       <div class="mt-4 grid gap-4 lg:grid-cols-2">
         <div class="panel">
-          <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Why: the rule step by step</h2>
+          <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">{ui.whyTitle}</h2>
           <ul id="ly-steps" class="mt-3 space-y-2.5"></ul>
         </div>
 
         <div class="panel">
-          <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">What it means</h2>
+          <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">{ui.whatItMeans}</h2>
           <dl class="mt-3 grid gap-3 sm:grid-cols-2">
             <div class="result-stat">
-              <dt class="result-label">Days in the year</dt>
+              <dt class="result-label">{ui.daysInYearLabel}</dt>
               <dd id="ly-out-days" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
             </div>
             <div class="result-stat">
-              <dt class="result-label">Days in February</dt>
+              <dt class="result-label">{ui.daysInFebruary}</dt>
               <dd id="ly-out-feb" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
             </div>
             <div class="result-stat">
-              <dt class="result-label">Previous leap year</dt>
+              <dt class="result-label">{ui.prevLeapYear}</dt>
               <dd id="ly-out-prev" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
             </div>
             <div class="result-stat">
-              <dt class="result-label">Next leap year</dt>
+              <dt class="result-label">{ui.nextLeapYearLabel}</dt>
               <dd id="ly-out-next" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
             </div>
           </dl>
@@ -106,7 +157,7 @@ import CopyButton from "@/components/CopyButton.astro";
       </div>
 
       <div class="panel mt-4">
-        <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Upcoming leap years</h2>
+        <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">{ui.upcomingLeapYears}</h2>
         <div id="ly-upcoming" class="mt-3 flex flex-wrap gap-2"></div>
         <p id="ly-upcoming-note" class="mt-3 text-xs leading-relaxed text-ink-muted"></p>
       </div>
@@ -122,8 +173,9 @@ import CopyButton from "@/components/CopyButton.astro";
     nextLeapYear,
     previousLeapYear,
   } from "../lib/date-math";
-  import { byId, el, readInteger, setInvalid, setText } from "../lib/tool-ui";
+  import { byId, el, fmt, getToolUi, readInteger, setInvalid, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const yearInput = byId<HTMLInputElement>("ly-year");
   const resetBtn = byId<HTMLButtonElement>("ly-reset");
   const errorEl = byId("ly-error");
@@ -161,7 +213,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const badge = el(
       "span",
       answer ? "badge-accent shrink-0 tabular-nums" : "badge shrink-0 tabular-nums",
-      answer ? "Yes" : "No",
+      answer ? ui.yes : ui.no,
     );
     item.append(text, badge);
     stepsEl.append(item);
@@ -173,23 +225,21 @@ import CopyButton from "@/components/CopyButton.astro";
     setInvalid(yearInput, false);
 
     if (yearInput.value.trim() === "") {
-      showEmpty("Enter a year — for example 2024 or 2026 — to check whether it is a leap year.");
+      showEmpty(ui.emptyEnter);
       return;
     }
 
     const year = readInteger(yearInput);
     if (year === null) {
       setInvalid(yearInput, true);
-      setError(`Enter a whole year between ${MIN_YEAR} and ${MAX_YEAR} — for example 2024.`);
-      showEmpty("Fix the year above to check it.");
+      setError(fmt(ui.errWholeYear, { min: MIN_YEAR, max: MAX_YEAR }));
+      showEmpty(ui.emptyFix);
       return;
     }
     if (!inRange(year)) {
       setInvalid(yearInput, true);
-      setError(
-        `Year ${year} is outside the supported range. Enter a year from ${MIN_YEAR} to ${MAX_YEAR}.`,
-      );
-      showEmpty("Fix the year above to check it.");
+      setError(fmt(ui.errRange, { year, min: MIN_YEAR, max: MAX_YEAR }));
+      showEmpty(ui.emptyFix);
       return;
     }
 
@@ -198,42 +248,53 @@ import CopyButton from "@/components/CopyButton.astro";
     const div100 = year % 100 === 0;
     const div400 = year % 400 === 0;
 
-    setText(byId("ly-out-title"), leap ? `${year} is a leap year` : `${year} is not a leap year`);
+    setText(byId("ly-out-title"), fmt(leap ? ui.titleLeap : ui.titleCommon, { year }));
 
     let explanation: string;
     if (!div4) {
-      explanation = `${year} is not divisible by 4, so it is a common year with 365 days and 28 days in February.`;
+      explanation = fmt(ui.explainNotDiv4, { year });
     } else if (div100 && div400) {
-      explanation = `${year} is divisible by 4 and is a century year — and because it is also divisible by 400, it is a leap year with 366 days and 29 days in February.`;
+      explanation = fmt(ui.explainCenturyLeap, { year });
     } else if (div100) {
-      explanation = `${year} is divisible by 4, but it is a century year that is not divisible by 400. Century years are only leap years when divisible by 400, so ${year} is a common year with 365 days.`;
+      explanation = fmt(ui.explainCenturyNot, { year });
     } else {
-      explanation = `${year} is divisible by 4 and is not a century year, so it is a leap year with 366 days and 29 days in February.`;
+      explanation = fmt(ui.explainDiv4, { year });
     }
     setText(byId("ly-out-explain"), explanation);
 
     if (stepsEl) {
       stepsEl.replaceChildren();
-      addStep("Divisible by 4?", div4, `${year} ÷ 4 = ${(year / 4).toLocaleString("en-US")}${div4 ? "" : " remainder " + (year % 4)}`);
+      const quotient = (year / 4).toLocaleString("en-US");
       addStep(
-        "Divisible by 100? (century year)",
-        div100,
-        div100 ? `${year} is a century year, so the stricter rule applies.` : `${year} is not a century year, so divisibility by 4 decides it.`,
+        ui.stepDiv4,
+        div4,
+        div4
+          ? fmt(ui.div4Exact, { year, quotient })
+          : fmt(ui.div4Remainder, { year, quotient, rem: year % 4 }),
       );
       addStep(
-        "Divisible by 400? (century leap exception)",
+        ui.stepDiv100,
+        div100,
+        fmt(div100 ? ui.centuryYes : ui.centuryNo, { year }),
+      );
+      addStep(
+        ui.stepDiv400,
         div400,
-        div400 ? `${year} passes the century exception.` : div100 ? `${year} fails the century exception, so it is not a leap year.` : "Only matters for century years — this year is not one.",
+        div400
+          ? fmt(ui.passesException, { year })
+          : div100
+            ? fmt(ui.failsException, { year })
+            : ui.onlyCentury,
       );
     }
 
-    setText(byId("ly-out-days"), `${daysInYear(year)} days`);
-    setText(byId("ly-out-feb"), `${daysInMonth(year, 2)} days`);
+    setText(byId("ly-out-days"), fmt(ui.daysValue, { n: daysInYear(year) }));
+    setText(byId("ly-out-feb"), fmt(ui.daysValue, { n: daysInMonth(year, 2) }));
 
     const previous = previousLeapYear(year);
     const next = nextLeapYear(year);
-    setText(byId("ly-out-prev"), inRange(previous) ? String(previous) : "Before year 1");
-    setText(byId("ly-out-next"), inRange(next) ? String(next) : "After year 9999");
+    setText(byId("ly-out-prev"), inRange(previous) ? String(previous) : ui.beforeYear1);
+    setText(byId("ly-out-next"), inRange(next) ? String(next) : ui.after9999);
 
     const upcoming: number[] = [];
     let cursor = next;
@@ -250,20 +311,25 @@ import CopyButton from "@/components/CopyButton.astro";
         upcomingEl.append(chip);
       });
       if (upcoming.length === 0) {
-        upcomingEl.append(el("span", "text-sm text-ink-secondary", "No later leap years fall within the supported range."));
+        upcomingEl.append(el("span", "text-sm text-ink-secondary", ui.noUpcoming));
       }
     }
     const nearSkippedCentury = year >= 2097 && year <= 2103;
     setText(
       byId("ly-upcoming-note"),
-      nearSkippedCentury
-        ? "Notice the gap around 2100: century years not divisible by 400 are not leap years, which is why 2096 is followed by 2104."
-        : "Century years such as 1900 or 2100 are skipped because they are not divisible by 400 — which is why 2096 is followed by 2104, not 2100.",
+      nearSkippedCentury ? ui.noticeGap : ui.centuryNote,
     );
 
     setText(
       byId("ly-copy-summary"),
-      `${year} is ${leap ? "" : "not "}a leap year — ${daysInYear(year)} days, February has ${daysInMonth(year, 2)} days. Divisible by 4: ${div4 ? "yes" : "no"}; by 100: ${div100 ? "yes" : "no"}; by 400: ${div400 ? "yes" : "no"}.`,
+      fmt(leap ? ui.copyLeap : ui.copyCommon, {
+        year,
+        days: daysInYear(year),
+        feb: daysInMonth(year, 2),
+        d4: div4 ? ui.yes : ui.no,
+        d100: div100 ? ui.yes : ui.no,
+        d400: div400 ? ui.yes : ui.no,
+      }),
     );
 
     if (empty) empty.hidden = true;

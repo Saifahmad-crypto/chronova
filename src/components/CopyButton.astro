@@ -1,5 +1,7 @@
 ---
 import { Copy, Check } from "@lucide/astro";
+import { localeFromPath } from "@/i18n/config";
+import { t } from "@/i18n/strings";
 
 interface Props {
   /** CSS selector for an element whose text should be copied. */
@@ -10,7 +12,9 @@ interface Props {
   class?: string;
 }
 
-const { target, value, label = "Copy", class: className } = Astro.props;
+const { target, value, label, class: className } = Astro.props;
+const locale = localeFromPath(Astro.url.pathname);
+const resolvedLabel = label ?? t(locale, "uiCommon.copy");
 ---
 
 <button
@@ -23,5 +27,5 @@ const { target, value, label = "Copy", class: className } = Astro.props;
     <Copy class="copy-icon copy-icon-copy" />
     <Check class="copy-icon copy-icon-check" />
   </span>
-  <span data-copy-label>{label}</span>
+  <span data-copy-label>{resolvedLabel}</span>
 </button>

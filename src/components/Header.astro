@@ -33,7 +33,7 @@ const navKeyFor = (href: string): "nav.tools" | "nav.categories" | "nav.about" |
     <a
       href={localePath(locale, "/")}
       class="group flex items-center gap-2.5 rounded-md focus-visible:outline-none"
-      aria-label={`${site.name} home`}
+      aria-label={`${site.name} – ${t(locale, "nav.home")}`}
     >
       <img
         src="/icon1.png"

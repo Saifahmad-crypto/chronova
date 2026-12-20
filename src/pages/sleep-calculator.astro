@@ -5,23 +5,39 @@ import { useToolUi } from "@/i18n/content";
 
 const locale = localeFromPath(Astro.url.pathname);
 const ui = useToolUi(locale, "sleep-calculator", {
-  blockName: "Sleep calculator",
-  from: "From",
-  to: "To",
-  startDate: "Start date",
-  weekday: "Weekday",
-  nth: "Nth",
-  month: "Month",
-  find: "Find",
-  list: "List",
-  resultLabel: "Result",
-  occurrences: "Occurrences",
-  noOccurrences: "No occurrences",
-  error: "Error",
-  generate: "Generate",
-  clear: "Clear",
-  hours: "Hours",
-  minutes: "Minutes",
+  wakeHeading: "I want to wake up at…",
+  bedHeading: "I plan to go to bed at…",
+  ageGroup: "Age group",
+  ageAdult: "Adult (18–64)",
+  ageTeen: "Teenager (13–17)",
+  ageChild: "Child (6–12)",
+  ageSenior: "Older adult (65+)",
+  wakeUpTime: "Wake-up time",
+  bedtime: "Bedtime",
+  goToBedAt: "Go to bed at",
+  wakeUpAt: "Wake up at",
+  recommended: "Recommended",
+  cyclesMeta: "{cycles} cycles · {duration}",
+  hourShort: "h",
+  minShort: "m",
+  noBedtimes: "Choose a valid wake-up time to see suggested bedtimes.",
+  noWaketimes: "Choose a valid bedtime to see suggested wake-up times.",
+  bedNote: "To wake at {time} feeling fresher, aim for about {hours}h of sleep — the {hours}h bedtime is highlighted for {group}.",
+  wakeNote: "Sleeping at {time}: the highlighted wake-up is about {hours}h later for {group}.",
+  logHours: "{hours} hours",
+  logDelete: "Delete",
+  logDeleteAria: "Delete sleep log for {date}",
+  logRemoved: "Sleep log entry removed",
+  logEmpty: "Log a few nights to see your average vs the {target}h target.",
+  logStatusBuilding: "building up",
+  logStatusSlightly: "slightly behind",
+  logStatusOnTrack: "on track",
+  logSummaryOne: "1 night logged · average {avg}h vs {target}h target · sleep debt {deficit}h ({status}).",
+  logSummaryMany: "{nights} nights logged · average {avg}h vs {target}h target · sleep debt {deficit}h ({status}).",
+  logPickDate: "Pick a date first",
+  logBadHours: "Enter hours slept between 0 and 24",
+  logDuplicate: "That date is already logged — edit it instead",
+  logSaved: "Sleep logged",
 });
 
 ---
@@ -65,22 +81,22 @@ const ui = useToolUi(locale, "sleep-calculator", {
     <section class="panel" aria-labelledby="sleep-wake-heading">
       <div class="flex items-center justify-between gap-3 mb-3">
         <h2 id="sleep-wake-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
-          I want to wake up at…
+          {ui.wakeHeading}
         </h2>
-        <label for="sleep-age-group" class="field-label">{ui.from}</label>
+        <label for="sleep-age-group" class="field-label">{ui.ageGroup}</label>
         <select id="sleep-age-group" class="input">
-          <option value="adult">Adult (18–64)</option>
-          <option value="teen">Teenager (13–17)</option>
-          <option value="child">Child (6–12)</option>
-          <option value="senior">Older adult (65+)</option>
+          <option value="adult">{ui.ageAdult}</option>
+          <option value="teen">{ui.ageTeen}</option>
+          <option value="child">{ui.ageChild}</option>
+          <option value="senior">{ui.ageSenior}</option>
         </select>
       </div>
       <div class="mt-3 max-w-[12rem]">
-        <label for="sleep-wake" class="field-label">Wake-up time</label>
+        <label for="sleep-wake" class="field-label">{ui.wakeUpTime}</label>
         <input id="sleep-wake" type="time" class="input tabular-nums" value="07:00" />
       </div>
       <div class="mt-4 border-t border-line pt-4">
-        <p class="result-label">Go to bed at</p>
+        <p class="result-label">{ui.goToBedAt}</p>
         <ul id="sleep-bedtimes" class="mt-3 grid gap-2 sm:grid-cols-3" aria-live="polite"></ul>
         <p id="sleep-bedtimes-note" class="mt-3 text-xs leading-relaxed text-ink-muted"></p>
       </div>
@@ -89,22 +105,22 @@ const ui = useToolUi(locale, "sleep-calculator", {
     <section class="panel" aria-labelledby="sleep-bed-heading">
       <div class="flex items-center justify-between gap-3 mb-3">
         <h2 id="sleep-bed-heading" class="text-base font-semibold tracking-[-0.01em] text-ink">
-          I plan to go to bed at…
+          {ui.bedHeading}
         </h2>
-        <label for="sleep-age-group-bed" class="field-label">Age group</label>
+        <label for="sleep-age-group-bed" class="field-label">{ui.ageGroup}</label>
         <select id="sleep-age-group-bed" class="input">
-          <option value="adult">Adult (18–64)</option>
-          <option value="teen">Teenager (13–17)</option>
-          <option value="child">Child (6–12)</option>
-          <option value="senior">Older adult (65+)</option>
+          <option value="adult">{ui.ageAdult}</option>
+          <option value="teen">{ui.ageTeen}</option>
+          <option value="child">{ui.ageChild}</option>
+          <option value="senior">{ui.ageSenior}</option>
         </select>
       </div>
       <div class="mt-3 max-w-[12rem]">
-        <label for="sleep-bedtime" class="field-label">Bedtime</label>
+        <label for="sleep-bedtime" class="field-label">{ui.bedtime}</label>
         <input id="sleep-bedtime" type="time" class="input tabular-nums" value="23:00" />
       </div>
       <div class="mt-4 border-t border-line pt-4">
-        <p class="result-label">Wake up at</p>
+        <p class="result-label">{ui.wakeUpAt}</p>
         <ul id="sleep-waketimes" class="mt-3 grid gap-2 sm:grid-cols-3" aria-live="polite"></ul>
         <p id="sleep-waketimes-note" class="mt-3 text-xs leading-relaxed text-ink-muted"></p>
       </div>
@@ -113,12 +129,12 @@ const ui = useToolUi(locale, "sleep-calculator", {
 </ToolLayout>
 
 <script>
-  import { byId, el, showToast } from "../lib/tool-ui";
+  import { byId, el, fmt, getToolUi, showToast } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
   import {
     SLEEP_CYCLES as CYCLES,
     SLEEP_CYCLE_MIN as CYCLE_MIN,
     formatClockMinutes,
-    formatSleepDuration,
     parseClockMinutes,
     suggestBedtimes,
     suggestWaketimes,
@@ -127,6 +143,27 @@ const ui = useToolUi(locale, "sleep-calculator", {
     type SleepAgeGroup,
     SLEEP_AGE_GUIDE,
   } from "../lib/calc-extra";
+
+  const ui = getToolUi();
+
+  /** Age-group key → localized label. */
+  const AGE_KEYS: Record<SleepAgeGroup, string> = {
+    child: "ageChild",
+    teen: "ageTeen",
+    adult: "ageAdult",
+    senior: "ageSenior",
+  };
+
+  function ageLabel(group: SleepAgeGroup): string {
+    const key = AGE_KEYS[group];
+    return (key && ui[key]) || group;
+  }
+
+  function formatDurationLocal(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return `${hours}${ui.hourShort}${mins ? ` ${mins}${ui.minShort}` : ""}`;
+  }
 
   const SLEEP_LOG_KEY = "chronova-sleep-log";
   type SleepLogEntry = { date: string; hours: number };
@@ -176,11 +213,11 @@ const ui = useToolUi(locale, "sleep-calculator", {
       const meta = el(
         "p",
         "mt-1 text-[11px] leading-snug text-ink-muted",
-        `${cycles} cycles · ${formatSleepDuration(cycles * CYCLE_MIN)}`,
+        fmt(ui.cyclesMeta, { cycles, duration: formatDurationLocal(cycles * CYCLE_MIN) }),
       );
       item.append(time, meta);
       if (index === recommendedIndex) {
-        const badge = el("span", "badge-accent mt-1.5 inline-flex", "Recommended");
+        const badge = el("span", "badge-accent mt-1.5 inline-flex", ui.recommended);
         item.append(badge);
       }
       list.append(item);
@@ -219,16 +256,22 @@ const ui = useToolUi(locale, "sleep-calculator", {
     sorted.forEach((entry) => {
       const li = el("li", "flex items-center justify-between gap-3 p-2 border-b border-line/50 text-sm");
       li.append(el("span", "text-ink", entry.date));
-      li.append(el("span", "tabular-nums text-ink", `${entry.hours.toFixed(1)} hours`));
-      const remove = el("button", "btn-ghost px-2 text-xs", "Delete");
+      li.append(
+        el(
+          "span",
+          "tabular-nums text-ink",
+          fmt(ui.logHours, { hours: entry.hours.toLocaleString(siteLocaleTag(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }),
+        ),
+      );
+      const remove = el("button", "btn-ghost px-2 text-xs", ui.logDelete);
       remove.type = "button";
-      remove.setAttribute("aria-label", `Delete sleep log for ${entry.date}`);
+      remove.setAttribute("aria-label", fmt(ui.logDeleteAria, { date: entry.date }));
       remove.addEventListener("click", () => {
         log = log.filter((item) => item.date !== entry.date);
         saveLog(log);
         renderLog();
         renderDebt();
-        showToast("Sleep log entry removed");
+        showToast(ui.logRemoved);
       });
       li.append(remove);
       logList.append(li);
@@ -241,11 +284,19 @@ const ui = useToolUi(locale, "sleep-calculator", {
     const target = SLEEP_AGE_GUIDE[targetGroup].recommendedHours;
     const summary = sleepDebtSummary(log.map((e) => e.hours), target);
     if (summary.nights === 0) {
-      debtText.textContent = `Log a few nights to see your average vs the ${target}h target.`;
+      debtText.textContent = fmt(ui.logEmpty, { target: target.toLocaleString(siteLocaleTag()) });
       return;
     }
-    const status = summary.deficit > 30 ? "building up" : summary.deficit > 0 ? "slightly behind" : "on track";
-    debtText.textContent = `${summary.nights} night${summary.nights === 1 ? "" : "s"} logged · average ${summary.average.toFixed(1)}h vs ${target}h target · sleep debt ${summary.deficit.toFixed(1)}h (${status}).`;
+    const statusKey =
+      summary.deficit > 30 ? "logStatusBuilding" : summary.deficit > 0 ? "logStatusSlightly" : "logStatusOnTrack";
+    const status = ui[statusKey];
+    debtText.textContent = fmt(summary.nights === 1 ? ui.logSummaryOne : ui.logSummaryMany, {
+      nights: summary.nights.toLocaleString(siteLocaleTag()),
+      avg: summary.average.toFixed(1),
+      target: target.toLocaleString(siteLocaleTag()),
+      deficit: summary.deficit.toFixed(1),
+      status,
+    });
   }
 
   function pickRecommendedIndex(group: SleepAgeGroup): number {
@@ -256,7 +307,7 @@ const ui = useToolUi(locale, "sleep-calculator", {
     if (!wakeInput || !wakeAgeSelect) return;
     const wake = parseClockMinutes(wakeInput.value);
     if (wake === null) {
-      renderList(bedtimesList, [], "Choose a valid wake-up time to see suggested bedtimes.", -1);
+      renderList(bedtimesList, [], ui.noBedtimes, -1);
       if (bedtimesNote) bedtimesNote.textContent = "";
       return;
     }
@@ -266,7 +317,11 @@ const ui = useToolUi(locale, "sleep-calculator", {
     renderList(bedtimesList, values, "", recommended);
     if (bedtimesNote) {
       const guide = SLEEP_AGE_GUIDE[group];
-      bedtimesNote.textContent = `To wake at ${formatClockMinutes(wake)} feeling fresher, aim for about ${guide.recommendedHours}h of sleep — the ${guide.recommendedHours}h bedtime is highlighted for ${guide.label.toLowerCase()}.`;
+      bedtimesNote.textContent = fmt(ui.bedNote, {
+        time: formatClockMinutes(wake),
+        hours: guide.recommendedHours.toLocaleString(siteLocaleTag()),
+        group: ageLabel(group),
+      });
     }
   }
 
@@ -274,7 +329,7 @@ const ui = useToolUi(locale, "sleep-calculator", {
     if (!bedInput || !bedAgeSelect) return;
     const bed = parseClockMinutes(bedInput.value);
     if (bed === null) {
-      renderList(waketimesList, [], "Choose a valid bedtime to see suggested wake-up times.", -1);
+      renderList(waketimesList, [], ui.noWaketimes, -1);
       if (waketimesNote) waketimesNote.textContent = "";
       return;
     }
@@ -284,7 +339,11 @@ const ui = useToolUi(locale, "sleep-calculator", {
     renderList(waketimesList, values, "", recommended);
     if (waketimesNote) {
       const guide = SLEEP_AGE_GUIDE[group];
-      waketimesNote.textContent = `Sleeping at ${formatClockMinutes(bed)}: the highlighted wake-up is about ${guide.recommendedHours}h later for ${guide.label.toLowerCase()}.`;
+      waketimesNote.textContent = fmt(ui.wakeNote, {
+        time: formatClockMinutes(bed),
+        hours: guide.recommendedHours.toLocaleString(siteLocaleTag()),
+        group: ageLabel(group),
+      });
     }
   }
 
@@ -293,15 +352,15 @@ const ui = useToolUi(locale, "sleep-calculator", {
     const hoursRaw = logHoursInput?.value ?? "";
     const hours = Number(hoursRaw);
     if (!date) {
-      showToast("Pick a date first");
+      showToast(ui.logPickDate);
       return;
     }
     if (!Number.isFinite(hours) || hours < 0 || hours > 24) {
-      showToast("Enter hours slept between 0 and 24");
+      showToast(ui.logBadHours);
       return;
     }
     if (log.some((e) => e.date === date)) {
-      showToast("That date is already logged — edit it instead");
+      showToast(ui.logDuplicate);
       return;
     }
     log = [...log, { date, hours }];
@@ -309,7 +368,7 @@ const ui = useToolUi(locale, "sleep-calculator", {
     renderLog();
     renderDebt();
     if (logHoursInput) logHoursInput.value = "";
-    showToast("Sleep logged", "success");
+    showToast(ui.logSaved, "success");
   });
 
   wakeInput?.addEventListener("input", renderBedtimes);

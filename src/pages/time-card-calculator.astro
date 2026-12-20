@@ -8,25 +8,45 @@ import { loadToolState, saveToolState, STATE_KEY } from "@/lib/storage";
 const locale = localeFromPath(Astro.url.pathname);
 
 const ui = useToolUi(locale, "time-card-calculator", {
-  blockName: "Time card calculator",
-  from: "From",
-  to: "To",
-  startDate: "Start time",
-  weekday: "Weekday",
-  nth: "Nth",
-  month: "Month",
-  find: "Find",
-  list: "List",
-  resultLabel: "Result",
-  occurrences: "Occurrences",
-  noOccurrences: "No occurrences",
-  error: "Error",
-  generate: "Calculate",
-  clear: "Clear",
-  hours: "Hours",
-  minutes: "Minutes",
-  rate: "Rate",
-  pay: "Pay",
+  clockIn: "Clock in",
+  clockOut: "Clock out",
+  unpaidBreakMin: "Unpaid break (minutes)",
+  overtimeNote: "Overtime applies to hours beyond the daily threshold, at the multiplier you choose.",
+  confirmClear: "Are you sure you want to clear all shift data? This cannot be undone.",
+  share: "Share",
+  shareAria: "Share this configuration",
+  rateUsdOptional: "Hourly rate (USD, optional)",
+  ratePlaceholder: "e.g. 25",
+  overtimeAfter: "Overtime after (hours)",
+  multiplier: "Overtime multiplier",
+  resultAria: "Time card result",
+  emptyHelp: "Enter a valid clock-in and clock-out time to calculate your shift.",
+  decimalHours: "{hours} hours",
+  hourShort: "h",
+  minShort: "m",
+  timeWorkedThisShift: "Time worked this shift",
+  copySummary: "Copy summary",
+  regularHours: "Regular hours",
+  overtimeHours: "Overtime hours",
+  estimatedGrossPay: "Estimated gross pay",
+  enterRateToEstimate: "Enter a rate to estimate",
+  basic: "Basic",
+  advanced: "Advanced",
+  basicAdvancedToggle: "Basic or advanced inputs",
+  errEnterBoth: "Enter both a clock-in and clock-out time to calculate your shift.",
+  errValidTimes: "Enter valid clock-in and clock-out times.",
+  errSameTime: "Clock-out must be different from clock-in. Overnight shifts are supported automatically.",
+  errBreakNegative: "Break minutes must be zero or a positive number.",
+  errFixBreak: "Fix the unpaid break value to see your shift total.",
+  errBreakTooLong: "The unpaid break can't be longer than the shift itself.",
+  errReduceBreak: "Reduce the break minutes or check your clock-in and clock-out times.",
+  errOtThresholdRange: "Overtime threshold must be between 0 and 24 hours.",
+  errFixThreshold: "Fix the overtime threshold to see your shift total.",
+  errOtMultRange: "Overtime multiplier must be between 1 and 5.",
+  errFixMult: "Fix the overtime multiplier to see your shift total.",
+  errRateNegative: "Hourly rate must be zero or a positive number.",
+  copySummaryText: "Shift {from} to {to} with {brk} min unpaid break: {worked} worked ({dec} h) — {reg} regular, {ot} overtime at {mult}x{pay}.",
+  copySummaryPay: ", estimated gross pay {pay} at ${rate}/hour",
 });
 
 ---
@@ -70,28 +90,16 @@ const ui = useToolUi(locale, "time-card-calculator", {
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div>
-        <label for="tc-in" class="field-label">{ui.from}</label>
+        <label for="tc-in" class="field-label">{ui.clockIn}</label>
         <input id="tc-in" type="time" class="input tabular-nums" value="09:00" />
       </div>
       <div>
-        <label for="tc-out" class="field-label">Clock out</label>
+        <label for="tc-out" class="field-label">{ui.clockOut}</label>
         <input id="tc-out" type="time" class="input tabular-nums" value="17:00" />
       </div>
       <div>
-        <label for="tc-break" class="field-label">Unpaid break (minutes)</label>
+        <label for="tc-break" class="field-label">{ui.unpaidBreakMin}</label>
         <input id="tc-break" type="number" class="input tabular-nums" min="0" max="1440" step="1" inputmode="numeric" value="30" />
-      </div>
-      <div>
-        <label for="tc-rate" class="field-label">{ui.rate} (USD, optional)</label>
-        <input id="tc-rate" type="number" class="input tabular-nums" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 25" />
-      </div>
-      <div>
-        <label for="tc-ot-after" class="field-label">Overtime after (hours)</label>
-        <input id="tc-ot-after" type="number" class="input tabular-nums" min="0" max="24" step="0.5" inputmode="decimal" value="8" />
-      </div>
-      <div>
-        <label for="tc-ot-mult" class="field-label">{ui.multiplier}</label>
-        <input id="tc-ot-mult" type="number" class="input tabular-nums" min="1" max="5" step="0.1" inputmode="decimal" value="1.5" />
       </div>
     </div>
     <!-- Progressive Disclosure: Basic/Advanced toggle -->
@@ -101,22 +109,22 @@ const ui = useToolUi(locale, "time-card-calculator", {
     </div>
 
     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-      <p class="text-xs text-ink-muted">Overtime applies to hours beyond the daily threshold, at the multiplier you choose.</p>
-      <button type="button" id="tc-reset" class="btn-ghost px-2.5 py-1.5 text-xs" onclick="if(!confirm('Are you sure you want to clear all shift data? This cannot be undone.')) return false;">
+      <p class="text-xs text-ink-muted">{ui.overtimeNote}</p>
+      <button type="button" id="tc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">
 {ui.reset}</button>
-      <a href="" id="tc-share-link" target="_blank" rel="noopener noreferrer" class="btn-ghost px-2.5 py-1.5 text-xs ml-2" aria-label="Share this configuration" hidden>
-        Share
+      <a href="" id="tc-share-link" target="_blank" rel="noopener noreferrer" class="btn-ghost px-2.5 py-1.5 text-xs ml-2" aria-label={ui.shareAria} hidden>
+        {ui.share}
       </a>
     </div>
 
     <!-- Advanced fields (hidden by default in Basic mode) -->
     <div id="tc-advanced-fields" class="mt-4 space-y-3">
       <div>
-        <label for="tc-rate" class="field-label">{ui.rate} (USD, optional)</label>
-        <input id="tc-rate" type="number" class="input tabular-nums" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 25" />
+        <label for="tc-rate" class="field-label">{ui.rateUsdOptional}</label>
+        <input id="tc-rate" type="number" class="input tabular-nums" min="0" step="0.01" inputmode="decimal" placeholder={ui.ratePlaceholder} />
       </div>
       <div>
-        <label for="tc-ot-after" class="field-label">Overtime after (hours)</label>
+        <label for="tc-ot-after" class="field-label">{ui.overtimeAfter}</label>
         <input id="tc-ot-after" type="number" class="input tabular-nums" min="0" max="24" step="0.5" inputmode="decimal" value="8" />
       </div>
       <div>
@@ -127,11 +135,11 @@ const ui = useToolUi(locale, "time-card-calculator", {
     <p id="tc-error" class="field-error" role="alert" hidden></p>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Time card result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="tc-empty" class="result-box" hidden>
       <p class="result-label">{ui.result}</p>
       <p id="tc-empty-text" class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Enter a valid clock-in and clock-out time to calculate your shift.
+        {ui.emptyHelp}
       </p>
     </div>
     <div id="tc-valid">
@@ -139,8 +147,8 @@ const ui = useToolUi(locale, "time-card-calculator", {
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p class="result-label">{ui.timeWorkedThisShift}</p>
-            <p id="tc-total" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">7h 30m</p>
-            <p id="tc-total-decimal" class="mt-2 text-sm text-ink-secondary tabular-nums">7.50 hours</p>
+            <p id="tc-total" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">—</p>
+            <p id="tc-total-decimal" class="mt-2 text-sm text-ink-secondary tabular-nums">—</p>
           </div>
           <CopyButton target="#tc-copy-summary" label={ui.copySummary} />
         </div>
@@ -149,15 +157,15 @@ const ui = useToolUi(locale, "time-card-calculator", {
       <dl class="mt-4 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
           <dt class="result-label">{ui.regularHours}</dt>
-          <dd id="tc-regular" class="mt-1 text-sm font-medium text-ink tabular-nums">7h 30m</dd>
+          <dd id="tc-regular" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
         <div class="result-stat">
           <dt class="result-label">{ui.overtimeHours}</dt>
-          <dd id="tc-overtime" class="mt-1 text-sm font-medium text-ink tabular-nums">0h 0m</dd>
+          <dd id="tc-overtime" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
         <div class="result-stat">
           <dt class="result-label">{ui.estimatedGrossPay}</dt>
-          <dd id="tc-pay" class="mt-1 text-sm font-medium text-ink tabular-nums">Enter a rate to estimate</dd>
+          <dd id="tc-pay" class="mt-1 text-sm font-medium text-ink tabular-nums">{ui.enterRateToEstimate}</dd>
         </div>
       </dl>
     </div>
@@ -165,8 +173,8 @@ const ui = useToolUi(locale, "time-card-calculator", {
 </ToolLayout>
 
 <script>
-  import { byId, getToolUi, parseHHMM, showToast } from "../lib/tool-ui";
-  import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
+  import { byId, fmt, getToolUi, parseHHMM, showToast } from "../lib/tool-ui";
+  import { clearToolState, loadToolState, saveToolState, siteLocaleTag } from "../lib/prefs";
 
   const ui = getToolUi();
 
@@ -208,7 +216,7 @@ const ui = useToolUi(locale, "time-card-calculator", {
     const safe = Math.max(0, Math.round(minutes));
     const h = Math.floor(safe / 60);
     const m = safe % 60;
-    return `${h}h ${m}m`;
+    return `${h}${ui.hourShort} ${m}${ui.minShort}`;
   }
 
   function formatDecimal(minutes: number): string {
@@ -238,17 +246,17 @@ const ui = useToolUi(locale, "time-card-calculator", {
     const start = parseHHMM(inInput?.value ?? "");
     const end = parseHHMM(outInput?.value ?? "");
     if (!inInput?.value || !outInput?.value) {
-      showEmpty("Enter both a clock-in and clock-out time to calculate your shift.");
+      showEmpty(ui.errEnterBoth);
       return;
     }
     if (!start || !end) {
-      showEmpty("Enter valid clock-in and clock-out times.");
+      showEmpty(ui.errValidTimes);
       return;
     }
     const startMin = start.hour * 60 + start.minute;
     let endMin = end.hour * 60 + end.minute;
     if (endMin === startMin) {
-      showEmpty("Clock-out must be different from clock-in. Overnight shifts are supported automatically.");
+      showEmpty(ui.errSameTime);
       return;
     }
     if (endMin < startMin) endMin += 1440;
@@ -256,14 +264,14 @@ const ui = useToolUi(locale, "time-card-calculator", {
 
     const rawBreak = Number(breakInput?.value ?? 0);
     if (!Number.isFinite(rawBreak) || rawBreak < 0) {
-      setError("Break minutes must be zero or a positive number.");
-      showEmpty("Fix the unpaid break value to see your shift total.");
+      setError(ui.errBreakNegative);
+      showEmpty(ui.errFixBreak);
       return;
     }
     const breakMin = Math.round(rawBreak);
     if (breakMin >= gross) {
-      setError("The unpaid break can't be longer than the shift itself.");
-      showEmpty("Reduce the break minutes or check your clock-in and clock-out times.");
+      setError(ui.errBreakTooLong);
+      showEmpty(ui.errReduceBreak);
       return;
     }
     const worked = gross - breakMin;
@@ -271,21 +279,21 @@ const ui = useToolUi(locale, "time-card-calculator", {
     const otAfterHoursRaw = otAfterInput?.value.trim() ?? "";
     const otAfterHours = otAfterHoursRaw === "" ? 8 : Number(otAfterHoursRaw);
     if (!Number.isFinite(otAfterHours) || otAfterHours < 0 || otAfterHours > 24) {
-      setError("Overtime threshold must be between 0 and 24 hours.");
-      showEmpty("Fix the overtime threshold to see your shift total.");
+      setError(ui.errOtThresholdRange);
+      showEmpty(ui.errFixThreshold);
       return;
     }
     const otMultRaw = otMultInput?.value.trim() ?? "";
     const otMult = otMultRaw === "" ? 1.5 : Number(otMultRaw);
     if (!Number.isFinite(otMult) || otMult < 1 || otMult > 5) {
-      setError("Overtime multiplier must be between 1 and 5.");
-      showEmpty("Fix the overtime multiplier to see your shift total.");
+      setError(ui.errOtMultRange);
+      showEmpty(ui.errFixMult);
       return;
     }
     const rateRaw = rateInput?.value.trim() ?? "";
     const rate = rateRaw === "" ? 0 : Number(rateRaw);
     if (rateRaw !== "" && (!Number.isFinite(rate) || rate < 0)) {
-      setError("Hourly rate must be zero or a positive number.");
+      setError(ui.errRateNegative);
     }
 
     const thresholdMin = otAfterHours * 60;
@@ -295,14 +303,14 @@ const ui = useToolUi(locale, "time-card-calculator", {
     if (emptyEl) emptyEl.hidden = true;
     if (validEl) validEl.hidden = false;
     if (totalEl) totalEl.textContent = formatHM(worked);
-    if (totalDecimalEl) totalDecimalEl.textContent = `${formatDecimal(worked)} hours`;
+    if (totalDecimalEl) totalDecimalEl.textContent = fmt(ui.decimalHours, { hours: formatDecimal(worked) });
     if (regularEl) regularEl.textContent = formatHM(regularMin);
     if (overtimeEl) overtimeEl.textContent = formatHM(overtimeMin);
 
-    let payText = "Enter a rate to estimate";
+    let payText = ui.enterRateToEstimate;
     if (rate > 0 && Number.isFinite(rate)) {
       const pay = (regularMin / 60) * rate + (overtimeMin / 60) * rate * otMult;
-      payText = pay.toLocaleString("en-US", {
+      payText = pay.toLocaleString(siteLocaleTag(), {
         style: "currency",
         currency: "USD",
         minimumFractionDigits: 2,
@@ -311,9 +319,21 @@ const ui = useToolUi(locale, "time-card-calculator", {
     }
     if (payEl) payEl.textContent = payText;
     if (copySummary) {
-      copySummary.textContent = `Shift ${inInput?.value} to ${outInput?.value} with ${breakMin} min unpaid break: ${formatHM(worked)} worked (${formatDecimal(worked)} h) — ${formatHM(regularMin)} regular, ${formatHM(overtimeMin)} overtime at ${otMult}x${
-        rate > 0 && Number.isFinite(rate) ? `, estimated gross pay ${payText} at $${rate}/hour` : ""
-      }.`;
+      const payPart =
+        rate > 0 && Number.isFinite(rate)
+          ? fmt(ui.copySummaryPay, { pay: payText, rate: rate.toLocaleString(siteLocaleTag()) })
+          : "";
+      copySummary.textContent = fmt(ui.copySummaryText, {
+        from: inInput?.value ?? "",
+        to: outInput?.value ?? "",
+        brk: breakMin.toLocaleString(siteLocaleTag()),
+        worked: formatHM(worked),
+        dec: formatDecimal(worked),
+        reg: formatHM(regularMin),
+        ot: formatHM(overtimeMin),
+        mult: otMult,
+        pay: payPart,
+      });
     }
   }
 
@@ -406,6 +426,7 @@ const ui = useToolUi(locale, "time-card-calculator", {
   });
 
   resetBtn?.addEventListener("click", () => {
+    if (!window.confirm(ui.confirmClear)) return;
     if (inInput) inInput.value = "09:00";
     if (outInput) outInput.value = "17:00";
     if (breakInput) breakInput.value = "30";

@@ -1,6 +1,58 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "date-calculator", {
+  startingDate: "Starting date",
+  operation: "Operation",
+  add: "Add",
+  subtract: "Subtract",
+  shiftAmount: "Shift amount",
+  years: "Years",
+  months: "Months",
+  weeks: "Weeks",
+  days: "Days",
+  fieldsHint: "Fields apply in the order years → months → weeks and days. Leave a field at 0 to skip it.",
+  reset: "Reset",
+  resultsLive: "Results update as you type.",
+  resultAria: "Date calculator result",
+  result: "Result",
+  emptyInitial: "Choose a starting date and a shift to see the resulting date.",
+  resultingDate: "Resulting date",
+  copyResult: "Copy result",
+  isoLabel: "ISO 8601",
+  weekday: "Weekday",
+  daysMoved: "Days moved",
+  pickStart: "Pick a starting date and a shift — the resulting date will appear here.",
+  errStartInvalid: "The starting date isn't valid. Check the day and month and try again.",
+  fixHighlighted: "Fix the highlighted date to see the result.",
+  errOffset: "Enter whole numbers from 0 to 1,000,000 for years, months, weeks, and days. Negative values are not supported — use Subtract instead.",
+  fixFields: "Fix the highlighted fields to see the result.",
+  errOutOfRange: "The result falls outside the supported calendar range (years 1 to 9999). Try a smaller shift.",
+  smallerShift: "Use a smaller shift so the result stays between the years 1 and 9999.",
+  and: " and ",
+  zeroDays: "0 days",
+  yearOne: "{n} year",
+  yearMany: "{n} years",
+  monthOne: "{n} month",
+  monthMany: "{n} months",
+  weekOne: "{n} week",
+  weekMany: "{n} weeks",
+  dayOne: "{n} day",
+  dayMany: "{n} days",
+  leadShift: "Starting from {start} · {verb} {shift}.",
+  verbAdding: "Adding",
+  verbSubtracting: "Subtracting",
+  leadNoShift: "No shift entered — this is the starting date itself, {start}.",
+  movedFmt: "{sign}{days} ({direction})",
+  forward: "forward",
+  backward: "backward",
+  copyShift: "{start} {sign} {shift} = {result} ({iso}).",
+  copyNoShift: "{result} ({iso}) — no shift applied.",
+});
 ---
 
 <ToolLayout
@@ -38,64 +90,65 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["days-between-dates", "business-days-calculator", "age-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
       <div>
-        <label for="dc-start" class="field-label">Starting date</label>
+        <label for="dc-start" class="field-label">{ui.startingDate}</label>
         <input id="dc-start" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <div>
-        <span class="field-label" id="dc-op-label">Operation</span>
+        <span class="field-label" id="dc-op-label">{ui.operation}</span>
         <div class="segmented" role="group" aria-labelledby="dc-op-label">
-          <button type="button" data-dc-op="add" aria-pressed="true">Add</button>
-          <button type="button" data-dc-op="subtract" aria-pressed="false">Subtract</button>
+          <button type="button" data-dc-op="add" aria-pressed="true">{ui.add}</button>
+          <button type="button" data-dc-op="subtract" aria-pressed="false">{ui.subtract}</button>
         </div>
       </div>
     </div>
 
     <fieldset class="mt-4">
-      <legend class="field-label">Shift amount</legend>
+      <legend class="field-label">{ui.shiftAmount}</legend>
       <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div>
-          <label for="dc-years" class="mb-1 block text-xs font-medium text-ink-muted">Years</label>
+          <label for="dc-years" class="mb-1 block text-xs font-medium text-ink-muted">{ui.years}</label>
           <input id="dc-years" type="number" class="input" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" value="0" />
         </div>
         <div>
-          <label for="dc-months" class="mb-1 block text-xs font-medium text-ink-muted">Months</label>
+          <label for="dc-months" class="mb-1 block text-xs font-medium text-ink-muted">{ui.months}</label>
           <input id="dc-months" type="number" class="input" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" value="1" />
         </div>
         <div>
-          <label for="dc-weeks" class="mb-1 block text-xs font-medium text-ink-muted">Weeks</label>
+          <label for="dc-weeks" class="mb-1 block text-xs font-medium text-ink-muted">{ui.weeks}</label>
           <input id="dc-weeks" type="number" class="input" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" value="0" />
         </div>
         <div>
-          <label for="dc-days" class="mb-1 block text-xs font-medium text-ink-muted">Days</label>
+          <label for="dc-days" class="mb-1 block text-xs font-medium text-ink-muted">{ui.days}</label>
           <input id="dc-days" type="number" class="input" min="0" max="1000000" step="1" inputmode="numeric" placeholder="0" value="0" />
         </div>
       </div>
-      <p class="field-hint">Fields apply in the order years → months → weeks and days. Leave a field at 0 to skip it.</p>
+      <p class="field-hint">{ui.fieldsHint}</p>
     </fieldset>
 
     <p id="dc-error" class="field-error" role="alert" hidden></p>
 
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
-      <button type="button" id="dc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">Reset</button>
-      <span class="text-xs text-ink-muted">Results update as you type.</span>
+      <button type="button" id="dc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.reset}</button>
+      <span class="text-xs text-ink-muted">{ui.resultsLive}</span>
     </div>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Date calculator result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="dc-empty" class="result-box">
-      <p class="result-label">Result</p>
+      <p class="result-label">{ui.result}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Choose a starting date and a shift to see the resulting date.
+        {ui.emptyInitial}
       </p>
     </div>
 
     <div id="dc-valid" class="result-box flash-surface" hidden>
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p class="result-label">Resulting date</p>
+          <p class="result-label">{ui.resultingDate}</p>
           <p
             id="dc-out-value"
             class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl"
@@ -104,21 +157,21 @@ import CopyButton from "@/components/CopyButton.astro";
           </p>
           <p id="dc-out-lead" class="mt-2 max-w-xl text-[15px] leading-relaxed text-ink-secondary"></p>
         </div>
-        <CopyButton target="#dc-copy-summary" label="Copy result" />
+        <CopyButton target="#dc-copy-summary" label={ui.copyResult} />
       </div>
       <p id="dc-copy-summary" class="sr-only"></p>
 
       <dl class="mt-5 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
-          <dt class="result-label">ISO 8601</dt>
+          <dt class="result-label">{ui.isoLabel}</dt>
           <dd id="dc-out-iso" class="mt-1 font-mono text-sm font-medium text-ink"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Weekday</dt>
+          <dt class="result-label">{ui.weekday}</dt>
           <dd id="dc-out-weekday" class="mt-1 text-sm font-medium text-ink"></dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Days moved</dt>
+          <dt class="result-label">{ui.daysMoved}</dt>
           <dd id="dc-out-moved" class="mt-1 text-sm font-medium text-ink tabular-nums"></dd>
         </div>
       </dl>
@@ -136,11 +189,11 @@ import CopyButton from "@/components/CopyButton.astro";
     isValidDateParts,
     parseISODate,
     toISO,
-    weekdayName,
     type DateParts,
   } from "../lib/date-math";
-  import { byId, localISODate, setInvalid, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setInvalid, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   type Operation = "add" | "subtract";
 
   const MAX_OFFSET = 1_000_000;
@@ -170,16 +223,19 @@ import CopyButton from "@/components/CopyButton.astro";
   const longDate = (parts: DateParts) =>
     formatCivilDate(parts, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-  function plural(count: number, unit: string): string {
-    return `${count.toLocaleString("en-US")} ${unit}${count === 1 ? "" : "s"}`;
+  function plural(count: number, one: string, many: string): string {
+    return fmt(count === 1 ? one : many, { n: count.toLocaleString("en-US") });
   }
 
   function joinParts(parts: string[]): string {
-    if (parts.length === 0) return "0 days";
+    if (parts.length === 0) return ui.zeroDays;
     if (parts.length === 1) return parts[0];
-    if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
-    return `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
+    if (parts.length === 2) return `${parts[0]}${ui.and}${parts[1]}`;
+    return `${parts.slice(0, -1).join(", ")}${ui.and}${parts[parts.length - 1]}`;
   }
+
+  const weekdayLocalized = (parts: DateParts) =>
+    formatCivilDate(parts, { weekday: "long" });
 
   function setError(message: string | null) {
     if (!errorEl) return;
@@ -234,15 +290,15 @@ import CopyButton from "@/components/CopyButton.astro";
 
     const startRaw = startInput.value;
     if (!startRaw) {
-      showEmpty("Pick a starting date and a shift — the resulting date will appear here.");
+      showEmpty(ui.pickStart);
       return;
     }
 
     const start = parseISODate(startRaw);
     if (!start) {
       setInvalid(startInput, true);
-      setError("The starting date isn't valid. Check the day and month and try again.");
-      showEmpty("Fix the highlighted date to see the result.");
+      setError(ui.errStartInvalid);
+      showEmpty(ui.fixHighlighted);
       return;
     }
 
@@ -256,29 +312,26 @@ import CopyButton from "@/components/CopyButton.astro";
         const value = [years, months, weeks, days][index];
         setInvalid(input, value === null);
       });
-      setError(
-        "Enter whole numbers from 0 to 1,000,000 for years, months, weeks, and days. Negative values are not supported — use Subtract instead.",
-      );
-      showEmpty("Fix the highlighted fields to see the result.");
+      setError(ui.errOffset);
+      showEmpty(ui.fixFields);
       return;
     }
 
     const result = applyShift(start, years, months, weeks, days, operation);
     if (!result) {
-      setError(
-        "The result falls outside the supported calendar range (years 1 to 9999). Try a smaller shift.",
-      );
-      showEmpty("Use a smaller shift so the result stays between the years 1 and 9999.");
+      setError(ui.errOutOfRange);
+      showEmpty(ui.smallerShift);
       return;
     }
 
     const shiftParts: string[] = [];
-    if (years > 0) shiftParts.push(plural(years, "year"));
-    if (months > 0) shiftParts.push(plural(months, "month"));
-    if (weeks > 0) shiftParts.push(plural(weeks, "week"));
-    if (days > 0) shiftParts.push(plural(days, "day"));
+    if (years > 0) shiftParts.push(plural(years, ui.yearOne, ui.yearMany));
+    if (months > 0) shiftParts.push(plural(months, ui.monthOne, ui.monthMany));
+    if (weeks > 0) shiftParts.push(plural(weeks, ui.weekOne, ui.weekMany));
+    if (days > 0) shiftParts.push(plural(days, ui.dayOne, ui.dayMany));
     const hasShift = shiftParts.length > 0;
     const shiftText = joinParts(shiftParts);
+    const sign = operation === "add" ? "+" : "−";
 
     const valueEl = byId("dc-out-value");
     const nextValue = longDate(result);
@@ -292,14 +345,18 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(
       byId("dc-out-lead"),
       hasShift
-        ? `Starting from ${longDate(start)} · ${operation === "add" ? "Adding" : "Subtracting"} ${shiftText}.`
-        : `No shift entered — this is the starting date itself, ${longDate(start)}.`,
+        ? fmt(ui.leadShift, {
+            start: longDate(start),
+            verb: operation === "add" ? ui.verbAdding : ui.verbSubtracting,
+            shift: shiftText,
+          })
+        : fmt(ui.leadNoShift, { start: longDate(start) }),
     );
     setText(byId("dc-out-iso"), toISO(result));
 
     const moved = diffDays(start, result);
-    const weekdayStart = weekdayName(start);
-    const weekdayResult = weekdayName(result);
+    const weekdayStart = weekdayLocalized(start);
+    const weekdayResult = weekdayLocalized(result);
     setText(
       byId("dc-out-weekday"),
       hasShift ? `${weekdayStart} → ${weekdayResult}` : weekdayResult,
@@ -307,15 +364,25 @@ import CopyButton from "@/components/CopyButton.astro";
     setText(
       byId("dc-out-moved"),
       moved === 0
-        ? "0 days"
-        : `${moved > 0 ? "+" : "−"}${plural(Math.abs(moved), "day")} (${moved > 0 ? "forward" : "backward"})`,
+        ? ui.zeroDays
+        : fmt(ui.movedFmt, {
+            sign: moved > 0 ? "+" : "−",
+            days: plural(Math.abs(moved), ui.dayOne, ui.dayMany),
+            direction: moved > 0 ? ui.forward : ui.backward,
+          }),
     );
 
     setText(
       byId("dc-copy-summary"),
       hasShift
-        ? `${longDate(start)} ${operation === "add" ? "+" : "−"} ${shiftText} = ${longDate(result)} (${toISO(result)}).`
-        : `${longDate(result)} (${toISO(result)}) — no shift applied.`,
+        ? fmt(ui.copyShift, {
+            start: longDate(start),
+            sign,
+            shift: shiftText,
+            result: longDate(result),
+            iso: toISO(result),
+          })
+        : fmt(ui.copyNoShift, { result: longDate(result), iso: toISO(result) }),
     );
 
     if (empty) empty.hidden = true;

@@ -47,7 +47,7 @@ const linkLabel = (link: NavLink): string => {
   <div class="container-page py-14">
     <div class="grid gap-10 md:grid-cols-[1.4fr_repeat(3,minmax(0,1fr))] md:gap-8">
       <div class="max-w-xs">
-        <a href={localePath(locale, "/")} class="inline-flex items-center gap-2.5 rounded-md" aria-label={`${site.name} home`}>
+        <a href={localePath(locale, "/")} class="inline-flex items-center gap-2.5 rounded-md" aria-label={`${site.name} – ${t(locale, "nav.home")}`}>
           <img
             src="/icon1.png"
             alt=""

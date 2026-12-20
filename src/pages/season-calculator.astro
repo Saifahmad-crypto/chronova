@@ -5,22 +5,28 @@ import { useToolUi } from "@/i18n/content";
 
 const locale = localeFromPath(Astro.url.pathname);
 const ui = useToolUi(locale, "season-calculator", {
-  blockName: "Season",
-  from: "From",
-  to: "To",
-  startDate: "Start date",
-  endDate: "End date",
-  weekday: "Weekday",
-  nth: "Nth",
-  month: "Month",
-  find: "Find",
-  list: "List",
-  resultLabel: "Result",
-  occurrences: "Occurrences",
-  noOccurrences: "No occurrences",
-  error: "Error",
-  generate: "Generate",
-  clear: "Clear",
+  dateLabel: "Date",
+  hemisphere: "Hemisphere",
+  northern: "Northern",
+  southern: "Southern",
+  seasonNow: "Season now",
+  pickDate: "Pick a date above.",
+  seasonStarted: "Season started",
+  nextSeason: "Next season",
+  daysRemaining: "Days remaining",
+  eventsTitle: "Equinox & solstice dates for",
+  seasonSpring: "Spring",
+  seasonSummer: "Summer",
+  seasonAutumn: "Autumn",
+  seasonWinter: "Winter",
+  northernHemi: "Northern hemisphere",
+  southernHemi: "Southern hemisphere",
+  leadOne: "{hemi} — {days} day until the next season.",
+  leadMany: "{hemi} — {days} days until the next season.",
+  eventMarchEquinox: "March equinox",
+  eventJuneSolstice: "June solstice",
+  eventSeptemberEquinox: "September equinox",
+  eventDecemberSolstice: "December solstice",
 });
 ---
 
@@ -54,41 +60,41 @@ const ui = useToolUi(locale, "season-calculator", {
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="ss-date" class="field-label">{ui.from}</label>
+        <label for="ss-date" class="field-label">{ui.dateLabel}</label>
         <input id="ss-date" type="date" class="input" />
       </div>
       <div>
-        <label for="ss-hemi" class="field-label">Hemisphere</label>
+        <label for="ss-hemi" class="field-label">{ui.hemisphere}</label>
         <select id="ss-hemi" class="input">
-          <option value="north" selected>Northern</option>
-          <option value="south">Southern</option>
+          <option value="north" selected>{ui.northern}</option>
+          <option value="south">{ui.southern}</option>
         </select>
       </div>
     </div>
 
     <div class="result-box mt-4">
-      <p class="result-label">Season now</p>
+      <p class="result-label">{ui.seasonNow}</p>
       <p id="ss-season" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">—</p>
-      <p id="ss-lead" class="mt-2 text-sm text-ink-secondary">Pick a date above.</p>
+      <p id="ss-lead" class="mt-2 text-sm text-ink-secondary">{ui.pickDate}</p>
     </div>
 
     <div class="mt-4 grid gap-3 sm:grid-cols-3">
       <div class="result-stat">
-        <p class="result-label">Season started</p>
+        <p class="result-label">{ui.seasonStarted}</p>
         <p id="ss-start" class="mt-1 text-lg font-semibold text-ink">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Next season</p>
+        <p class="result-label">{ui.nextSeason}</p>
         <p id="ss-next" class="mt-1 text-lg font-semibold text-ink">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Days remaining</p>
+        <p class="result-label">{ui.daysRemaining}</p>
         <p id="ss-days" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
     </div>
 
     <div class="mt-5 border-t border-line pt-4">
-      <p class="field-label">Equinox &amp; solstice dates for <span id="ss-year">—</span></p>
+      <p class="field-label">{ui.eventsTitle} <span id="ss-year">—</span></p>
       <ul id="ss-events" class="mt-2 grid gap-2 sm:grid-cols-2"></ul>
     </div>
   </div>
@@ -96,7 +102,26 @@ const ui = useToolUi(locale, "season-calculator", {
 
 <script>
   import { getEquinoxSolstices, getSeason, type Hemisphere } from "../lib/seasons";
-  import { byId, localISODate, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+
+  const ui = getToolUi();
+
+  /** English season labels from `lib/seasons` → localized `ui` keys. */
+  const SEASON_KEYS: Record<string, string> = {
+    Spring: "seasonSpring",
+    Summer: "seasonSummer",
+    Autumn: "seasonAutumn",
+    Winter: "seasonWinter",
+  };
+
+  /** English event names from `lib/seasons` → localized `ui` keys. */
+  const EVENT_KEYS: Record<string, string> = {
+    "March equinox": "eventMarchEquinox",
+    "June solstice": "eventJuneSolstice",
+    "September equinox": "eventSeptemberEquinox",
+    "December solstice": "eventDecemberSolstice",
+  };
 
   const dateInput = byId<HTMLInputElement>("ss-date");
   const hemiSelect = byId<HTMLSelectElement>("ss-hemi");
@@ -108,7 +133,7 @@ const ui = useToolUi(locale, "season-calculator", {
     const options: Intl.DateTimeFormatOptions = withTime
       ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
       : { weekday: "short", year: "numeric", month: "short", day: "numeric" };
-    return date.toLocaleString(undefined, { ...options, timeZone: "UTC" });
+    return date.toLocaleString(siteLocaleTag(), { ...options, timeZone: "UTC" });
   }
 
   function update(): void {
@@ -118,15 +143,20 @@ const ui = useToolUi(locale, "season-calculator", {
     const at = new Date(y, m - 1, d, 12);
     const hemisphere = (hemiSelect?.value === "south" ? "south" : "north") as Hemisphere;
     const info = getSeason(at, hemisphere);
+    const seasonKey = SEASON_KEYS[info.label];
 
-    setText(byId("ss-season"), info.label);
+    setText(byId("ss-season"), seasonKey ? (ui[seasonKey] ?? info.label) : info.label);
+    const hemi = hemisphere === "north" ? ui.northernHemi : ui.southernHemi;
     setText(
       byId("ss-lead"),
-      `${hemisphere === "north" ? "Northern" : "Southern"} hemisphere — ${info.daysRemaining} day${info.daysRemaining === 1 ? "" : "s"} until the next season.`,
+      fmt(info.daysRemaining === 1 ? ui.leadOne : ui.leadMany, {
+        hemi,
+        days: info.daysRemaining.toLocaleString(siteLocaleTag()),
+      }),
     );
     setText(byId("ss-start"), formatDate(info.seasonStart, true));
     setText(byId("ss-next"), formatDate(info.nextStart, true));
-    setText(byId("ss-days"), String(info.daysRemaining));
+    setText(byId("ss-days"), info.daysRemaining.toLocaleString(siteLocaleTag()));
 
     const year = at.getUTCFullYear();
     setText(byId("ss-year"), String(year));
@@ -137,7 +167,8 @@ const ui = useToolUi(locale, "season-calculator", {
         item.className = "flex items-baseline justify-between gap-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm";
         const name = document.createElement("span");
         name.className = "font-medium text-ink";
-        name.textContent = event.name;
+        const eventKey = EVENT_KEYS[event.name];
+        name.textContent = eventKey ? (ui[eventKey] ?? event.name) : event.name;
         const when = document.createElement("span");
         when.className = "text-ink-secondary tabular-nums";
         when.textContent = formatDate(event.date, true);

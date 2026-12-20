@@ -89,6 +89,7 @@ export const strings = {
     "guide.updated": "Updated {date}",
     "guide.keyTakeaways": "Key takeaways",
     "guide.onThisPage": "On this page",
+    "guide.relatedLinks": "Related links",
     "guide.toolsMentioned": "Tools mentioned",
     "guide.moreGuides": "More guides",
     "guide.allGuides": "All guides",
@@ -159,6 +160,14 @@ export const strings = {
     "tools.lookTitle": "Looking for something else?",
     "tools.lookBody": "Explore the full category list — new utilities are added to each family over time.",
     "tools.browseCategories": "Browse categories",
+    "tools.compareTitle": "Compare two tools",
+    "tools.compareTool1": "First tool",
+    "tools.compareTool2": "Second tool",
+    "tools.compareGo": "Compare",
+    "tools.selectTool": "Select a tool",
+    "tools.compareCategory": "Category",
+    "tools.compareRoute": "Route",
+    "tools.toolNotFound": "Tool not found",
 
     // Command palette
     "palette.searchLabel": "Search tools",
@@ -358,6 +367,10 @@ export const strings = {
 
     // Shared interactive UI — merged into every tool page's ui record
     "uiCommon.copy": "Copy",
+    "uiCommon.selectTimezone": "Select timezone",
+    "uiCommon.searchCityOrTimezone": "Search city or timezone",
+    "uiCommon.popularCities": "Popular cities",
+    "uiCommon.searchSelectAria": "Search {label}",
     "uiCommon.copied": "Copied",
     "uiCommon.copyResult": "Copy result",
     "uiCommon.copyLink": "Copy link",
@@ -576,6 +589,7 @@ export const strings = {
     "guide.updated": "अपडेट: {date}",
     "guide.keyTakeaways": "मुख्य बातें",
     "guide.onThisPage": "इस पेज पर",
+    "guide.relatedLinks": "संबंधित लिंक",
     "guide.toolsMentioned": "ज़िक्र किए गए टूल",
     "guide.moreGuides": "और गाइड्स",
     "guide.allGuides": "सभी गाइड्स",
@@ -646,6 +660,14 @@ export const strings = {
     "tools.lookTitle": "कुछ और ढूँढ रहे हैं?",
     "tools.lookBody": "पूरी श्रेणी सूची देखें — हर परिवार में समय-समय पर नए यूटिलिटी जुड़ते रहते हैं।",
     "tools.browseCategories": "श्रेणियाँ देखें",
+    "tools.compareTitle": "दो टूल की तुलना करें",
+    "tools.compareTool1": "पहला टूल",
+    "tools.compareTool2": "दूसरा टूल",
+    "tools.compareGo": "तुलना करें",
+    "tools.selectTool": "टूल चुनें",
+    "tools.compareCategory": "श्रेणी",
+    "tools.compareRoute": "रास्ता",
+    "tools.toolNotFound": "टूल नहीं मिला",
 
     // Command palette
     "palette.searchLabel": "टूल खोजें",
@@ -845,6 +867,10 @@ export const strings = {
 
     // Shared interactive UI — merged into every tool page's ui record
     "uiCommon.copy": "कॉपी करें",
+    "uiCommon.selectTimezone": "टाइमज़ोन चुनें",
+    "uiCommon.searchCityOrTimezone": "शहर या टाइमज़ोन खोजें",
+    "uiCommon.popularCities": "लोकप्रिय शहर",
+    "uiCommon.searchSelectAria": "{label} खोजें",
     "uiCommon.copied": "कॉपी हो गया",
     "uiCommon.copyResult": "परिणाम कॉपी करें",
     "uiCommon.copyLink": "लिंक कॉपी करें",
@@ -1063,6 +1089,7 @@ export const strings = {
     "guide.updated": "Actualizado {date}",
     "guide.keyTakeaways": "Ideas clave",
     "guide.onThisPage": "En esta página",
+    "guide.relatedLinks": "Enlaces relacionados",
     "guide.toolsMentioned": "Herramientas mencionadas",
     "guide.moreGuides": "Más guías",
     "guide.allGuides": "Todas las guías",
@@ -1133,6 +1160,14 @@ export const strings = {
     "tools.lookTitle": "¿Buscas algo más?",
     "tools.lookBody": "Explora la lista completa de categorías — se añaden utilidades nuevas a cada familia con el tiempo.",
     "tools.browseCategories": "Ver categorías",
+    "tools.compareTitle": "Comparar dos herramientas",
+    "tools.compareTool1": "Primera herramienta",
+    "tools.compareTool2": "Segunda herramienta",
+    "tools.compareGo": "Comparar",
+    "tools.selectTool": "Selecciona una herramienta",
+    "tools.compareCategory": "Categoría",
+    "tools.compareRoute": "Ruta",
+    "tools.toolNotFound": "Herramienta no encontrada",
 
     // Command palette
     "palette.searchLabel": "Buscar herramientas",
@@ -1333,6 +1368,10 @@ export const strings = {
 
     // Shared interactive UI — merged into every tool page's ui record
     "uiCommon.copy": "Copiar",
+    "uiCommon.selectTimezone": "Seleccionar zona horaria",
+    "uiCommon.searchCityOrTimezone": "Buscar ciudad o zona horaria",
+    "uiCommon.popularCities": "Ciudades populares",
+    "uiCommon.searchSelectAria": "Buscar {label}",
     "uiCommon.copied": "Copiado",
     "uiCommon.copyResult": "Copiar resultado",
     "uiCommon.copyLink": "Copiar enlace",

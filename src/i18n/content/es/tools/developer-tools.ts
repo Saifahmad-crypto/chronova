@@ -56,7 +56,7 @@ const tools: Record<string, ToolContent> = {
         tzGroupAria: "Zona horaria para las próximas carreras",
         localTimeBtn: "Hora local",
         englishDesc: "descripción en inglés",
-        resultAria: "Resultado de horas de trabajo",
+        resultAria: "Resultado de la expresión cron",
         cronSchedule: "programación cron",
         emptyMsg: "Ingrese una expresión cron válida de 5 campos para verla explicada.",
         plainEnglish: "En inglés sencillo",
@@ -69,7 +69,7 @@ const tools: Record<string, ToolContent> = {
         nextNote: "Los tiempos se muestran en {tz}. Se omiten los días bisiestos o las fechas imposibles (como el 31 de febrero).",
     },},
   "date-to-timestamp": {
-    seoTitle: "Date to Timestamp — Convierte una fecha a Unix epoch",
+    seoTitle: "Fecha a timestamp — convierte una fecha a Unix epoch",
     seoDescription:
       "Convierte una fecha y hora en cualquier zona horaria a un timestamp Unix en segundos y milisegundos, con salida ISO 8601 y validación.",
     intro:
@@ -98,14 +98,14 @@ const tools: Record<string, ToolContent> = {
   
             ui: {
         dateLabel: "Fecha",
-        timeLabel: "Hora",
+        timeLabel: "Tiempo",
         timezone: "Zona horaria",
         unixTimestamp: "marca de tiempo Unix",
         emptyMsg: "Elija una fecha para convertirla a una marca de tiempo de Unix.",
         isoInstant: "ISO 8601 instantáneo",
         unixSeconds: "Segundos Unix",
         unixMilliseconds: "Milisegundos Unix",
-        errBadDate: "Introduce una fecha de reunión válida para crear el planificador.",
+        errBadDate: "Esa fecha no es válida.",
         errOutOfRange: "Esa fecha y hora están fuera del rango admitido.",
         errNonexistent: "Esa hora local no existe en esta zona horaria: los relojes se adelantan para el horario de verano.",
         ambiguousNote: "tiempo ambiguo, usando la ocurrencia anterior",
@@ -225,7 +225,7 @@ const tools: Record<string, ToolContent> = {
       },
       {
         question: "¿Puedo convertir en la otra dirección?",
-        answer: "Para convertir entre unidades arbitrarias como horas a semanas, usa la herramienta Time Unit Converter.",
+        answer: "Para convertir entre unidades arbitrarias como horas a semanas, usa la herramienta Conversor de unidades de tiempo.",
       },
     ],
   
@@ -266,7 +266,7 @@ const tools: Record<string, ToolContent> = {
     ],
   
             ui: {
-        timeLabel: "Hora",
+        timeLabel: "Tiempo",
         placeholder: "p.ej. 15:45 o 15:45",
         useCurrentTime: "Usar la hora actual",
         convertedTime: "tiempo convertido",
@@ -276,7 +276,7 @@ const tools: Record<string, ToolContent> = {
         copySummary: "Copiar resumen",
     },},
   "timestamp-to-date": {
-    seoTitle: "Timestamp to Date — Convierte el epoch Unix a fecha legible",
+    seoTitle: "Timestamp a fecha — convierte Unix epoch en una fecha legible",
     seoDescription:
       "Convierte un timestamp Unix en segundos o milisegundos a una fecha y hora legibles en cualquier zona horaria, con detección automática de unidades y salida ISO.",
     intro:
@@ -308,7 +308,7 @@ const tools: Record<string, ToolContent> = {
         convertedDateAria: "fecha convertida",
         readableDate: "fecha legible",
         emptyMsg: "Ingrese una marca de tiempo Unix para convertirla en una fecha.",
-        dateTime: "Date-time",
+        dateTime: "Fecha y hora",
         copyIso: "Copiar ISO",
         detectedUnit: "Unidad detectada",
         unixSeconds: "Segundos Unix",
@@ -322,10 +322,10 @@ const tools: Record<string, ToolContent> = {
     intro:
       "Convierte entre timestamps Unix y fechas legibles en ambas direcciones. Pega un valor epoch para verlo como UTC, ISO 8601 y tu hora local — o elige una fecha, hora y zona horaria para obtener el epoch exacto en segundos y milisegundos. Las unidades se detectan automáticamente (o pueden elegirse explícitamente), y las horas locales omitidas o repetidas por el horario de verano se tratan con honestidad.",
     howTo: [
-      "Timestamp → Fecha: escribe un valor epoch (por ejemplo 1767225600) y deja Unit en Auto-detect — los valores de 10 dígitos se tratan como segundos y los de 13 como milisegundos. Fuerza segundos o milisegundos desde el menú Unit cuando quieras.",
-      "Lee el resultado como UTC, ISO 8601 y tu hora local con su desfase UTC. Usa Copy ISO para obtener el valor legible por máquina.",
+      "Timestamp → Fecha: escribe un valor epoch (por ejemplo 1767225600) y deja la Unidad en Detección automática — los valores de 10 dígitos se tratan como segundos y los de 13 como milisegundos. Fuerza segundos o milisegundos desde el menú Unidad cuando quieras.",
+      "Lee el resultado como UTC, ISO 8601 y tu hora local con su desfase UTC. Usa “Copiar ISO” para obtener el valor legible por máquina.",
       "Fecha → Timestamp: elige una zona horaria y luego una fecha y hora con segundos. El timestamp Unix equivalente en segundos y milisegundos aparece al instante.",
-      "Usa los botones “Use current…” para cargar el momento actual en cualquiera de los conversores.",
+      "Usa los botones “Usar la hora actual” para cargar el momento actual en cualquiera de los conversores.",
     ],
     faqs: [
       {
@@ -367,7 +367,7 @@ const tools: Record<string, ToolContent> = {
         interpretation: "Interpretación",
         tzForDateTime: "Zona horaria para la fecha y la hora.",
         dateLabel: "Fecha",
-        timeLabel: "Hora",
+        timeLabel: "Hora (HH:MM:SS)",
         useCurrentTimeTz: "Usar la hora actual en esta zona horaria",
         dateResultAria: "Fecha del resultado de la marca de tiempo",
         emptyDateMsg: "Elija una zona horaria, fecha y hora para ver la marca de tiempo de Unix.",
@@ -387,7 +387,7 @@ const tools: Record<string, ToolContent> = {
         errBadZone: "Elija una zona horaria válida para la fecha y hora.",
         fixFieldMsg: "Corrija el campo resaltado para ver la marca de tiempo.",
         emptyDatePrompt: "Ingrese una fecha y hora, o presione \"Usar la hora actual en esta zona horaria\", para ver la marca de tiempo de Unix.",
-        errBadDate: "Introduce una fecha de reunión válida para crear el planificador.",
+        errBadDate: "Esa fecha no es válida. Verifique el día y el mes y vuelva a intentarlo.",
         fixDateMsg: "Corrija la fecha resaltada para ver la marca de tiempo.",
         errBadTime: "Ingrese una hora válida en formato de 24 horas (HH:MM o HH:MM:SS).",
         fixTimeMsg: "Corrija la hora resaltada para ver la marca de tiempo.",

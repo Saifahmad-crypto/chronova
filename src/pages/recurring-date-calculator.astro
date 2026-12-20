@@ -1,6 +1,57 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
-import { NTH_OPTIONS, WEEKDAY_NAMES } from "@/lib/recurring-date";
+import { NTH_OPTIONS } from "@/lib/recurring-date";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "recurring-date-calculator", {
+  weekdayLabel: "Weekday",
+  position: "Position",
+  monthLabel: "Month",
+  findDate: "Find date",
+  rangeStart: "Range start",
+  rangeEnd: "Range end",
+  listOccurrences: "List occurrences",
+  resultAria: "Result",
+  matchingDate: "Matching date",
+  occurrencesInRange: "Occurrences in range",
+  weekdaySun: "Sunday",
+  weekdayMon: "Monday",
+  weekdayTue: "Tuesday",
+  weekdayWed: "Wednesday",
+  weekdayThu: "Thursday",
+  weekdayFri: "Friday",
+  weekdaySat: "Saturday",
+  nthFirst: "1st",
+  nthSecond: "2nd",
+  nthThird: "3rd",
+  nthFourth: "4th",
+  nthLast: "Last",
+  doesntExist: "Doesn't exist",
+  noSuchDate: "There is no {nth} {weekday} in that month.",
+  nthWeekdayOf: "The {nth} {weekday} of {month}.",
+  noOccurrences: "No occurrences in that range.",
+  occurrencesOne: "{n} occurrence · {start} → {end}",
+  occurrencesMany: "{n} occurrences · {start} → {end}",
+});
+
+const weekdayLabels = [
+  ui.weekdaySun,
+  ui.weekdayMon,
+  ui.weekdayTue,
+  ui.weekdayWed,
+  ui.weekdayThu,
+  ui.weekdayFri,
+  ui.weekdaySat,
+];
+const nthLabels: Record<string, string> = {
+  first: ui.nthFirst,
+  second: ui.nthSecond,
+  third: ui.nthThird,
+  fourth: ui.nthFourth,
+  last: ui.nthLast,
+};
 ---
 
 <ToolLayout
@@ -30,56 +81,57 @@ import { NTH_OPTIONS, WEEKDAY_NAMES } from "@/lib/recurring-date";
   ]}
   related={["day-of-week", "week-number", "monthly-calendar"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <div>
-        <label for="rd-weekday" class="field-label">Weekday</label>
+        <label for="rd-weekday" class="field-label">{ui.weekdayLabel}</label>
         <select id="rd-weekday" class="input">
-          {WEEKDAY_NAMES.map((name, index) => (
+          {weekdayLabels.map((name, index) => (
             <option value={index} selected={index === 2}>{name}</option>
           ))}
         </select>
       </div>
       <div>
-        <label for="rd-nth" class="field-label">Position</label>
+        <label for="rd-nth" class="field-label">{ui.position}</label>
         <select id="rd-nth" class="input">
           {NTH_OPTIONS.map((opt) => (
-            <option value={opt.value}>{opt.label}</option>
+            <option value={opt.value}>{nthLabels[opt.value] ?? opt.label}</option>
           ))}
         </select>
       </div>
       <div>
-        <label for="rd-month" class="field-label">Month</label>
+        <label for="rd-month" class="field-label">{ui.monthLabel}</label>
         <input id="rd-month" type="month" class="input" />
       </div>
       <div class="flex items-end">
-        <button type="button" id="rd-find" class="btn-primary w-full">Find date</button>
+        <button type="button" id="rd-find" class="btn-primary w-full">{ui.findDate}</button>
       </div>
     </div>
 
     <div class="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3">
       <div>
-        <label for="rd-range-start" class="field-label">Range start</label>
+        <label for="rd-range-start" class="field-label">{ui.rangeStart}</label>
         <input id="rd-range-start" type="date" class="input" />
       </div>
       <div>
-        <label for="rd-range-end" class="field-label">Range end</label>
+        <label for="rd-range-end" class="field-label">{ui.rangeEnd}</label>
         <input id="rd-range-end" type="date" class="input" />
       </div>
       <div class="flex items-end">
-        <button type="button" id="rd-list" class="btn-secondary w-full">List occurrences</button>
+        <button type="button" id="rd-list" class="btn-secondary w-full">{ui.listOccurrences}</button>
       </div>
     </div>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div class="result-box">
-      <p class="result-label">Matching date</p>
+      <p class="result-label">{ui.matchingDate}</p>
       <p id="rd-out" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">--</p>
       <p id="rd-lead" class="mt-2 text-[15px] text-ink-secondary"></p>
     </div>
     <div id="rd-list-wrap" class="result-box mt-4" hidden>
-      <p class="result-label">Occurrences in range</p>
+      <p class="result-label">{ui.occurrencesInRange}</p>
       <ul id="rd-list-items" class="mt-2 grid gap-1.5 text-sm text-ink-secondary sm:grid-cols-2 lg:grid-cols-3"></ul>
       <p id="rd-list-count" class="mt-3 text-xs text-ink-muted"></p>
     </div>
@@ -87,10 +139,11 @@ import { NTH_OPTIONS, WEEKDAY_NAMES } from "@/lib/recurring-date";
 </ToolLayout>
 
 <script>
-  import { NTH_OPTIONS, WEEKDAY_NAMES, nthWeekdayOfMonth, occurrencesInRange, type Nth } from "../lib/recurring-date";
+  import { NTH_OPTIONS, nthWeekdayOfMonth, occurrencesInRange, type Nth } from "../lib/recurring-date";
   import { formatCivilDate, parseISODate, toISO } from "../lib/date-math";
-  import { byId, localISODate, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const weekdaySelect = byId<HTMLSelectElement>("rd-weekday");
   const nthSelect = byId<HTMLSelectElement>("rd-nth");
   const monthInput = byId<HTMLInputElement>("rd-month");
@@ -113,19 +166,19 @@ import { NTH_OPTIONS, WEEKDAY_NAMES } from "@/lib/recurring-date";
     const nth = currentNth();
     const found = nthWeekdayOfMonth(year, month, weekday, nth);
 
-    const nthLabel = NTH_OPTIONS.find((o) => o.value === nth)?.label ?? "";
-    const weekdayLabel = WEEKDAY_NAMES[weekday];
+    const nthLabel = nthSelect?.selectedOptions[0]?.textContent?.trim() ?? "";
+    const weekdayLabel = weekdaySelect?.selectedOptions[0]?.textContent?.trim() ?? "";
     if (!found) {
-      setText(byId("rd-out"), "Doesn't exist");
-      setText(byId("rd-lead"), `There is no ${nthLabel} ${weekdayLabel} in that month.`);
+      setText(byId("rd-out"), ui.doesntExist);
+      setText(byId("rd-lead"), fmt(ui.noSuchDate, { nth: nthLabel, weekday: weekdayLabel }));
       return;
     }
     setText(byId("rd-out"), formatCivilDate(found, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
-    const monthLabel = new Date(Date.UTC(found.year, found.month - 1, 1)).toLocaleString([], {
+    const monthLabel = formatCivilDate({ year: found.year, month: found.month, day: 1 }, {
       month: "long",
       year: "numeric",
     });
-    setText(byId("rd-lead"), `The ${nthLabel} ${weekdayLabel} of ${monthLabel}.`);
+    setText(byId("rd-lead"), fmt(ui.nthWeekdayOf, { nth: nthLabel, weekday: weekdayLabel, month: monthLabel }));
   }
 
   function listRange() {
@@ -146,11 +199,18 @@ import { NTH_OPTIONS, WEEKDAY_NAMES } from "@/lib/recurring-date";
       }
       if (found.length === 0) {
         const li = document.createElement("li");
-        li.textContent = "No occurrences in that range.";
+        li.textContent = ui.noOccurrences;
         listItems.append(li);
       }
     }
-    setText(byId("rd-list-count"), `${found.length} occurrence${found.length === 1 ? "" : "s"} · ${toISO(start)} → ${toISO(end)}`);
+    setText(
+      byId("rd-list-count"),
+      fmt(found.length === 1 ? ui.occurrencesOne : ui.occurrencesMany, {
+        n: found.length,
+        start: toISO(start),
+        end: toISO(end),
+      }),
+    );
     listWrap.hidden = false;
   }
 

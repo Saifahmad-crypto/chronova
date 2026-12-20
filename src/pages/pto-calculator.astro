@@ -1,5 +1,39 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "pto-calculator", {
+  annualEntitlement: "Annual entitlement (days)",
+  accrualMethod: "Accrual method",
+  methodAnnual: "Annual — full amount available",
+  methodMonthly: "Monthly — 1/12 each month",
+  methodBiweekly: "Biweekly — spread across the year",
+  methodWeekly: "Weekly — spread across the year",
+  daysTaken: "Days taken so far",
+  carriedOver: "Carried over from last year",
+  availableToBook: "Available to book",
+  leadInitial: "Enter your entitlement above.",
+  accruedSoFar: "Accrued so far",
+  balance: "Balance",
+  stillToAccrue: "Still to accrue",
+  yearEndProjection: "Year-end projection",
+  leavePlannerAria: "Leave planner",
+  planBlockTitle: "Plan a leave block",
+  firstDayOff: "First day off",
+  workingDays: "Working days",
+  planLeaveBtn: "Plan leave",
+  backToWorkOn: "Back to work on",
+  weekendsSkippedNote: "Weekends are skipped automatically.",
+  daysShort: "{n} d",
+  leadPositive: "You can book up to {n} consecutive working days right now.",
+  leadNegative: "You've taken more than you've earned so far — the balance recovers as you accrue.",
+  pickStartToast: "Pick a start date and at least 1 day",
+  plannedToast: "Leave block planned",
+  planSummaryOne: "{working} working day across {calendar} calendar days (weekends skipped).",
+  planSummary: "{working} working days across {calendar} calendar days (weekends skipped).",
+});
 ---
 
 <ToolLayout
@@ -28,84 +62,87 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["work-hours-converter", "business-days-calculator", "date-reminder"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="pt-annual" class="field-label">Annual entitlement (days)</label>
+        <label for="pt-annual" class="field-label">{ui.annualEntitlement}</label>
         <input id="pt-annual" type="number" class="input tabular-nums" min="0" max="100" step="0.5" value="20" />
       </div>
       <div>
-        <label for="pt-method" class="field-label">Accrual method</label>
+        <label for="pt-method" class="field-label">{ui.accrualMethod}</label>
         <select id="pt-method" class="input">
-          <option value="annual" selected>Annual â€” full amount available</option>
-          <option value="monthly">Monthly â€” 1/12 each month</option>
-          <option value="biweekly">Biweekly â€” spread across the year</option>
-          <option value="weekly">Weekly â€” spread across the year</option>
+          <option value="annual" selected>{ui.methodAnnual}</option>
+          <option value="monthly">{ui.methodMonthly}</option>
+          <option value="biweekly">{ui.methodBiweekly}</option>
+          <option value="weekly">{ui.methodWeekly}</option>
         </select>
       </div>
       <div>
-        <label for="pt-taken" class="field-label">Days taken so far</label>
+        <label for="pt-taken" class="field-label">{ui.daysTaken}</label>
         <input id="pt-taken" type="number" class="input tabular-nums" min="0" max="100" step="0.5" value="0" />
       </div>
       <div>
-        <label for="pt-carried" class="field-label">Carried over from last year</label>
+        <label for="pt-carried" class="field-label">{ui.carriedOver}</label>
         <input id="pt-carried" type="number" class="input tabular-nums" min="0" max="100" step="0.5" value="0" />
       </div>
     </div>
 
     <div class="result-box mt-4">
-      <p class="result-label">Available to book</p>
-      <p id="pt-available" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-4xl">â€”</p>
-      <p id="pt-lead" class="mt-2 text-sm text-ink-secondary">Enter your entitlement above.</p>
+      <p class="result-label">{ui.availableToBook}</p>
+      <p id="pt-available" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-4xl">—</p>
+      <p id="pt-lead" class="mt-2 text-sm text-ink-secondary">{ui.leadInitial}</p>
     </div>
 
     <div class="mt-4 grid gap-3 sm:grid-cols-4">
       <div class="result-stat">
-        <p class="result-label">Accrued so far</p>
-        <p id="pt-accrued" class="mt-1 text-xl font-semibold text-ink tabular-nums">â€”</p>
+        <p class="result-label">{ui.accruedSoFar}</p>
+        <p id="pt-accrued" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Balance</p>
-        <p id="pt-balance" class="mt-1 text-xl font-semibold text-ink tabular-nums">â€”</p>
+        <p class="result-label">{ui.balance}</p>
+        <p id="pt-balance" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Still to accrue</p>
-        <p id="pt-remaining" class="mt-1 text-xl font-semibold text-ink tabular-nums">â€”</p>
+        <p class="result-label">{ui.stillToAccrue}</p>
+        <p id="pt-remaining" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Year-end projection</p>
-        <p id="pt-projection" class="mt-1 text-xl font-semibold text-ink tabular-nums">â€”</p>
+        <p class="result-label">{ui.yearEndProjection}</p>
+        <p id="pt-projection" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
     </div>
   </div>
 
-  <section class="mt-6 panel" aria-label="Leave planner">
-    <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">Plan a leave block</h2>
+  <section class="mt-6 panel" aria-label={ui.leavePlannerAria}>
+    <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">{ui.planBlockTitle}</h2>
     <div class="mt-4 grid gap-4 sm:grid-cols-3">
       <div>
-        <label for="pt-start" class="field-label">First day off</label>
+        <label for="pt-start" class="field-label">{ui.firstDayOff}</label>
         <input id="pt-start" type="date" class="input" />
       </div>
       <div>
-        <label for="pt-days" class="field-label">Working days</label>
+        <label for="pt-days" class="field-label">{ui.workingDays}</label>
         <input id="pt-days" type="number" class="input tabular-nums" min="1" max="30" value="5" />
       </div>
       <div class="flex items-end">
-        <button type="button" id="pt-plan" class="btn-primary w-full">Plan leave</button>
+        <button type="button" id="pt-plan" class="btn-primary w-full">{ui.planLeaveBtn}</button>
       </div>
     </div>
     <div class="result-box mt-4">
-      <p class="result-label">Back to work on</p>
-      <p id="pt-plan-out" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">â€”</p>
-      <p id="pt-plan-lead" class="mt-2 text-sm text-ink-secondary">Weekends are skipped automatically.</p>
+      <p class="result-label">{ui.backToWorkOn}</p>
+      <p id="pt-plan-out" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">—</p>
+      <p id="pt-plan-lead" class="mt-2 text-sm text-ink-secondary">{ui.weekendsSkippedNote}</p>
     </div>
   </section>
 </ToolLayout>
 
 <script>
   import { computePto, planLeave } from "../lib/pto";
-  import { byId, localISODate, setText, showToast } from "../lib/tool-ui";
+  import { formatCivilDate } from "../lib/date-math";
+  import { byId, fmt, getToolUi, localISODate, setText, showToast } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const annualInput = byId<HTMLInputElement>("pt-annual");
   const takenInput = byId<HTMLInputElement>("pt-taken");
   const carriedInput = byId<HTMLInputElement>("pt-carried");
@@ -131,29 +168,29 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
     const result = computePto({ annualDays: annual, takenDays: taken, carriedDays: carried, method, workdaysPerWeek: 5 }, today);
 
-    setText(byId("pt-available"), `${Math.round(result.availableDays * 10) / 10} d`);
+    setText(byId("pt-available"), fmt(ui.daysShort, { n: Math.round(result.availableDays * 10) / 10 }));
     setText(
       byId("pt-lead"),
       result.availableDays >= 0
-        ? `You can book up to ${result.suggestedBlockDays} consecutive working days right now.`
-        : "You've taken more than you've earned so far â€” the balance recovers as you accrue.",
+        ? fmt(ui.leadPositive, { n: result.suggestedBlockDays })
+        : ui.leadNegative,
     );
-    setText(byId("pt-accrued"), `${Math.round(result.accruedDays * 10) / 10} d`);
-    setText(byId("pt-balance"), `${Math.round(result.balanceDays * 10) / 10} d`);
-    setText(byId("pt-remaining"), `${Math.round(result.remainingAccrualDays * 10) / 10} d`);
-    setText(byId("pt-projection"), `${Math.round(result.projectedYearEndDays * 10) / 10} d`);
+    setText(byId("pt-accrued"), fmt(ui.daysShort, { n: Math.round(result.accruedDays * 10) / 10 }));
+    setText(byId("pt-balance"), fmt(ui.daysShort, { n: Math.round(result.balanceDays * 10) / 10 }));
+    setText(byId("pt-remaining"), fmt(ui.daysShort, { n: Math.round(result.remainingAccrualDays * 10) / 10 }));
+    setText(byId("pt-projection"), fmt(ui.daysShort, { n: Math.round(result.projectedYearEndDays * 10) / 10 }));
   }
 
   planBtn?.addEventListener("click", () => {
     const value = startInput?.value ?? "";
     const days = Number(daysInput?.value ?? 0);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(days) || days < 1) {
-      showToast("Pick a start date and at least 1 day", "default");
+      showToast(ui.pickStartToast, "default");
       return;
     }
     const [y, m, d] = value.split("-").map(Number);
     const plan = planLeave({ year: y, month: m, day: d }, Math.min(30, Math.round(days)));
-    const endText = new Date(plan.end.year, plan.end.month - 1, plan.end.day).toLocaleDateString(undefined, {
+    const endText = formatCivilDate(plan.end, {
       weekday: "long",
       year: "numeric",
       month: "long",
@@ -162,9 +199,12 @@ import ToolLayout from "@/components/ToolLayout.astro";
     setText(byId("pt-plan-out"), endText);
     setText(
       byId("pt-plan-lead"),
-      `${plan.workingDays} working day${plan.workingDays === 1 ? "" : "s"} across ${plan.calendarDays} calendar days (weekends skipped).`,
+      fmt(plan.workingDays === 1 ? ui.planSummaryOne : ui.planSummary, {
+        working: plan.workingDays,
+        calendar: plan.calendarDays,
+      }),
     );
-    showToast("Leave block planned", "success");
+    showToast(ui.plannedToast, "success");
   });
 
   for (const input of [annualInput, takenInput, carriedInput]) input?.addEventListener("input", update);

@@ -1,5 +1,34 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "payment-due-date-calculator", {
+  invoiceDate: "Invoice date",
+  paymentTerms: "Payment terms",
+  net10: "Net 10",
+  net15: "Net 15",
+  net30: "Net 30",
+  net45: "Net 45",
+  net60: "Net 60",
+  net90: "Net 90",
+  customOption: "Custom…",
+  customDays: "Custom days",
+  skipWeekends: "Skip weekends when landing on the due date",
+  rollForward: "Roll forward to the next business day",
+  holidaysLabel: "Holidays (optional, one YYYY-MM-DD per line)",
+  resultAria: "Result",
+  dueDate: "Due date",
+  rawDueDate: "Raw due date",
+  calendarDays: "Calendar days",
+  rolledLabel: "Rolled?",
+  yes: "Yes",
+  no: "No",
+  lead: "Net {terms} from {invoice} — payment is due {due}{rolled}.",
+  rolledNote: " (rolled to the next business day)",
+  daysValue: "{n} days",
+});
 ---
 
 <ToolLayout
@@ -29,26 +58,27 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["business-days-calculator", "add-days", "date-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div>
-        <label for="dd-invoice" class="field-label">Invoice date</label>
+        <label for="dd-invoice" class="field-label">{ui.invoiceDate}</label>
         <input id="dd-invoice" type="date" class="input" />
       </div>
       <div>
-        <label for="dd-terms" class="field-label">Payment terms</label>
+        <label for="dd-terms" class="field-label">{ui.paymentTerms}</label>
         <select id="dd-terms" class="input">
-          <option value="10">Net 10</option>
-          <option value="15">Net 15</option>
-          <option value="30" selected>Net 30</option>
-          <option value="45">Net 45</option>
-          <option value="60">Net 60</option>
-          <option value="90">Net 90</option>
-          <option value="custom">Custom…</option>
+          <option value="10">{ui.net10}</option>
+          <option value="15">{ui.net15}</option>
+          <option value="30" selected>{ui.net30}</option>
+          <option value="45">{ui.net45}</option>
+          <option value="60">{ui.net60}</option>
+          <option value="90">{ui.net90}</option>
+          <option value="custom">{ui.customOption}</option>
         </select>
       </div>
       <div id="dd-custom-wrap" class="hidden">
-        <label for="dd-custom" class="field-label">Custom days</label>
+        <label for="dd-custom" class="field-label">{ui.customDays}</label>
         <input id="dd-custom" type="number" class="input tabular-nums" min="1" max="365" value="45" />
       </div>
     </div>
@@ -56,36 +86,36 @@ import ToolLayout from "@/components/ToolLayout.astro";
     <div class="mt-4 grid gap-4 sm:grid-cols-2">
       <label class="flex cursor-pointer items-center gap-2 text-sm text-ink">
         <input id="dd-weekends" type="checkbox" class="size-4 accent-[var(--color-accent)]" checked />
-        Skip weekends when landing on the due date
+        {ui.skipWeekends}
       </label>
       <label class="flex cursor-pointer items-center gap-2 text-sm text-ink">
         <input id="dd-roll" type="checkbox" class="size-4 accent-[var(--color-accent)]" checked />
-        Roll forward to the next business day
+        {ui.rollForward}
       </label>
     </div>
 
     <div class="mt-4">
-      <label for="dd-holidays" class="field-label">Holidays (optional, one YYYY-MM-DD per line)</label>
+      <label for="dd-holidays" class="field-label">{ui.holidaysLabel}</label>
       <textarea id="dd-holidays" class="input min-h-24 font-mono text-xs" placeholder="2026-12-25&#10;2027-01-01"></textarea>
     </div>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div class="result-box">
-      <p class="result-label">Due date</p>
+      <p class="result-label">{ui.dueDate}</p>
       <p id="dd-out" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl">--</p>
       <p id="dd-lead" class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-secondary"></p>
       <div class="mt-4 grid gap-3 sm:grid-cols-3">
         <div class="result-stat">
-          <p class="result-label">Raw due date</p>
+          <p class="result-label">{ui.rawDueDate}</p>
           <p id="dd-raw" class="mt-1 text-sm font-medium text-ink tabular-nums"></p>
         </div>
         <div class="result-stat">
-          <p class="result-label">Calendar days</p>
+          <p class="result-label">{ui.calendarDays}</p>
           <p id="dd-days" class="mt-1 text-sm font-medium text-ink tabular-nums"></p>
         </div>
         <div class="result-stat">
-          <p class="result-label">Rolled?</p>
+          <p class="result-label">{ui.rolledLabel}</p>
           <p id="dd-rolled" class="mt-1 text-sm font-medium text-ink tabular-nums"></p>
         </div>
       </div>
@@ -96,8 +126,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
 <script>
   import { computeDueDate, type DueDateOptions } from "../lib/due-date";
   import { formatCivilDate, parseISODate } from "../lib/date-math";
-  import { byId, localISODate, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const invoiceInput = byId<HTMLInputElement>("dd-invoice");
   const termsSelect = byId<HTMLSelectElement>("dd-terms");
   const customWrap = byId("dd-custom-wrap");
@@ -134,11 +165,16 @@ import ToolLayout from "@/components/ToolLayout.astro";
     setText(byId("dd-out"), fmt(result.effective));
     setText(
       byId("dd-lead"),
-      `Net ${terms} from ${fmt(invoice)} — payment is due ${fmt(result.effective)}${result.rolled ? " (rolled to the next business day)" : ""}.`,
+      fmt(ui.lead, {
+        terms,
+        invoice: fmt(invoice),
+        due: fmt(result.effective),
+        rolled: result.rolled ? ui.rolledNote : "",
+      }),
     );
     setText(byId("dd-raw"), fmt(result.due));
-    setText(byId("dd-days"), `${result.calendarDays} days`);
-    setText(byId("dd-rolled"), result.rolled ? "Yes" : "No");
+    setText(byId("dd-days"), fmt(ui.daysValue, { n: result.calendarDays }));
+    setText(byId("dd-rolled"), result.rolled ? ui.yes : ui.no);
   }
 
   termsSelect?.addEventListener("change", () => {

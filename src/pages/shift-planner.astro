@@ -13,33 +13,68 @@ import { useToolUi } from "@/i18n/content";
 
 const locale = localeFromPath(Astro.url.pathname);
 const ui = useToolUi(locale, "shift-planner", {
-  blockName: "Shift planner",
-  from: "From",
-  to: "To",
-  startDate: "Start date",
-  weekday: "Weekday",
-  nth: "Nth",
-  month: "Month",
-  find: "Find",
-  list: "List",
-  resultLabel: "Result",
-  occurrences: "Occurrences",
-  noOccurrences: "No occurrences",
-  error: "Error",
+  startDateLabel: "Start date",
+  weeksLabel: "Weeks to generate",
+  weekOne: "1 week",
+  weekTwo: "2 weeks",
+  weekFour: "4 weeks",
+  patternLabel: "Rotation pattern",
+  pattern4on3: "4 on · 3 off",
+  pattern5on2: "5 on · 2 off",
+  patternPanama: "Panama (2-2-3)",
+  patternDupanto: "Dupanto",
+  patternCustom: "Custom pattern",
+  dayMon: "Mon",
+  dayTue: "Tue",
+  dayWed: "Wed",
+  dayThu: "Thu",
+  dayFri: "Fri",
+  daySat: "Sat",
+  daySun: "Sun",
+  shiftMorning: "Morning",
+  shiftEvening: "Evening",
+  shiftNight: "Night",
+  shiftOff: "Off",
+  shiftMorningShort: "Mor",
+  shiftEveningShort: "Eve",
+  shiftNightShort: "Nig",
+  shiftTypeAria: "{day} shift type",
+  offsetDays: "Offset (days)",
   generate: "Generate",
-  clear: "Clear",
-  hours: "Hours",
+  teamRoster: "Team roster",
+  exportCsv: "Export CSV",
+  printView: "Print view",
+  employee: "Employee",
+  pickStartDate: "Pick a start date first",
+  generateFirst: "Generate a roster first",
+  rosterExported: "Roster exported as CSV",
 });
 
 const rotationOptions = Object.entries(SHIFT_TYPES).map(([key]) => key);
+const shiftLabelKeys: Record<string, string> = {
+  morning: "shiftMorning",
+  evening: "shiftEvening",
+  night: "shiftNight",
+  off: "shiftOff",
+};
+const shiftLabel = (key: string): string => ui[shiftLabelKeys[key]] ?? SHIFT_TYPES[key as ShiftType]?.label ?? key;
 
 const patternOptions = [
-  { label: "4 on · 3 off", value: "4-on-3-off" },
-  { label: "5 on · 2 off", value: "5-on-2-off" },
-  { label: "Panama (2-2-3)", value: "panama" },
-  { label: "Dupanto", value: "dupanto" },
-  { label: "Custom pattern", value: "custom" },
+  { label: ui.pattern4on3, value: "4-on-3-off" },
+  { label: ui.pattern5on2, value: "5-on-2-off" },
+  { label: ui.patternPanama, value: "panama" },
+  { label: ui.patternDupanto, value: "dupanto" },
+  { label: ui.patternCustom, value: "custom" },
 ];
+const customDays = [
+  { attr: "sun", label: ui.daySun },
+  { attr: "mon", label: ui.dayMon },
+  { attr: "tue", label: ui.dayTue },
+  { attr: "wed", label: ui.dayWed },
+  { attr: "thu", label: ui.dayThu },
+  { attr: "fri", label: ui.dayFri },
+  { attr: "sat", label: ui.daySat },
+].map((d) => ({ ...d, aria: ui.shiftTypeAria.replace("{day}", d.label) }));
 
 ---
 
@@ -78,19 +113,19 @@ const patternOptions = [
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div>
-        <label for="sp-start" class="field-label">{ui.from}</label>
+        <label for="sp-start" class="field-label">{ui.startDateLabel}</label>
         <input id="sp-start" type="date" class="input" />
       </div>
       <div>
-        <label for="sp-weeks" class="field-label">Weeks to generate</label>
+        <label for="sp-weeks" class="field-label">{ui.weeksLabel}</label>
         <select id="sp-weeks" class="input">
-          <option value="1">1 week</option>
-          <option value="2" selected>2 weeks</option>
-          <option value="4">4 weeks</option>
+          <option value="1">{ui.weekOne}</option>
+          <option value="2" selected>{ui.weekTwo}</option>
+          <option value="4">{ui.weekFour}</option>
         </select>
       </div>
       <div>
-        <label for="sp-pattern" class="field-label">Rotation pattern</label>
+        <label for="sp-pattern" class="field-label">{ui.patternLabel}</label>
         <select id="sp-pattern" class="input">
           {patternOptions.map((opt) => (
             <option value={opt.value}>{opt.label}</option>
@@ -100,12 +135,12 @@ const patternOptions = [
     </div>
 
     <div id="sp-custom-pattern" class="mt-4 grid gap-2 sm:grid-cols-7 border-t border-line pt-4 hidden">
-      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+      {customDays.map((day) => (
         <div class="flex flex-col items-center gap-1">
-          <label class="text-xs font-medium text-ink-muted">{day}</label>
-          <select class="input w-full text-xs" aria-label={`${day} shift type`}>
-            {Object.entries(SHIFT_TYPES).map(([key, info]) => (
-              <option value={key}>{info.label}</option>
+          <label class="text-xs font-medium text-ink-muted">{day.label}</label>
+          <select class="input w-full text-xs" aria-label={day.aria}>
+            {Object.entries(SHIFT_TYPES).map(([key]) => (
+              <option value={key}>{shiftLabel(key)}</option>
             ))}
           </select>
         </div>
@@ -119,11 +154,11 @@ const patternOptions = [
           <select id={`sp-emp-${emp.id}`} class="input w-full text-xs">
             {rotationOptions.map((rot) => (
               <option value={rot} selected={rot === rotationOptions[(emp.id === "emp-2" ? 2 : emp.id === "emp-3" ? 4 : 0) % rotationOptions.length]}>
-                {SHIFT_TYPES[rot as ShiftType].label}
+                {shiftLabel(rot)}
               </option>
             ))}
           </select>
-          <label for={`sp-offset-${emp.id}`} class="text-[10px] text-ink-muted">Offset (days)</label>
+          <label for={`sp-offset-${emp.id}`} class="text-[10px] text-ink-muted">{ui.offsetDays}</label>
           <input
             id={`sp-offset-${emp.id}`}
             type="number"
@@ -138,16 +173,16 @@ const patternOptions = [
 
     <div class="mt-4 flex items-center gap-2">
       <button type="button" id="sp-generate" class="btn-primary">{ui.generate}</button>
-      <button type="button" id="sp-reset" class="btn-ghost">Reset</button>
+      <button type="button" id="sp-reset" class="btn-ghost">{ui.reset}</button>
     </div>
   </div>
 
   <section id="sp-output" class="mt-6" hidden>
     <div class="flex items-center justify-between gap-4 mb-4">
-      <h2 class="text-lg font-semibold tracking-[-0.01em] text-ink">Team roster</h2>
+      <h2 class="text-lg font-semibold tracking-[-0.01em] text-ink">{ui.teamRoster}</h2>
       <div class="flex items-center gap-2">
-        <button type="button" id="sp-csv" class="btn-ghost text-xs">Export CSV</button>
-        <button type="button" id="sp-print" class="btn-ghost text-xs">Print view</button>
+        <button type="button" id="sp-csv" class="btn-ghost text-xs">{ui.exportCsv}</button>
+        <button type="button" id="sp-print" class="btn-ghost text-xs">{ui.printView}</button>
       </div>
     </div>
 
@@ -156,7 +191,7 @@ const patternOptions = [
         <thead>
           <tr class="border-b border-line">
             <th class="px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted sticky left-0 bg-surface z-10">
-              Employee
+              {ui.employee}
             </th>
             {/* Days populated by JS */}
           </tr>
@@ -171,8 +206,29 @@ const patternOptions = [
 
 <script>
   import { generateShifts, groupByDate, SHIFT_TYPES, DEFAULT_EMPLOYEES, type ShiftType } from "../lib/shift-planner";
-  import { showToast } from "../lib/tool-ui";
+  import { getToolUi, showToast } from "../lib/tool-ui";
   import { downloadCsv, type CsvRow } from "../lib/export";
+
+  const ui = getToolUi();
+  const DAY_KEYS = ["daySun", "dayMon", "dayTue", "dayWed", "dayThu", "dayFri", "daySat"];
+  const SHIFT_KEYS: Record<ShiftType, string> = {
+    morning: "shiftMorning",
+    evening: "shiftEvening",
+    night: "shiftNight",
+    off: "shiftOff",
+  };
+  const SHIFT_SHORT_KEYS: Record<ShiftType, string> = {
+    morning: "shiftMorningShort",
+    evening: "shiftEveningShort",
+    night: "shiftNightShort",
+    off: "shiftOff",
+  };
+  function shiftLabel(shift: ShiftType): string {
+    return ui[SHIFT_KEYS[shift]] ?? SHIFT_TYPES[shift]?.label ?? shift;
+  }
+  function shiftShort(shift: ShiftType): string {
+    return shift === "off" ? "−" : (ui[SHIFT_SHORT_KEYS[shift]] ?? SHIFT_TYPES[shift]?.label.slice(0, 3) ?? shift);
+  }
 
   const startInput = document.getElementById("sp-start") as HTMLInputElement | null;
   const weeksSelect = document.getElementById("sp-weeks") as HTMLSelectElement | null;
@@ -183,8 +239,6 @@ const patternOptions = [
   const output = document.getElementById("sp-output") as HTMLElement | null;
   const tableBody = document.getElementById("sp-table-body") as HTMLElement | null;
   const summaryDiv = document.getElementById("sp-summary") as HTMLElement | null;
-
-  const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
   function getEmployeeOffsets(): Record<string, number> {
     const offsets: Record<string, number> = {};
@@ -212,7 +266,7 @@ const patternOptions = [
 
     const start = startInput.value;
     if (!start) {
-      showToast("Pick a start date first");
+      showToast(ui.pickStartDate);
       startInput.focus();
       return;
     }
@@ -250,14 +304,14 @@ const patternOptions = [
     const headRow = document.createElement("tr");
     const empTh = document.createElement("th");
     empTh.className = "px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted sticky left-0 bg-surface z-10";
-    empTh.textContent = "Employee";
+    empTh.textContent = ui.employee;
     headRow.append(empTh);
 
     for (let day = 0; day < days; day += 1) {
       const date = addDays(startDate, day);
       const th = document.createElement("th");
       th.className = "px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted border-t border-line/50";
-      th.textContent = `${dayLabels[date.getDay()]}\n${date.getDate()}`;
+      th.textContent = `${ui[DAY_KEYS[date.getDay()]] ?? ""}\n${date.getDate()}`;
       th.style.whiteSpace = "nowrap";
       headRow.append(th);
     }
@@ -288,8 +342,8 @@ const patternOptions = [
         td.style.backgroundColor = shift === "off" ? "#f3f4f6" : "transparent";
         td.style.color = shift === "off" ? "#9ca3af" : info.color;
         td.style.fontWeight = "600";
-        td.textContent = shift === "off" ? "−" : info.label.slice(0, 3);
-        td.title = `${info.label} · ${info.start}:00–${info.end === 6 ? "06+1" : info.end}:00`;
+        td.textContent = shift === "off" ? "−" : shiftShort(shift);
+        td.title = `${shiftLabel(shift)} · ${info.start}:00–${info.end === 6 ? "06+1" : info.end}:00`;
         row.append(td);
       }
 
@@ -310,13 +364,14 @@ const patternOptions = [
 
       const card = document.createElement("div");
       card.className = "rounded-control border border-line bg-surface p-3";
+      const escTitle = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       card.innerHTML = `
         <div class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted mb-1">${emp.name}</div>
         <div class="flex gap-1 text-xs">
-          <span class="px-1.5 py-0.5 rounded bg-accent-soft text-accent-strong" title="Morning">${counts.morning}</span>
-          <span class="px-1.5 py-0.5 rounded bg-[#f3e8ff] text-purple-700" title="Evening">${counts.evening}</span>
-          <span class="px-1.5 py-0.5 rounded bg-[#0b0d12] text-canvas" title="Night">${counts.night}</span>
-          <span class="px-1.5 py-0.5 rounded bg-[#e5e7eb] text-ink-muted" title="Off">${counts.off}</span>
+          <span class="px-1.5 py-0.5 rounded bg-accent-soft text-accent-strong" title="${escTitle(shiftLabel("morning"))}">${counts.morning}</span>
+          <span class="px-1.5 py-0.5 rounded bg-[#f3e8ff] text-purple-700" title="${escTitle(shiftLabel("evening"))}">${counts.evening}</span>
+          <span class="px-1.5 py-0.5 rounded bg-[#0b0d12] text-canvas" title="${escTitle(shiftLabel("night"))}">${counts.night}</span>
+          <span class="px-1.5 py-0.5 rounded bg-[#e5e7eb] text-ink-muted" title="${escTitle(shiftLabel("off"))}">${counts.off}</span>
         </div>
       `;
       summaryDiv.append(card);
@@ -343,12 +398,12 @@ const patternOptions = [
   const csvBtn = document.getElementById("sp-csv") as HTMLButtonElement | null;
   csvBtn?.addEventListener("click", () => {
     if (!lastRoster) {
-      showToast("Generate a roster first");
+      showToast(ui.generateFirst);
       return;
     }
     const { startDate, days, assignments } = lastRoster;
     const byDate = groupByDate(assignments);
-    const header: CsvRow = ["Employee", ...Array.from({ length: days }, (_, i) => {
+    const header: CsvRow = [ui.employee, ...Array.from({ length: days }, (_, i) => {
       const date = addDays(startDate, i);
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     })];
@@ -358,19 +413,19 @@ const patternOptions = [
         const date = addDays(startDate, day);
         const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
         const found = (byDate[dateStr] ?? []).find((a) => a.employeeId === emp.id);
-        cells.push(found ? SHIFT_TYPES[found.shift].label : "Off");
+        cells.push(found ? shiftLabel(found.shift) : shiftLabel("off"));
       }
       return cells;
     });
     const startIso = startDate.toISOString().slice(0, 10);
     downloadCsv(`shift-roster-${startIso}.csv`, [header, ...rows]);
-    showToast("Roster exported as CSV", "success");
+    showToast(ui.rosterExported, "success");
   });
 
   const printBtn = document.getElementById("sp-print") as HTMLButtonElement | null;
   printBtn?.addEventListener("click", () => {
     if (!lastRoster) {
-      showToast("Generate a roster first");
+      showToast(ui.generateFirst);
       return;
     }
     window.print();

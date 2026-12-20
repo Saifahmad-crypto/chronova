@@ -1,5 +1,45 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "date-reminder", {
+  reminderLabel: "Reminder",
+  titlePlaceholder: "e.g. Renew passport",
+  dateLabel: "Date",
+  timeOptional: "Time (optional)",
+  addReminder: "Add reminder",
+  enableNotifications: "Enable browser notifications",
+  notifyStatusInitial: "Optional — get a local notification when a reminder is due while this page is open.",
+  savedRemindersAria: "Saved reminders",
+  noRemindersTitle: "No reminders yet",
+  noRemindersText: "Add a reminder above and we'll track it for you.",
+  notifyUnsupported: "This browser doesn't support notifications — in-page alerts still appear.",
+  notifyGranted: "Notifications are on for this browser. Reminders due while this page is open will alert you.",
+  notifyDenied: "Notifications are blocked in your browser settings — in-page alerts still appear.",
+  notificationTitle: "Reminder: {title}",
+  notificationBody: "Your Chronova reminder is due now.",
+  dueToast: "Reminder due: {title}",
+  dueAnnounce: "{title} is due. {body}",
+  enabledToast: "Browser notifications enabled",
+  notAllowedToast: "Notifications not allowed — in-page alerts still work",
+  overdue: "Overdue",
+  dayOverdueOne: "{n} day overdue",
+  dayOverdueMany: "{n} days overdue",
+  today: "Today",
+  inDaysOne: "in {n} day",
+  inDaysMany: "in {n} days",
+  icsTitle: "Add this reminder to your calendar",
+  icsAria: "Download calendar file for {title}",
+  icsDesc: "Reminder saved from Chronova.",
+  icsAllDayDesc: "All-day reminder saved from Chronova.",
+  icsDownloaded: "Calendar reminder downloaded",
+  deleteBtn: "Delete",
+  errTitle: "Enter a reminder title.",
+  errDate: "Pick a valid date for the reminder.",
+  addedAnnounce: "Reminder added: {title}",
+});
 ---
 
 <ToolLayout
@@ -30,34 +70,35 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["event-countdown", "time-until", "days-between-dates"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
       <div>
-        <label for="dr-title" class="field-label">Reminder</label>
-        <input id="dr-title" type="text" class="input" placeholder="e.g. Renew passport" maxlength="100" />
+        <label for="dr-title" class="field-label">{ui.reminderLabel}</label>
+        <input id="dr-title" type="text" class="input" placeholder={ui.titlePlaceholder} maxlength="100" />
       </div>
       <div>
-        <label for="dr-date" class="field-label">Date</label>
+        <label for="dr-date" class="field-label">{ui.dateLabel}</label>
         <input id="dr-date" type="date" class="input" min="0001-01-01" max="9999-12-31" />
       </div>
       <div>
-        <label for="dr-time" class="field-label">Time (optional)</label>
+        <label for="dr-time" class="field-label">{ui.timeOptional}</label>
         <input id="dr-time" type="time" class="input" />
       </div>
-      <button type="button" id="dr-add" class="btn-primary">Add reminder</button>
+      <button type="button" id="dr-add" class="btn-primary">{ui.addReminder}</button>
     </div>
     <p id="dr-error" class="field-error" role="alert" hidden></p>
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
       <button type="button" id="dr-notify" class="btn-secondary px-3 py-1.5 text-xs">
-        Enable browser notifications
+        {ui.enableNotifications}
       </button>
       <span id="dr-notify-status" class="text-xs text-ink-muted">
-        Optional — get a local notification when a reminder is due while this page is open.
+        {ui.notifyStatusInitial}
       </span>
     </div>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Saved reminders">
+  <section class="mt-5" aria-live="polite" aria-label={ui.savedRemindersAria}>
     <div id="dr-list" class="grid gap-3"></div>
     <div id="dr-empty" class="empty-state">
       <div class="w-16 h-16 rounded-full bg-surface/50 flex items-center justify-center mb-4 border border-line/50">
@@ -66,12 +107,12 @@ import ToolLayout from "@/components/ToolLayout.astro";
           <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </div>
-      <h3 class="text-lg font-semibold tracking-[-0.01em] text-ink">No reminders yet</h3>
+      <h3 class="text-lg font-semibold tracking-[-0.01em] text-ink">{ui.noRemindersTitle}</h3>
       <p class="text-sm leading-relaxed text-ink-secondary max-w-xs sm:max-w-md">
-        Add a reminder above and we'll track it for you.
+        {ui.noRemindersText}
       </p>
       <a href="#dr-add" class="mt-2 sm:mt-0 btn-accent ripple focus-ring">
-        Add reminder
+        {ui.addReminder}
       </a>
     </div>
   </section>
@@ -83,6 +124,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
     announce,
     byId,
     el,
+    fmt,
+    getToolUi,
     localISODate,
     notificationPermission,
     notificationsSupported,
@@ -92,6 +135,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
   } from "../lib/tool-ui";
   import { downloadIcs, slugifyFilename } from "../lib/ics";
 
+  const ui = getToolUi();
   type Reminder = { id: string; title: string; date: string; time: string };
   const KEY = "chronova-reminders";
   const NOTIFIED_KEY = "chronova-reminders-notified";
@@ -139,18 +183,18 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const permission = notificationPermission();
     if (permission === "unsupported") {
       notifyBtn.hidden = true;
-      notifyStatus.textContent = "This browser doesn't support notifications — in-page alerts still appear.";
+      notifyStatus.textContent = ui.notifyUnsupported;
       return;
     }
     if (permission === "granted") {
       notifyBtn.hidden = true;
-      notifyStatus.textContent = "Notifications are on for this browser. Reminders due while this page is open will alert you.";
+      notifyStatus.textContent = ui.notifyGranted;
     } else if (permission === "denied") {
       notifyBtn.hidden = true;
-      notifyStatus.textContent = "Notifications are blocked in your browser settings — in-page alerts still appear.";
+      notifyStatus.textContent = ui.notifyDenied;
     } else {
       notifyBtn.hidden = false;
-      notifyStatus.textContent = "Optional — get a local notification when a reminder is due while this page is open.";
+      notifyStatus.textContent = ui.notifyStatusInitial;
     }
   }
 
@@ -164,9 +208,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
       const key = `${reminder.id}@${target}`;
       if (notified.includes(key)) continue;
       const body = `${reminder.time ? `${reminder.date} ${reminder.time}` : reminder.date} — ${reminder.title}`;
-      notifyUser(`Reminder: ${reminder.title}`, "Your Chronova reminder is due now.");
-      showToast(`Reminder due: ${reminder.title}`, "success");
-      announce(`${reminder.title} is due. ${body}`);
+      notifyUser(fmt(ui.notificationTitle, { title: reminder.title }), ui.notificationBody);
+      showToast(fmt(ui.dueToast, { title: reminder.title }), "success");
+      announce(fmt(ui.dueAnnounce, { title: reminder.title, body }));
       notified.push(key);
       changed = true;
     }
@@ -176,7 +220,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
   notifyBtn?.addEventListener("click", async () => {
     const granted = await requestNotifications();
     syncNotifyUi();
-    showToast(granted ? "Browser notifications enabled" : "Notifications not allowed — in-page alerts still work");
+    showToast(granted ? ui.enabledToast : ui.notAllowedToast);
     if (granted) checkDue();
   });
 
@@ -232,19 +276,20 @@ import ToolLayout from "@/components/ToolLayout.astro";
           const [h, m] = reminder.time.split(":").map(Number);
           const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0).getTime();
           if (target < now.getTime()) {
-            badgeText = "Overdue";
+            badgeText = ui.overdue;
             badgeClass = "badge border-red-400 bg-red-50 text-red-700 dark:border-red-500/50 dark:bg-red-950/40 dark:text-red-300";
           }
         }
         if (!badgeText) {
           if (days < 0) {
-            badgeText = `${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"} overdue`;
+            const overdueDays = Math.abs(days);
+            badgeText = fmt(overdueDays === 1 ? ui.dayOverdueOne : ui.dayOverdueMany, { n: overdueDays });
             badgeClass = "badge border-red-400 bg-red-50 text-red-700 dark:border-red-500/50 dark:bg-red-950/40 dark:text-red-300";
           } else if (days === 0) {
-            badgeText = "Today";
+            badgeText = ui.today;
             badgeClass = "badge-accent";
           } else {
-            badgeText = `in ${days} day${days === 1 ? "" : "s"}`;
+            badgeText = fmt(days === 1 ? ui.inDaysOne : ui.inDaysMany, { n: days });
             badgeClass = "badge-accent";
           }
         }
@@ -254,8 +299,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
       right.append(el("span", badgeClass, badgeText));
       const icsBtn = el("button", "btn-ghost px-2 py-1 text-xs", ".ics");
       icsBtn.type = "button";
-      icsBtn.title = "Add this reminder to your calendar";
-      icsBtn.setAttribute("aria-label", `Download calendar file for ${reminder.title}`);
+      icsBtn.title = ui.icsTitle;
+      icsBtn.setAttribute("aria-label", fmt(ui.icsAria, { title: reminder.title }));
       icsBtn.addEventListener("click", () => {
         if (!parseISODate(reminder.date)) return;
         if (reminder.time) {
@@ -265,27 +310,27 @@ import ToolLayout from "@/components/ToolLayout.astro";
           const content = downloadIcs(`${slugifyFilename(reminder.title, "chronova-reminder")}.ics`, [
             {
               title: reminder.title,
-              description: "Reminder saved from Chronova.",
+              description: ui.icsDesc,
               start,
               end: new Date(start.getTime() + 30 * 60 * 1000),
               alarmMinutesBefore: 15,
             },
           ]);
-          if (content) showToast("Calendar reminder downloaded", "success");
+          if (content) showToast(ui.icsDownloaded, "success");
         } else {
           const content = downloadIcs(`${slugifyFilename(reminder.title, "chronova-reminder")}.ics`, [
             {
               title: reminder.title,
-              description: "All-day reminder saved from Chronova.",
+              description: ui.icsAllDayDesc,
               start: new Date(),
               end: new Date(),
               allDayDate: reminder.date,
             },
           ]);
-          if (content) showToast("Calendar reminder downloaded", "success");
+          if (content) showToast(ui.icsDownloaded, "success");
         }
       });
-      const remove = el("button", "btn-ghost px-2 py-1 text-xs", "Delete");
+      const remove = el("button", "btn-ghost px-2 py-1 text-xs", ui.deleteBtn);
       right.append(remove);
       right.append(icsBtn);
       remove.addEventListener("click", () => {
@@ -303,12 +348,12 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (!titleInput || !dateInput) return;
     const title = titleInput.value.trim();
     if (!title) {
-      setError("Enter a reminder title.");
+      setError(ui.errTitle);
       titleInput.focus();
       return;
     }
     if (!parseISODate(dateInput.value)) {
-      setError("Pick a valid date for the reminder.");
+      setError(ui.errDate);
       dateInput.focus();
       return;
     }
@@ -323,7 +368,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (timeInput) timeInput.value = "";
     render();
     checkDue();
-    announce(`Reminder added: ${title}`);
+    announce(fmt(ui.addedAnnounce, { title }));
   });
 
   if (dateInput && !dateInput.value) dateInput.value = localISODate();

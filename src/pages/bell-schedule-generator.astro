@@ -1,5 +1,31 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "bell-schedule-generator", {
+  firstBell: "First bell",
+  periodsLabel: "Periods",
+  periodLength: "Period length (min)",
+  breakAfter: "Break after each (min)",
+  lunchAfterPeriod: "Lunch after period",
+  noLunch: "No lunch",
+  afterPeriod2: "After period 2",
+  afterPeriod3: "After period 3",
+  afterPeriod4: "After period 4",
+  lunchLength: "Lunch length (min)",
+  printView: "Print view",
+  generatedSchedule: "Generated schedule",
+  timeHeader: "Time",
+  itemHeader: "Item",
+  durationHeader: "Duration",
+  periodName: "Period {n}",
+  lunchName: "Lunch",
+  breakName: "Break",
+  minutesShort: "{n} min",
+  summary: "{periods} periods · {hours}h {mins}m teaching · {breaks} min breaks · day ends {end}.",
+});
 ---
 
 <ToolLayout
@@ -29,51 +55,52 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["shift-planner", "daily-planner", "timesheet-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <div>
-        <label for="bs-start" class="field-label">First bell</label>
+        <label for="bs-start" class="field-label">{ui.firstBell}</label>
         <input id="bs-start" type="time" class="input" value="08:00" />
       </div>
       <div>
-        <label for="bs-periods" class="field-label">Periods</label>
+        <label for="bs-periods" class="field-label">{ui.periodsLabel}</label>
         <input id="bs-periods" type="number" class="input tabular-nums" min="1" max="10" value="6" />
       </div>
       <div>
-        <label for="bs-length" class="field-label">Period length (min)</label>
+        <label for="bs-length" class="field-label">{ui.periodLength}</label>
         <input id="bs-length" type="number" class="input tabular-nums" min="10" max="180" value="45" />
       </div>
       <div>
-        <label for="bs-break" class="field-label">Break after each (min)</label>
+        <label for="bs-break" class="field-label">{ui.breakAfter}</label>
         <input id="bs-break" type="number" class="input tabular-nums" min="0" max="60" value="10" />
       </div>
       <div>
-        <label for="bs-lunch-after" class="field-label">Lunch after period</label>
+        <label for="bs-lunch-after" class="field-label">{ui.lunchAfterPeriod}</label>
         <select id="bs-lunch-after" class="input">
-          <option value="0">No lunch</option>
-          <option value="2">After period 2</option>
-          <option value="3" selected>After period 3</option>
-          <option value="4">After period 4</option>
+          <option value="0">{ui.noLunch}</option>
+          <option value="2">{ui.afterPeriod2}</option>
+          <option value="3" selected>{ui.afterPeriod3}</option>
+          <option value="4">{ui.afterPeriod4}</option>
         </select>
       </div>
       <div>
-        <label for="bs-lunch-length" class="field-label">Lunch length (min)</label>
+        <label for="bs-lunch-length" class="field-label">{ui.lunchLength}</label>
         <input id="bs-lunch-length" type="number" class="input tabular-nums" min="10" max="120" value="40" />
       </div>
       <div class="sm:col-span-2 flex items-end gap-2">
-        <button type="button" id="bs-print" class="btn-secondary flex-1">Print view</button>
+        <button type="button" id="bs-print" class="btn-secondary flex-1">{ui.printView}</button>
       </div>
     </div>
   </div>
 
-  <section class="mt-5" aria-label="Generated schedule">
+  <section class="mt-5" aria-label={ui.generatedSchedule}>
     <div class="overflow-x-auto rounded-card border border-line bg-surface">
       <table class="w-full border-collapse text-sm text-left">
         <thead>
           <tr class="border-b border-line">
-            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Time</th>
-            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Item</th>
-            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">Duration</th>
+            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">{ui.timeHeader}</th>
+            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">{ui.itemHeader}</th>
+            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">{ui.durationHeader}</th>
           </tr>
         </thead>
         <tbody id="bs-body" class="divide-y divide-line/50"></tbody>
@@ -85,8 +112,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
 <script>
   import { bellSummary, buildBellSchedule, clockLabel, type BellPeriod } from "../lib/bell-schedule";
-  import { byId, qs, setText } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, qs, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const startInput = byId<HTMLInputElement>("bs-start");
   const periodsInput = byId<HTMLInputElement>("bs-periods");
   const lengthInput = byId<HTMLInputElement>("bs-length");
@@ -129,11 +157,16 @@ import ToolLayout from "@/components/ToolLayout.astro";
 
       const name = document.createElement("td");
       name.className = `px-4 py-3 ${item.kind === "period" ? "font-medium text-ink" : "text-ink-muted"}`;
-      name.textContent = item.name;
+      if (item.kind === "period") {
+        const match = /^Period (\d+)$/.exec(item.name);
+        name.textContent = match ? fmt(ui.periodName, { n: match[1] }) : item.name;
+      } else {
+        name.textContent = item.kind === "lunch" ? ui.lunchName : ui.breakName;
+      }
 
       const duration = document.createElement("td");
       duration.className = "px-4 py-3 text-ink-secondary tabular-nums";
-      duration.textContent = `${item.endMin - item.startMin} min`;
+      duration.textContent = fmt(ui.minutesShort, { n: item.endMin - item.startMin });
 
       row.append(time, name, duration);
       body.append(row);
@@ -142,8 +175,13 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const summary = bellSummary(schedule);
     setText(
       byId("bs-summary"),
-      `${periods} periods · ${Math.floor(summary.teachingMinutes / 60)}h ${summary.teachingMinutes % 60}m teaching · ` +
-        `${summary.breakMinutes} min breaks · day ends ${clockLabel(summary.dayEndMin)}.`,
+      fmt(ui.summary, {
+        periods,
+        hours: Math.floor(summary.teachingMinutes / 60),
+        mins: summary.teachingMinutes % 60,
+        breaks: summary.breakMinutes,
+        end: clockLabel(summary.dayEndMin),
+      }),
     );
   }
 

@@ -1,6 +1,39 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "meeting-cost-calculator", {
+  attendees: "Attendees",
+  durationHours: "Duration (hours)",
+  durationMinutes: "Duration (minutes)",
+  avgHourlyCost: "Avg hourly cost / person (USD)",
+  privacyNote: "Nothing you type is saved or sent anywhere.",
+  resultAria: "Meeting cost result",
+  meetingCost: "Meeting cost",
+  emptyInitial: "Enter the number of attendees and the meeting length to see its cost.",
+  thisMeetingCosts: "This meeting costs",
+  copySummary: "Copy summary",
+  personHours: "Person-hours",
+  costPerMinute: "Cost per minute",
+  meetingLength: "Meeting length",
+  yearlyLabel: "If repeated weekly for a year",
+  emptyPeople: "Enter a whole number of attendees between 1 and 500.",
+  errPeople: "Attendees must be a whole number from 1 to 500.",
+  emptyLength: "Enter a valid meeting length (minutes 0–59).",
+  errLength: "Duration must use whole minutes from 0 to 59.",
+  emptyRate: "Enter an average hourly cost per attendee (it can be 0).",
+  errRate: "Hourly cost must be zero or a positive number.",
+  emptyZero: "Enter a meeting length greater than zero.",
+  errZero: "Meeting length must be greater than zero.",
+  noteOne: "{people} attendee × {duration} at {rate}/hour each.",
+  noteMany: "{people} attendees × {duration} at {rate}/hour each.",
+  hoursValue: "{n} hours",
+  minutesShort: "{n} min",
+  summary: "Meeting: {people} attendees for {duration} at {rate}/hour each = {total} ({personHours} person-hours, {perMinute} per minute; {yearly} if weekly for a year).",
+});
 ---
 
 <ToolLayout
@@ -37,67 +70,68 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["meeting-planner", "timesheet-calculator", "time-duration-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <div>
-        <label for="mc-people" class="field-label">Attendees</label>
+        <label for="mc-people" class="field-label">{ui.attendees}</label>
         <input id="mc-people" type="number" class="input tabular-nums" min="1" max="500" step="1" inputmode="numeric" value="5" />
       </div>
       <div>
-        <label for="mc-hours" class="field-label">Duration (hours)</label>
+        <label for="mc-hours" class="field-label">{ui.durationHours}</label>
         <input id="mc-hours" type="number" class="input tabular-nums" min="0" max="24" step="0.25" inputmode="decimal" value="1" />
       </div>
       <div>
-        <label for="mc-minutes" class="field-label">Duration (minutes)</label>
+        <label for="mc-minutes" class="field-label">{ui.durationMinutes}</label>
         <input id="mc-minutes" type="number" class="input tabular-nums" min="0" max="59" step="1" inputmode="numeric" value="0" />
       </div>
       <div>
-        <label for="mc-rate" class="field-label">Avg hourly cost / person (USD)</label>
+        <label for="mc-rate" class="field-label">{ui.avgHourlyCost}</label>
         <input id="mc-rate" type="number" class="input tabular-nums" min="0" max="10000" step="1" inputmode="decimal" value="50" />
       </div>
     </div>
     <p id="mc-error" class="field-error" role="alert" hidden></p>
 
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
-      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
-      <span class="text-xs text-ink-muted">Nothing you type is saved or sent anywhere.</span>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>{ui.copyLink}</button>
+      <span class="text-xs text-ink-muted">{ui.privacyNote}</span>
     </div>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Meeting cost result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="mc-empty" class="result-box" hidden>
-      <p class="result-label">Meeting cost</p>
+      <p class="result-label">{ui.meetingCost}</p>
       <p id="mc-empty-text" class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Enter the number of attendees and the meeting length to see its cost.
+        {ui.emptyInitial}
       </p>
     </div>
     <div id="mc-valid">
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">This meeting costs</p>
+            <p class="result-label">{ui.thisMeetingCosts}</p>
             <p id="mc-total" class="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">$250.00</p>
             <p id="mc-note" class="mt-2 text-sm leading-relaxed text-ink-secondary"></p>
           </div>
-          <CopyButton target="#mc-copy-summary" label="Copy summary" />
+          <CopyButton target="#mc-copy-summary" label={ui.copySummary} />
         </div>
         <p id="mc-copy-summary" class="sr-only"></p>
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div class="result-stat">
-          <dt class="result-label">Person-hours</dt>
+          <dt class="result-label">{ui.personHours}</dt>
           <dd id="mc-person-hours" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Cost per minute</dt>
+          <dt class="result-label">{ui.costPerMinute}</dt>
           <dd id="mc-per-minute" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Meeting length</dt>
+          <dt class="result-label">{ui.meetingLength}</dt>
           <dd id="mc-length" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">If repeated weekly for a year</dt>
+          <dt class="result-label">{ui.yearlyLabel}</dt>
           <dd id="mc-yearly" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
       </dl>
@@ -106,8 +140,9 @@ import CopyButton from "@/components/CopyButton.astro";
 </ToolLayout>
 
 <script>
-  import { byId } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const peopleInput = byId<HTMLInputElement>("mc-people");
   const hoursInput = byId<HTMLInputElement>("mc-hours");
   const minutesInput = byId<HTMLInputElement>("mc-minutes");
@@ -149,7 +184,7 @@ import CopyButton from "@/components/CopyButton.astro";
     const safe = Math.max(0, Math.round(total));
     const h = Math.floor(safe / 60);
     const m = safe % 60;
-    if (h === 0) return `${m} min`;
+    if (h === 0) return fmt(ui.minutesShort, { n: m });
     return `${h}h${m ? ` ${m}m` : ""}`;
   }
 
@@ -165,24 +200,24 @@ import CopyButton from "@/components/CopyButton.astro";
     const rate = Number(rateRaw);
 
     if (!peopleRaw || !Number.isInteger(people) || people < 1 || people > 500) {
-      showEmpty("Enter a whole number of attendees between 1 and 500.");
-      setError("Attendees must be a whole number from 1 to 500.");
+      showEmpty(ui.emptyPeople);
+      setError(ui.errPeople);
       return;
     }
     if (!Number.isFinite(hours) || hours < 0 || !Number.isFinite(minutes) || minutes < 0 || minutes > 59) {
-      showEmpty("Enter a valid meeting length (minutes 0–59).");
-      setError("Duration must use whole minutes from 0 to 59.");
+      showEmpty(ui.emptyLength);
+      setError(ui.errLength);
       return;
     }
     if (!Number.isFinite(rate) || rate < 0 || rateRaw === "") {
-      showEmpty("Enter an average hourly cost per attendee (it can be 0).");
-      setError("Hourly cost must be zero or a positive number.");
+      showEmpty(ui.emptyRate);
+      setError(ui.errRate);
       return;
     }
     const totalMinutes = Math.round(hours * 60 + minutes);
     if (totalMinutes <= 0) {
-      showEmpty("Enter a meeting length greater than zero.");
-      setError("Meeting length must be greater than zero.");
+      showEmpty(ui.emptyZero);
+      setError(ui.errZero);
       return;
     }
     const totalHours = totalMinutes / 60;
@@ -195,14 +230,26 @@ import CopyButton from "@/components/CopyButton.astro";
     if (validEl) validEl.hidden = false;
     if (totalEl) totalEl.textContent = money(totalCost);
     if (noteEl) {
-      noteEl.textContent = `${people} ${people === 1 ? "attendee" : "attendees"} × ${formatMinutes(totalMinutes)} at ${money(rate)}/hour each.`;
+      noteEl.textContent = fmt(people === 1 ? ui.noteOne : ui.noteMany, {
+        people,
+        duration: formatMinutes(totalMinutes),
+        rate: money(rate),
+      });
     }
-    if (personHoursEl) personHoursEl.textContent = `${personHours.toFixed(2)} hours`;
+    if (personHoursEl) personHoursEl.textContent = fmt(ui.hoursValue, { n: personHours.toFixed(2) });
     if (perMinuteEl) perMinuteEl.textContent = money(perMinute);
     if (lengthEl) lengthEl.textContent = formatMinutes(totalMinutes);
     if (yearlyEl) yearlyEl.textContent = money(yearly);
     if (copySummary) {
-      copySummary.textContent = `Meeting: ${people} attendees for ${formatMinutes(totalMinutes)} at ${money(rate)}/hour each = ${money(totalCost)} (${personHours.toFixed(2)} person-hours, ${money(perMinute)} per minute; ${money(yearly)} if weekly for a year).`;
+      copySummary.textContent = fmt(ui.summary, {
+        people,
+        duration: formatMinutes(totalMinutes),
+        rate: money(rate),
+        total: money(totalCost),
+        personHours: personHours.toFixed(2),
+        perMinute: money(perMinute),
+        yearly: money(yearly),
+      });
     }
   }
 

@@ -1,5 +1,32 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "expiry-date-calculator", {
+  startDate: "Start date",
+  periodLabel: "Period",
+  unitLabel: "Unit",
+  unitDays: "Days",
+  unitWeeks: "Weeks",
+  unitMonths: "Months",
+  unitYears: "Years",
+  expiresOn: "Expires on",
+  leadInitial: "Enter a start date and period above.",
+  daysRemaining: "Days remaining",
+  totalPeriod: "Total period",
+  elapsed: "Elapsed",
+  leadInvalid: "Enter a start date and a positive period.",
+  leadActive: "{remaining} — {amount} {unit} from the start date.",
+  leadExpired: "Expired {remaining} — {amount} {unit} from the start date.",
+  expiresToday: "expires today",
+  inDayOne: "in {n} day",
+  inDayMany: "in {n} days",
+  agoDayOne: "{n} day ago",
+  agoDayMany: "{n} days ago",
+  totalDaysValue: "{n} d",
+});
 ---
 
 <ToolLayout
@@ -28,46 +55,47 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["date-calculator", "date-reminder", "anniversary-countdown"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="ex-start" class="field-label">Start date</label>
+        <label for="ex-start" class="field-label">{ui.startDate}</label>
         <input id="ex-start" type="date" class="input" />
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label for="ex-amount" class="field-label">Period</label>
+          <label for="ex-amount" class="field-label">{ui.periodLabel}</label>
           <input id="ex-amount" type="number" class="input tabular-nums" min="1" max="9999" value="12" />
         </div>
         <div>
-          <label for="ex-unit" class="field-label">Unit</label>
+          <label for="ex-unit" class="field-label">{ui.unitLabel}</label>
           <select id="ex-unit" class="input">
-            <option value="days">Days</option>
-            <option value="weeks">Weeks</option>
-            <option value="months" selected>Months</option>
-            <option value="years">Years</option>
+            <option value="days">{ui.unitDays}</option>
+            <option value="weeks">{ui.unitWeeks}</option>
+            <option value="months" selected>{ui.unitMonths}</option>
+            <option value="years">{ui.unitYears}</option>
           </select>
         </div>
       </div>
     </div>
 
     <div class="result-box mt-4">
-      <p class="result-label">Expires on</p>
+      <p class="result-label">{ui.expiresOn}</p>
       <p id="ex-date" class="mt-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink sm:text-4xl">—</p>
-      <p id="ex-lead" class="mt-2 text-sm text-ink-secondary">Enter a start date and period above.</p>
+      <p id="ex-lead" class="mt-2 text-sm text-ink-secondary">{ui.leadInitial}</p>
     </div>
 
     <div class="mt-4 grid gap-3 sm:grid-cols-3">
       <div class="result-stat">
-        <p class="result-label">Days remaining</p>
+        <p class="result-label">{ui.daysRemaining}</p>
         <p id="ex-days" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Total period</p>
+        <p class="result-label">{ui.totalPeriod}</p>
         <p id="ex-total" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Elapsed</p>
+        <p class="result-label">{ui.elapsed}</p>
         <p id="ex-elapsed" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
       </div>
     </div>
@@ -81,9 +109,11 @@ import ToolLayout from "@/components/ToolLayout.astro";
 </ToolLayout>
 
 <script>
-  import { computeExpiry, formatDaysRemaining, type PeriodUnit } from "../lib/expiry";
-  import { byId, localISODate, setText } from "../lib/tool-ui";
+  import { computeExpiry, type PeriodUnit } from "../lib/expiry";
+  import { formatCivilDate } from "../lib/date-math";
+  import { byId, fmt, getToolUi, localISODate, setText } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const startInput = byId<HTMLInputElement>("ex-start");
   const amountInput = byId<HTMLInputElement>("ex-amount");
   const unitSelect = byId<HTMLSelectElement>("ex-unit");
@@ -96,13 +126,30 @@ import ToolLayout from "@/components/ToolLayout.astro";
     return { year: y, month: m, day: d };
   }
 
+  function unitLabel(unit: PeriodUnit): string {
+    return unit === "days"
+      ? ui.unitDays
+      : unit === "weeks"
+        ? ui.unitWeeks
+        : unit === "months"
+          ? ui.unitMonths
+          : ui.unitYears;
+  }
+
+  function formatRemaining(days: number): string {
+    if (days === 0) return ui.expiresToday;
+    if (days > 0) return fmt(days === 1 ? ui.inDayOne : ui.inDayMany, { n: days });
+    const n = Math.abs(days);
+    return fmt(n === 1 ? ui.agoDayOne : ui.agoDayMany, { n });
+  }
+
   function update(): void {
     const start = parseDate(startInput?.value ?? "");
     const amount = Number(amountInput?.value ?? 0);
     const unit = (unitSelect?.value ?? "months") as PeriodUnit;
     if (!start || !Number.isFinite(amount) || amount <= 0) {
       setText(byId("ex-date"), "—");
-      setText(byId("ex-lead"), "Enter a start date and a positive period.");
+      setText(byId("ex-lead"), ui.leadInvalid);
       setText(byId("ex-days"), "—");
       setText(byId("ex-total"), "—");
       setText(byId("ex-elapsed"), "—");
@@ -115,21 +162,24 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const today = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
     const result = computeExpiry(start, amount, unit, today);
 
-    const expiryText = new Date(result.expiry.year, result.expiry.month - 1, result.expiry.day).toLocaleDateString(undefined, {
+    const expiryText = formatCivilDate(result.expiry, {
       weekday: "long",
       year: "numeric",
       month: "long",
       day: "numeric",
     });
     setText(byId("ex-date"), expiryText);
+    const remaining = formatRemaining(result.daysRemaining);
     setText(
       byId("ex-lead"),
-      result.active
-        ? `${formatDaysRemaining(result.daysRemaining)} — ${amount} ${unit} from the start date.`
-        : `Expired ${formatDaysRemaining(result.daysRemaining)} — ${amount} ${unit} from the start date.`,
+      fmt(result.active ? ui.leadActive : ui.leadExpired, {
+        remaining,
+        amount,
+        unit: unitLabel(unit),
+      }),
     );
     setText(byId("ex-days"), result.active ? String(result.daysRemaining) : `0`);
-    setText(byId("ex-total"), `${result.totalDays} d`);
+    setText(byId("ex-total"), fmt(ui.totalDaysValue, { n: result.totalDays }));
     setText(byId("ex-elapsed"), `${Math.round(result.elapsedFraction * 100)}%`);
     const bar = byId("ex-bar");
     if (bar) bar.style.width = `${Math.round(result.elapsedFraction * 100)}%`;

@@ -1,10 +1,54 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "habit-streak-counter", {
+  currentStreak: "Current streak",
+  atRisk: "At risk — mark today to keep it alive.",
+  doneToday: "✓ Done today",
+  bestStreak: "Best streak",
+  totalDays: "Total days",
+  thisMonth: "This month",
+  markToday: "Mark today",
+  unmarkToday: "Unmark today",
+  prevMonth: "Previous month",
+  nextMonth: "Next month",
+  reset: "Reset",
+  habitCalendar: "Habit calendar",
+  gridHint: "Click a past day to toggle it. Data stays in this browser.",
+  weekdayMon: "Mon",
+  weekdayTue: "Tue",
+  weekdayWed: "Wed",
+  weekdayThu: "Thu",
+  weekdayFri: "Fri",
+  weekdaySat: "Sat",
+  weekdaySun: "Sun",
+  markedDate: "Marked {date}",
+  unmarkedDate: "Unmarked {date}",
+  todayUnmarked: "Today unmarked",
+  streakExtended: "Streak extended — nice!",
+  markedToday: "Marked today",
+  dataCleared: "Habit data cleared",
+  dayDone: "{date}, completed",
+  dayNotDone: "{date}, not completed",
+});
+
+const weekdayLabels = [
+  ui.weekdayMon,
+  ui.weekdayTue,
+  ui.weekdayWed,
+  ui.weekdayThu,
+  ui.weekdayFri,
+  ui.weekdaySat,
+  ui.weekdaySun,
+];
 ---
 
 <ToolLayout
   slug="habit-streak-counter"
-  seoTitle="Habit Streak Counter â€” Track Daily Habit Consistency"
+  seoTitle="Habit Streak Counter — Track Daily Habit Consistency"
   seoDescription="Mark off each day and track your current streak, best streak and total days. A month calendar shows your consistency at a glance. Saved locally."
   intro="Build a habit one check-mark at a time. Mark today done, watch your current streak grow, and see your best-ever run alongside total days completed. A month grid makes gaps obvious â€” everything stays in your browser."
   howTo={[
@@ -28,47 +72,59 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["daily-planner", "weekly-planner", "date-reminder"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="flex flex-col items-center py-5 text-center">
-      <p class="result-label">Current streak</p>
+      <p class="result-label">{ui.currentStreak}</p>
       <p id="hs-current" class="mt-2 font-mono text-5xl font-semibold tracking-[-0.04em] text-ink tabular-nums sm:text-6xl">0</p>
-      <p id="hs-risk" class="mt-2 text-sm text-amber-600 dark:text-amber-400" hidden>At risk â€” mark today to keep it alive.</p>
-      <p id="hs-today-done" class="mt-2 text-sm text-emerald-600 dark:text-emerald-400" hidden>âœ“ Done today</p>
+      <p id="hs-risk" class="mt-2 text-sm text-amber-600 dark:text-amber-400" hidden>{ui.atRisk}</p>
+      <p id="hs-today-done" class="mt-2 text-sm text-emerald-600 dark:text-emerald-400" hidden>{ui.doneToday}</p>
     </div>
 
     <div class="grid gap-3 border-t border-line pt-5 sm:grid-cols-3">
       <div class="result-stat">
-        <p class="result-label">Best streak</p>
+        <p class="result-label">{ui.bestStreak}</p>
         <p id="hs-best" class="mt-1 text-xl font-semibold text-ink tabular-nums">0</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">Total days</p>
+        <p class="result-label">{ui.totalDays}</p>
         <p id="hs-total" class="mt-1 text-xl font-semibold text-ink tabular-nums">0</p>
       </div>
       <div class="result-stat">
-        <p class="result-label">This month</p>
+        <p class="result-label">{ui.thisMonth}</p>
         <p id="hs-month" class="mt-1 text-xl font-semibold text-ink tabular-nums">0</p>
       </div>
     </div>
 
     <div class="mt-5 flex flex-wrap justify-center gap-2.5 border-t border-line pt-5">
-      <button type="button" id="hs-toggle" class="btn-primary min-w-36">Mark today</button>
-      <button type="button" id="hs-prev" class="btn-secondary" aria-label="Previous month">â†</button>
+      <button type="button" id="hs-toggle" class="btn-primary min-w-36">{ui.markToday}</button>
+      <button type="button" id="hs-prev" class="btn-secondary" aria-label={ui.prevMonth}>←</button>
       <span id="hs-month-label" class="flex items-center px-2 text-sm font-medium text-ink" aria-live="polite"></span>
-      <button type="button" id="hs-next" class="btn-secondary" aria-label="Next month">â†’</button>
-      <button type="button" id="hs-reset" class="btn-ghost text-xs">Reset</button>
+      <button type="button" id="hs-next" class="btn-secondary" aria-label={ui.nextMonth}>→</button>
+      <button type="button" id="hs-reset" class="btn-ghost text-xs">{ui.reset}</button>
     </div>
 
-    <div id="hs-grid" class="mt-5 grid grid-cols-7 gap-1.5" role="group" aria-label="Habit calendar"></div>
-    <p class="mt-3 text-center text-xs text-ink-muted">Click a past day to toggle it. Data stays in this browser.</p>
+    <div id="hs-grid" class="mt-5 grid grid-cols-7 gap-1.5" role="group" aria-label={ui.habitCalendar}></div>
+    <p class="mt-3 text-center text-xs text-ink-muted">{ui.gridHint}</p>
   </div>
 </ToolLayout>
 
 <script>
   import { computeStreak, monthGrid, normalizeDates, toggleToday } from "../lib/habit-streak";
+  import { formatCivilDate } from "../lib/date-math";
   import { clearToolState, loadToolState, saveToolState } from "../lib/prefs";
-  import { announce, byId, pageSignal, setText, showToast } from "../lib/tool-ui";
+  import { announce, byId, fmt, getToolUi, pageSignal, setText, showToast } from "../lib/tool-ui";
 
+  const ui = getToolUi();
+  const weekdayLabels = [
+    ui.weekdayMon,
+    ui.weekdayTue,
+    ui.weekdayWed,
+    ui.weekdayThu,
+    ui.weekdayFri,
+    ui.weekdaySat,
+    ui.weekdaySun,
+  ];
   const STATE_KEY = "chronova-habit-streak";
 
   const abort = pageSignal();
@@ -101,7 +157,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (risk) risk.hidden = !s.atRisk;
     if (doneToday) doneToday.hidden = !s.doneToday;
     if (toggleBtn) {
-      toggleBtn.textContent = s.doneToday ? "Unmark today" : "Mark today";
+      toggleBtn.textContent = s.doneToday ? ui.unmarkToday : ui.markToday;
       toggleBtn.classList.toggle("btn-primary", !s.doneToday);
       toggleBtn.classList.toggle("btn-secondary", s.doneToday);
     }
@@ -111,14 +167,14 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const monthDone = gridDays.filter((d) => d.done).length;
     setText(byId("hs-month"), String(monthDone));
     if (monthLabel) {
-      monthLabel.textContent = new Date(viewYear, viewMonth - 1, 1).toLocaleDateString(undefined, {
-        month: "long",
-        year: "numeric",
-      });
+      monthLabel.textContent = formatCivilDate(
+        { year: viewYear, month: viewMonth, day: 1 },
+        { month: "long", year: "numeric" },
+      );
     }
     if (!grid) return;
     grid.replaceChildren();
-    for (const name of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) {
+    for (const name of weekdayLabels) {
       const head = document.createElement("div");
       head.className = "text-center text-[0.65rem] font-medium uppercase tracking-wide text-ink-muted";
       head.textContent = name;
@@ -144,7 +200,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
       cell.textContent = String(day.day);
       const key = `${viewYear}-${String(viewMonth).padStart(2, "0")}-${String(day.day).padStart(2, "0")}`;
       const isFuture = key > nowKey;
-      cell.setAttribute("aria-label", `${key}${day.done ? ", completed" : ", not completed"}`);
+      cell.setAttribute("aria-label", fmt(day.done ? ui.dayDone : ui.dayNotDone, { date: key }));
       if (isFuture) {
         cell.disabled = true;
         cell.className = "flex aspect-square items-center justify-center rounded-lg border border-line/50 bg-surface-2/50 text-ink-muted/40";
@@ -153,7 +209,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
           dates = dates.includes(key) ? dates.filter((d) => d !== key) : [...dates, key].sort();
           persist();
           render();
-          announce(dates.includes(key) ? `Marked ${key}` : `Unmarked ${key}`);
+          announce(dates.includes(key) ? fmt(ui.markedDate, { date: key }) : fmt(ui.unmarkedDate, { date: key }));
         });
       }
       grid.append(cell);
@@ -165,8 +221,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
     dates = toggleToday(dates);
     persist();
     render();
-    showToast(wasDone ? "Today unmarked" : "Streak extended â€” nice!", wasDone ? "default" : "success");
-    announce(wasDone ? "Today unmarked" : "Marked today");
+    showToast(wasDone ? ui.todayUnmarked : ui.streakExtended, wasDone ? "default" : "success");
+    announce(wasDone ? ui.todayUnmarked : ui.markedToday);
   });
 
   byId<HTMLButtonElement>("hs-prev")?.addEventListener("click", () => {
@@ -190,8 +246,8 @@ import ToolLayout from "@/components/ToolLayout.astro";
     clearToolState(STATE_KEY);
     persist();
     render();
-    showToast("Habit data cleared", "default");
-    announce("Habit data cleared");
+    showToast(ui.dataCleared, "default");
+    announce(ui.dataCleared);
   });
 
   abort.addEventListener("abort", () => undefined);

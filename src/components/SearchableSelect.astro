@@ -1,6 +1,8 @@
 ---
 import { cities } from "@/lib/cities";
 import { getTimeZones } from "@/lib/timezone";
+import { localeFromPath } from "@/i18n/config";
+import { t } from "@/i18n/strings";
 
 interface Props {
   id: string;
@@ -10,7 +12,15 @@ interface Props {
   placeholder?: string;
 }
 
-const { id, selected = "UTC", all = true, ariaLabel = `Select timezone`, placeholder = "Search city or timezone" } = Astro.props;
+const locale = localeFromPath(Astro.url.pathname);
+const {
+  id,
+  selected = "UTC",
+  all = true,
+  ariaLabel = t(locale, "uiCommon.selectTimezone"),
+  placeholder = t(locale, "uiCommon.searchCityOrTimezone"),
+} = Astro.props;
+const popularCitiesLabel = t(locale, "uiCommon.popularCities");
 
 const seen = new Set<string>();
 
@@ -29,13 +39,13 @@ const zones = all ? getTimeZones().filter((zone) => !popularSet.has(zone)) : [];
     type="text"
     class="input"
     placeholder={placeholder}
-    aria-label={`Search ${ariaLabel}`}
+    aria-label={t(locale, "uiCommon.searchSelectAria", { label: ariaLabel })}
     autocomplete="off"
     spellcheck="false"
     data-ss-search
   />
   <select id={id} class="input" aria-label={ariaLabel} data-ss-select>
-    <optgroup label="Popular cities">
+    <optgroup label={popularCitiesLabel}>
       {popular.map((city) => (
         <option value={city.timeZone} selected={city.timeZone === selected}>
           {city.city}, {city.country}

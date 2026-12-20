@@ -1,6 +1,47 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
 import CopyButton from "@/components/CopyButton.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "pregnancy-due-date-calculator", {
+  lmpLabel: "First day of last period (LMP)",
+  cycleLabel: "Average cycle length (days)",
+  copyLink: "Copy link",
+  privacyNote: "Nothing you type is saved or sent anywhere.",
+  resultAria: "Estimated due date result",
+  estimatedDueDate: "Estimated due date",
+  emptyInitial: "Choose the first day of your last period to estimate your due date.",
+  copySummaryBtn: "Copy summary",
+  progressLabel: "Pregnancy progress",
+  gestationalAge: "Gestational age",
+  trimesterLabel: "Trimester",
+  conceptionLabel: "Estimated conception",
+  pregnancyLength: "Total pregnancy length",
+  disclaimer: "This calculator gives a general estimate for planning only and is not medical advice. Your midwife, doctor, or an ultrasound scan can confirm your due date.",
+  errLmp: "Choose the first day of your last period.",
+  errFuture: "The last period date can't be in the future.",
+  errCycle: "Average cycle length must be between 20 and 45 days.",
+  errOld: "That date is more than a year ago — check the year of your last period.",
+  firstTrimester: "First trimester",
+  secondTrimester: "Second trimester",
+  thirdTrimester: "Third trimester",
+  weekOne: "{n} week",
+  weekMany: "{n} weeks",
+  dayOne: "{n} day",
+  dayMany: "{n} days",
+  daysToGo: "{days} to go · {weeks}{and}{leftover}",
+  and: " and ",
+  dueToday: "Today is your estimated due date",
+  daysPast: "{days} past the estimated due date",
+  ageFmt: "{weeks} {days}",
+  around: "Around {date}",
+  lengthFmt: "{days} days ({weeks}w {leftover}d)",
+  copySummary: "LMP {lmp} (cycle {cycle} days): estimated due date {due}, gestational age {age} ({trimester}), {remaining}.",
+  remainingDaysCopy: "{days} remaining",
+  remainingPastCopy: "{days} past due",
+});
 ---
 
 <ToolLayout
@@ -37,53 +78,54 @@ import CopyButton from "@/components/CopyButton.astro";
   ]}
   related={["age-calculator", "date-calculator", "days-between-dates"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="pd-lmp" class="field-label">First day of last period (LMP)</label>
+        <label for="pd-lmp" class="field-label">{ui.lmpLabel}</label>
         <input id="pd-lmp" type="date" class="input" min="1900-01-01" max="9999-12-31" />
       </div>
       <div>
-        <label for="pd-cycle" class="field-label">Average cycle length (days)</label>
+        <label for="pd-cycle" class="field-label">{ui.cycleLabel}</label>
         <input id="pd-cycle" type="number" class="input tabular-nums" min="20" max="45" step="1" inputmode="numeric" value="28" />
       </div>
     </div>
     <p id="pd-error" class="field-error" role="alert" hidden></p>
 
     <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4">
-      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>Copy link</button>
-      <span class="text-xs text-ink-muted">Nothing you type is saved or sent anywhere.</span>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>{ui.copyLink}</button>
+      <span class="text-xs text-ink-muted">{ui.privacyNote}</span>
     </div>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Estimated due date result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="pd-empty" class="result-box">
-      <p class="result-label">Estimated due date</p>
+      <p class="result-label">{ui.estimatedDueDate}</p>
       <p class="mt-2 text-sm leading-relaxed text-ink-secondary">
-        Choose the first day of your last period to estimate your due date.
+        {ui.emptyInitial}
       </p>
     </div>
     <div id="pd-valid" hidden>
       <div class="result-box">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="result-label">Estimated due date</p>
+            <p class="result-label">{ui.estimatedDueDate}</p>
             <p id="pd-due" class="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-3xl">—</p>
             <p id="pd-remaining" class="mt-2 text-sm text-ink-secondary">—</p>
           </div>
-          <CopyButton target="#pd-copy-summary" label="Copy summary" />
+          <CopyButton target="#pd-copy-summary" label={ui.copySummaryBtn} />
         </div>
         <p id="pd-copy-summary" class="sr-only"></p>
         <div class="mt-4">
           <div class="flex items-center justify-between text-xs text-ink-muted">
-            <span>Pregnancy progress</span>
+            <span>{ui.progressLabel}</span>
             <span id="pd-progress-label" class="tabular-nums">—</span>
           </div>
           <div
             id="pd-progress"
             class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-subtle"
             role="progressbar"
-            aria-label="Pregnancy progress"
+            aria-label={ui.progressLabel}
             aria-valuemin="0"
             aria-valuemax="100"
             aria-valuenow="0"
@@ -94,19 +136,19 @@ import CopyButton from "@/components/CopyButton.astro";
       </div>
       <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div class="result-stat">
-          <dt class="result-label">Gestational age</dt>
+          <dt class="result-label">{ui.gestationalAge}</dt>
           <dd id="pd-age" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Trimester</dt>
+          <dt class="result-label">{ui.trimesterLabel}</dt>
           <dd id="pd-trimester" class="mt-1 text-sm font-medium text-ink">—</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Estimated conception</dt>
+          <dt class="result-label">{ui.conceptionLabel}</dt>
           <dd id="pd-conception" class="mt-1 text-sm font-medium text-ink">—</dd>
         </div>
         <div class="result-stat">
-          <dt class="result-label">Total pregnancy length</dt>
+          <dt class="result-label">{ui.pregnancyLength}</dt>
           <dd id="pd-length" class="mt-1 text-sm font-medium text-ink tabular-nums">—</dd>
         </div>
       </dl>
@@ -114,7 +156,7 @@ import CopyButton from "@/components/CopyButton.astro";
   </section>
 
   <p class="mt-4 text-xs leading-relaxed text-ink-muted">
-    This calculator gives a general estimate for planning only and is not medical advice. Your midwife, doctor, or an ultrasound scan can confirm your due date.
+    {ui.disclaimer}
   </p>
 </ToolLayout>
 
@@ -126,8 +168,9 @@ import CopyButton from "@/components/CopyButton.astro";
     parseISODate,
     type DateParts,
   } from "../lib/date-math";
-  import { byId, localISODate } from "../lib/tool-ui";
+  import { byId, fmt, getToolUi, localISODate } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const lmpInput = byId<HTMLInputElement>("pd-lmp");
   const cycleInput = byId<HTMLInputElement>("pd-cycle");
   const errorEl = byId("pd-error");
@@ -179,34 +222,38 @@ import CopyButton from "@/components/CopyButton.astro";
     const cycleRaw = Number(cycleInput?.value);
     if (!lmp) {
       showEmpty();
-      setError("Choose the first day of your last period.");
+      setError(ui.errLmp);
       return;
     }
     const today = todayParts();
     if (diffDays(lmp, today) < 0) {
       showEmpty();
-      setError("The last period date can't be in the future.");
+      setError(ui.errFuture);
       return;
     }
     if (!Number.isFinite(cycleRaw) || cycleRaw < 20 || cycleRaw > 45) {
       showEmpty();
-      setError("Average cycle length must be between 20 and 45 days.");
+      setError(ui.errCycle);
       return;
     }
     const cycle = Math.round(cycleRaw);
     const lmpToToday = diffDays(lmp, today);
     if (lmpToToday > 400) {
       showEmpty();
-      setError("That date is more than a year ago — check the year of your last period.");
+      setError(ui.errOld);
       return;
     }
+
+    const plural = (count: number, one: string, many: string) =>
+      fmt(count === 1 ? one : many, { n: count });
 
     const pregnancyDays = 280 + (cycle - 28);
     const due = addDays(lmp, pregnancyDays);
     const conception = addDays(lmp, cycle - 14);
     const weeks = Math.floor(lmpToToday / 7);
     const days = lmpToToday % 7;
-    const trimester = weeks < 14 ? "First trimester" : weeks < 28 ? "Second trimester" : "Third trimester";
+    const trimester =
+      weeks < 14 ? ui.firstTrimester : weeks < 28 ? ui.secondTrimester : ui.thirdTrimester;
     const daysRemaining = diffDays(today, due);
     const progress = Math.min(100, Math.max(0, (lmpToToday / pregnancyDays) * 100));
 
@@ -215,22 +262,53 @@ import CopyButton from "@/components/CopyButton.astro";
     if (dueEl) dueEl.textContent = longDate(due);
     if (remainingEl) {
       if (daysRemaining > 0) {
-        remainingEl.textContent = `${daysRemaining} day${daysRemaining === 1 ? "" : "s"} to go · ${Math.floor(daysRemaining / 7)} weeks and ${daysRemaining % 7} day${daysRemaining % 7 === 1 ? "" : "s"}`;
+        remainingEl.textContent = fmt(ui.daysToGo, {
+          days: plural(daysRemaining, ui.dayOne, ui.dayMany),
+          weeks: plural(Math.floor(daysRemaining / 7), ui.weekOne, ui.weekMany),
+          and: ui.and,
+          leftover: plural(daysRemaining % 7, ui.dayOne, ui.dayMany),
+        });
       } else if (daysRemaining === 0) {
-        remainingEl.textContent = "Today is your estimated due date";
+        remainingEl.textContent = ui.dueToday;
       } else {
-        remainingEl.textContent = `${Math.abs(daysRemaining)} day${Math.abs(daysRemaining) === 1 ? "" : "s"} past the estimated due date`;
+        remainingEl.textContent = fmt(ui.daysPast, {
+          days: plural(Math.abs(daysRemaining), ui.dayOne, ui.dayMany),
+        });
       }
     }
-    if (ageEl) ageEl.textContent = `${weeks} week${weeks === 1 ? "" : "s"} ${days} day${days === 1 ? "" : "s"}`;
+    if (ageEl) {
+      ageEl.textContent = fmt(ui.ageFmt, {
+        weeks: plural(weeks, ui.weekOne, ui.weekMany),
+        days: plural(days, ui.dayOne, ui.dayMany),
+      });
+    }
     if (trimesterEl) trimesterEl.textContent = trimester;
-    if (conceptionEl) conceptionEl.textContent = `Around ${shortDate(conception)}`;
-    if (lengthEl) lengthEl.textContent = `${pregnancyDays} days (${Math.floor(pregnancyDays / 7)}w ${pregnancyDays % 7}d)`;
+    if (conceptionEl) conceptionEl.textContent = fmt(ui.around, { date: shortDate(conception) });
+    if (lengthEl) {
+      lengthEl.textContent = fmt(ui.lengthFmt, {
+        days: pregnancyDays,
+        weeks: Math.floor(pregnancyDays / 7),
+        leftover: pregnancyDays % 7,
+      });
+    }
     if (progressBar) progressBar.style.width = `${progress}%`;
     if (progressEl) progressEl.setAttribute("aria-valuenow", String(Math.round(progress)));
     if (progressLabel) progressLabel.textContent = `${Math.round(progress)}%`;
     if (copySummary) {
-      copySummary.textContent = `LMP ${shortDate(lmp)} (cycle ${cycle} days): estimated due date ${longDate(due)}, gestational age ${weeks} weeks ${days} days (${trimester}), ${daysRemaining >= 0 ? `${daysRemaining} days remaining` : `${Math.abs(daysRemaining)} days past due`}.`;
+      copySummary.textContent = fmt(ui.copySummary, {
+        lmp: shortDate(lmp),
+        cycle,
+        due: longDate(due),
+        age: fmt(ui.ageFmt, {
+          weeks: plural(weeks, ui.weekOne, ui.weekMany),
+          days: plural(days, ui.dayOne, ui.dayMany),
+        }),
+        trimester,
+        remaining:
+          daysRemaining >= 0
+            ? fmt(ui.remainingDaysCopy, { days: daysRemaining })
+            : fmt(ui.remainingPastCopy, { days: Math.abs(daysRemaining) }),
+      });
     }
   }
 

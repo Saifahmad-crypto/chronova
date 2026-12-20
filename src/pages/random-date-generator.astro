@@ -1,5 +1,23 @@
 ---
 import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "random-date-generator", {
+  fromLabel: "From",
+  toLabel: "To",
+  includeTime: "Include a random time of day",
+  generateBtn: "Generate",
+  copyResult: "Copy result",
+  resultAria: "Result",
+  randomResult: "Random result",
+  emptyText: "Set a range and press Generate.",
+  errDates: "Pick both a start and an end date.",
+  errOrder: "The end date must be on or after the start date.",
+  copiedToast: "Copied to clipboard",
+  copyFailedToast: "Couldn't access the clipboard",
+});
 ---
 
 <ToolLayout
@@ -29,36 +47,37 @@ import ToolLayout from "@/components/ToolLayout.astro";
   ]}
   related={["date-calculator", "random-date-generator", "date-duration-calculator"]}
 >
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="rg-start" class="field-label">From</label>
+        <label for="rg-start" class="field-label">{ui.fromLabel}</label>
         <input id="rg-start" type="date" class="input" />
       </div>
       <div>
-        <label for="rg-end" class="field-label">To</label>
+        <label for="rg-end" class="field-label">{ui.toLabel}</label>
         <input id="rg-end" type="date" class="input" />
       </div>
     </div>
     <label class="mt-4 flex cursor-pointer items-center gap-2 text-sm text-ink">
       <input id="rg-time" type="checkbox" class="size-4 accent-[var(--color-accent)]" checked />
-      Include a random time of day
+      {ui.includeTime}
     </label>
     <p id="rg-error" class="field-error" role="alert" hidden></p>
     <div class="mt-4 flex gap-2">
-      <button type="button" id="rg-go" class="btn-primary">Generate</button>
-      <button type="button" id="rg-copy" class="btn-ghost" hidden>Copy result</button>
+      <button type="button" id="rg-go" class="btn-primary">{ui.generateBtn}</button>
+      <button type="button" id="rg-copy" class="btn-ghost" hidden>{ui.copyResult}</button>
     </div>
   </div>
 
-  <section class="mt-5" aria-live="polite" aria-label="Result">
+  <section class="mt-5" aria-live="polite" aria-label={ui.resultAria}>
     <div id="rg-empty" class="result-box">
-      <p class="result-label">Random result</p>
-      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">Set a range and press Generate.</p>
+      <p class="result-label">{ui.randomResult}</p>
+      <p class="mt-2 text-sm leading-relaxed text-ink-secondary">{ui.emptyText}</p>
     </div>
     <div id="rg-valid" hidden>
       <div class="result-box">
-        <p class="result-label">Random result</p>
+        <p class="result-label">{ui.randomResult}</p>
         <p id="rg-out" class="mt-1.5 text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl">--</p>
         <p id="rg-meta" class="mt-2 text-[15px] text-ink-secondary"></p>
       </div>
@@ -69,8 +88,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
 <script>
   import { combineDateTime, randomDateBetween, randomTimeOfDay } from "../lib/random-date";
   import { formatCivilDate, parseISODate } from "../lib/date-math";
-  import { byId, localISODate, setInvalid, setText, showToast } from "../lib/tool-ui";
+  import { byId, getToolUi, localISODate, setInvalid, setText, showToast } from "../lib/tool-ui";
 
+  const ui = getToolUi();
   const startInput = byId<HTMLInputElement>("rg-start");
   const endInput = byId<HTMLInputElement>("rg-end");
   const timeInput = byId<HTMLInputElement>("rg-time");
@@ -96,7 +116,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     const start = startInput?.value ?? "";
     const end = endInput?.value ?? "";
     if (!parseISODate(start) || !parseISODate(end)) {
-      setError("Pick both a start and an end date.");
+      setError(ui.errDates);
       return;
     }
 
@@ -104,7 +124,7 @@ import ToolLayout from "@/components/ToolLayout.astro";
     if (!date) {
       setInvalid(startInput, true);
       setInvalid(endInput, true);
-      setError("The end date must be on or after the start date.");
+      setError(ui.errOrder);
       if (empty) empty.hidden = false;
       if (valid) valid.hidden = true;
       return;
@@ -132,9 +152,9 @@ import ToolLayout from "@/components/ToolLayout.astro";
   copyBtn?.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(lastResult);
-      showToast("Copied to clipboard", "success");
+      showToast(ui.copiedToast, "success");
     } catch {
-      showToast("Couldn't access the clipboard");
+      showToast(ui.copyFailedToast);
     }
   });
 

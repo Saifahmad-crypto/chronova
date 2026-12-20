@@ -25,6 +25,12 @@ const ui = useToolUi(locale, "interval-timer", {
   rest: "Rest",
   getReady: "Get ready",
   coolDown: "Cool down",
+  presetHiit: "Classic HIIT",
+  presetTabata: "Tabata",
+  presetEmom: "EMOM",
+  presetBeginner: "Beginner",
+  roundWork: "Round {n} — work",
+  roundRest: "Round {n} — rest",
 });
 ---
 
@@ -59,10 +65,10 @@ const ui = useToolUi(locale, "interval-timer", {
   <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
     <div class="flex flex-wrap gap-2" role="group" aria-label={ui.presets}>
-      <button type="button" class="btn-secondary text-xs" data-preset="0">Classic HIIT</button>
-      <button type="button" class="btn-secondary text-xs" data-preset="1">Tabata</button>
-      <button type="button" class="btn-secondary text-xs" data-preset="2">EMOM</button>
-      <button type="button" class="btn-secondary text-xs" data-preset="3">Beginner</button>
+      <button type="button" class="btn-secondary text-xs" data-preset="0">{ui.presetHiit}</button>
+      <button type="button" class="btn-secondary text-xs" data-preset="1">{ui.presetTabata}</button>
+      <button type="button" class="btn-secondary text-xs" data-preset="2">{ui.presetEmom}</button>
+      <button type="button" class="btn-secondary text-xs" data-preset="3">{ui.presetBeginner}</button>
     </div>
 
     <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -225,7 +231,14 @@ const ui = useToolUi(locale, "interval-timer", {
 
     const round = roundOfSegment(segments, index);
     setText(clockEl, fmt(left));
-    setText(labelEl, current.label);
+    if (current.kind === "work" || current.kind === "rest") {
+      setText(
+        labelEl,
+        fmtUi(current.kind === "work" ? ui.roundWork : ui.roundRest, { n: round }),
+      );
+    } else {
+      setText(labelEl, current.kind === "prep" ? ui.getReady : ui.coolDown);
+    }
     setText(roundEl, round > 0 ? String(round) : "–");
     const remainingSec = Math.ceil(sessionMs / 1000 - elapsedSec);
     setText(remainingEl, `${Math.floor(remainingSec / 60)}:${pad2(remainingSec % 60)}`);
