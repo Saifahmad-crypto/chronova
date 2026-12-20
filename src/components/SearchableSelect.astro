@@ -68,6 +68,8 @@ const zones = all ? getTimeZones().filter((zone) => !popularSet.has(zone)) : [];
 </div>
 
 <script>
+  import { formatInZone, formatOffsetLabel, getOffsetMinutes } from "../lib/timezone";
+
   function initSearchable(root: HTMLElement): void {
     if (root.dataset.ssBound === "1") return;
     root.dataset.ssBound = "1";
@@ -78,6 +80,36 @@ const zones = all ? getTimeZones().filter((zone) => !popularSet.has(zone)) : [];
 
     const options = Array.from(select.querySelectorAll<HTMLOptionElement>("option"));
     const groups = Array.from(select.querySelectorAll<HTMLOptGroupElement>("optgroup"));
+
+    for (const option of options) {
+      if (!option.dataset.baseLabel) option.dataset.baseLabel = option.textContent?.trim() ?? option.value;
+    }
+
+    // Append live local time + UTC offset to each option label.
+    const refreshLabels = () => {
+      const lang = (document.documentElement.lang || "en").toLowerCase();
+      const tag = lang.startsWith("hi") ? "hi-IN" : lang.startsWith("es") ? "es-ES" : "en-US";
+      const now = new Date();
+      for (const option of options) {
+        const zone = option.value;
+        const base = option.dataset.baseLabel ?? zone;
+        if (!zone) {
+          option.textContent = base;
+          continue;
+        }
+        try {
+          const time = formatInZone(now, zone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, tag);
+          const offset = formatOffsetLabel(getOffsetMinutes(now, zone));
+          option.textContent = `${base} · ${time} (${offset})`;
+        } catch {
+          option.textContent = base;
+        }
+      }
+    };
+    refreshLabels();
+    select.addEventListener("focus", refreshLabels);
+    select.addEventListener("pointerdown", refreshLabels);
+    input.addEventListener("focus", refreshLabels);
 
     const applyFilter = () => {
       const query = input.value.trim().toLowerCase();

@@ -486,6 +486,18 @@ const tools: Record<string, ToolContent> = {
     ],
   
             ui: {
+          copyAll: "सभी कॉपी करें",
+          copiedAll: "सभी घड़ियाँ कॉपी हो गईं",
+          copyFailed: "कॉपी नहीं हुआ — फिर कोशिश करें",
+          exportCsv: "CSV निर्यात करें",
+          exportedCsv: "CSV डाउनलोड हो गई",
+          dragHandle: "{label} को क्रम बदलने के लिए खींचें",
+          reordered: "{name} का क्रम बदला गया",
+          csvCity: "शहर",
+          csvTimeZone: "टाइमज़ोन",
+          csvLocalTime: "स्थानीय समय",
+          csvDate: "तारीख़",
+          csvOffset: "UTC ऑफ़सेट",
         addLabel: "कोई शहर या समय क्षेत्र जोड़ें",
         popularCities: "लोकप्रिय शहर",
         allZones: "सभी IANA समयक्षेत्र",
@@ -547,6 +559,11 @@ const tools: Record<string, ToolContent> = {
     ],
   
             ui: {
+          copyAll: "सभी कॉपी करें",
+          copiedAll: "तुलना कॉपी हो गई",
+          copyFailed: "कॉपी नहीं हुआ — फिर कोशिश करें",
+          exportCsv: "CSV निर्यात करें",
+          exportedCsv: "CSV डाउनलोड हो गई",
         chooseCities: "शहर चुनें",
         comparisonAria: "समय तुलना",
         colCity: "शहर",

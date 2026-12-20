@@ -79,6 +79,8 @@ const clientStrings = Object.fromEntries(
     "palette.toastCopied",
     "palette.toastCopyFail",
     "palette.toastCleared",
+    "palette.recentSearches",
+    "palette.noResultsSuggestions",
   ].map((key) => [key, t(locale, key as Parameters<typeof t>[1])]),
 );
 const paletteConfig = JSON.stringify({ locale, strings: clientStrings });
@@ -125,6 +127,7 @@ const paletteConfig = JSON.stringify({ locale, strings: clientStrings });
       >
         {t(locale, "palette.recent")}
       </p>
+      <div data-palette-recent-queries hidden class="flex flex-wrap items-center gap-1.5 px-3 pb-1 pt-1"></div>
       <ul id="palette-listbox" role="listbox" aria-label={t(locale, "palette.matching")} class="space-y-0.5" data-palette-list></ul>
       <div data-palette-empty hidden class="px-4 py-8 text-center text-sm text-ink-muted">
         <p>{t(locale, "palette.empty")}</p>
@@ -132,6 +135,10 @@ const paletteConfig = JSON.stringify({ locale, strings: clientStrings });
           {t(locale, "palette.browseStart")}
           <a href={href("/tools/")} class="text-accent-strong underline-offset-4 hover:underline">{t(locale, "palette.allTools")}</a>.
         </p>
+        <p class="mt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+          {t(locale, "palette.noResultsSuggestions")}
+        </p>
+        <div data-palette-suggestions class="mt-2 flex flex-wrap justify-center gap-1.5"></div>
       </div>
     </div>
 
@@ -192,6 +199,34 @@ const paletteConfig = JSON.stringify({ locale, strings: clientStrings });
     config = { locale: "en", strings: {} };
   }
   const s = (key: string, fallback: string) => config.strings[key] ?? fallback;
+
+  // Recent palette searches (local only).
+  const QUERIES_KEY = "chronova-recent-queries";
+  const getRecentQueries = (): string[] => {
+    try {
+      const raw = JSON.parse(window.localStorage.getItem(QUERIES_KEY) || "[]");
+      return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === "string").slice(0, 5) : [];
+    } catch {
+      return [];
+    }
+  };
+  const rememberQuery = (value: string): void => {
+    const query = value.trim().slice(0, 60);
+    if (query.length < 2) return;
+    const next = [query, ...getRecentQueries().filter((item) => item.toLowerCase() !== query.toLowerCase())].slice(0, 5);
+    try {
+      window.localStorage.setItem(QUERIES_KEY, JSON.stringify(next));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  const clearRecentQueries = (): void => {
+    try {
+      window.localStorage.removeItem(QUERIES_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  };
   /** Strip this page's locale prefix so bare routes resolve on locale pages. */
   const stripLocale = (path: string): string => {
     const prefix = `/${config.locale}`;
@@ -247,6 +282,7 @@ const paletteConfig = JSON.stringify({ locale, strings: clientStrings });
       keywords: "clear reset recents recent history tools",
       run: () => {
         clearRecentHrefs();
+        clearRecentQueries();
         showToast(s("palette.toastCleared", "Recent tools cleared"));
       },
     },
@@ -300,7 +336,53 @@ const paletteConfig = JSON.stringify({ locale, strings: clientStrings });
     const empty = root.querySelector<HTMLElement>("[data-palette-empty]");
     const status = root.querySelector<HTMLElement>("[data-palette-status]");
     const count = root.querySelector<HTMLElement>("[data-palette-count]");
+    const recentQueriesEl = root.querySelector<HTMLElement>("[data-palette-recent-queries]");
+    const suggestionsEl = root.querySelector<HTMLElement>("[data-palette-suggestions]");
     const listboxId = list?.id ?? "palette-listbox";
+
+    // Build suggestion chips once from featured tools.
+    if (suggestionsEl && suggestionsEl.childElementCount === 0) {
+      entries
+        .filter((entry) => entry.featured)
+        .slice(0, 4)
+        .forEach((entry) => {
+          const link = document.createElement("a");
+          link.href = entry.href;
+          link.textContent = entry.name;
+          link.className =
+            "rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-accent-line hover:text-ink";
+          link.addEventListener("click", () => close(false));
+          suggestionsEl.append(link);
+        });
+    }
+
+    const renderRecentQueries = () => {
+      if (!recentQueriesEl) return;
+      const queries = getRecentQueries();
+      const show = queries.length > 0 && (input?.value.trim().length ?? 0) === 0;
+      recentQueriesEl.hidden = !show;
+      recentQueriesEl.replaceChildren();
+      if (!show) return;
+      const label = document.createElement("span");
+      label.className = "text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted";
+      label.textContent = s("palette.recentSearches", "Recent searches");
+      recentQueriesEl.append(label);
+      for (const query of queries) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = query;
+        button.className =
+          "rounded-full border border-line bg-surface-subtle px-2.5 py-1 text-xs text-ink-secondary transition-colors hover:border-accent-line hover:text-ink";
+        button.addEventListener("click", () => {
+          if (!input) return;
+          input.value = query;
+          input.focus();
+          activeIndex = 0;
+          render();
+        });
+        recentQueriesEl.append(button);
+      }
+    };
 
     let visible: PaletteItem[] = [];
     let activeIndex = -1;
@@ -463,6 +545,7 @@ const paletteConfig = JSON.stringify({ locale, strings: clientStrings });
           const button = document.createElement("button");
           button.type = "button";
           button.addEventListener("click", () => {
+            rememberQuery(input?.value ?? "");
             close(false);
             void item.action.run();
           });
@@ -507,6 +590,7 @@ const paletteConfig = JSON.stringify({ locale, strings: clientStrings });
             )
           : s("palette.empty", "No tools match that search.");
       }
+      renderRecentQueries();
     };
 
     const scrollActiveIntoView = () => {
@@ -554,10 +638,12 @@ const paletteConfig = JSON.stringify({ locale, strings: clientStrings });
       const item = visible[activeIndex] ?? visible[0];
       if (!item) return;
       if (item.kind === "action") {
+        rememberQuery(input?.value ?? "");
         close(false);
         void item.action.run();
         return;
       }
+      rememberQuery(input?.value ?? "");
       const entry = item.entry;
       recordRecentHref(entry.href);
       close(false);

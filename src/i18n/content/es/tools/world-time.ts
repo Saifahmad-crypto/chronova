@@ -486,6 +486,18 @@ const tools: Record<string, ToolContent> = {
     ],
   
             ui: {
+          copyAll: "Copiar todo",
+          copiedAll: "Todos los relojes copiados",
+          copyFailed: "No se pudo copiar — inténtalo de nuevo",
+          exportCsv: "Exportar CSV",
+          exportedCsv: "CSV descargado",
+          dragHandle: "Arrastra {label} para reordenar",
+          reordered: "{name} reordenado",
+          csvCity: "Ciudad",
+          csvTimeZone: "Zona horaria",
+          csvLocalTime: "Hora local",
+          csvDate: "Fecha",
+          csvOffset: "Desfase UTC",
         addLabel: "Agregar una ciudad o zona horaria",
         popularCities: "Ciudades populares",
         allZones: "Todas las zonas horarias de la IANA",
@@ -547,6 +559,11 @@ const tools: Record<string, ToolContent> = {
     ],
   
             ui: {
+          copyAll: "Copiar todo",
+          copiedAll: "Comparación copiada",
+          copyFailed: "No se pudo copiar — inténtalo de nuevo",
+          exportCsv: "Exportar CSV",
+          exportedCsv: "CSV descargado",
         chooseCities: "Elige ciudades",
         comparisonAria: "Comparación de tiempo",
         colCity: "Ciudad",

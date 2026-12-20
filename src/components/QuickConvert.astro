@@ -1,0 +1,99 @@
+---
+import { localeFromPath, localePath } from "@/i18n/config";
+import { t } from "@/i18n/strings";
+
+const locale = localeFromPath(Astro.url.pathname);
+const converterHref = localePath(locale, "/unix-timestamp-converter/");
+---
+
+<div class="rounded-card border border-line bg-surface/90 p-4 shadow-soft backdrop-blur" data-quick-convert>
+  <div class="flex items-center justify-between gap-3">
+    <p class="text-sm font-semibold tracking-[-0.01em] text-ink">{t(locale, "quick.title")}</p>
+    <a href={converterHref} class="text-xs font-medium text-accent-strong underline-offset-4 hover:underline">
+      {t(locale, "quick.open")}
+    </a>
+  </div>
+  <div class="mt-3 flex items-end gap-2">
+    <div class="min-w-0 flex-1">
+      <label for="quick-ts" class="field-label mb-1.5 block text-xs">{t(locale, "quick.timestamp")}</label>
+      <input
+        id="quick-ts"
+        type="text"
+        inputmode="numeric"
+        autocomplete="off"
+        spellcheck="false"
+        class="input tabular-nums"
+        data-quick-input
+      />
+    </div>
+    <button type="button" class="btn-secondary shrink-0 px-3 py-2 text-xs" data-quick-now>
+      {t(locale, "quick.now")}
+    </button>
+  </div>
+  <p class="field-error mt-2" data-quick-error hidden>{t(locale, "quick.invalid")}</p>
+  <dl class="mt-3 grid gap-1.5 text-xs sm:grid-cols-2" data-quick-results>
+    <div class="rounded-md border border-line bg-surface-subtle px-3 py-2">
+      <dt class="text-ink-muted">{t(locale, "quick.local")}</dt>
+      <dd class="mt-0.5 font-medium text-ink tabular-nums" data-quick-local>—</dd>
+    </div>
+    <div class="rounded-md border border-line bg-surface-subtle px-3 py-2">
+      <dt class="text-ink-muted">{t(locale, "quick.utc")}</dt>
+      <dd class="mt-0.5 font-medium text-ink tabular-nums" data-quick-utc>—</dd>
+    </div>
+  </dl>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>("[data-quick-convert]");
+  if (root && root.dataset.bound !== "1") {
+    root.dataset.bound = "1";
+    const input = root.querySelector<HTMLInputElement>("[data-quick-input]");
+    const nowBtn = root.querySelector<HTMLButtonElement>("[data-quick-now]");
+    const error = root.querySelector<HTMLElement>("[data-quick-error]");
+    const results = root.querySelector<HTMLElement>("[data-quick-results]");
+    const localEl = root.querySelector<HTMLElement>("[data-quick-local]");
+    const utcEl = root.querySelector<HTMLElement>("[data-quick-utc]");
+    const lang = (document.documentElement.lang || "en").toLowerCase();
+    const tag = lang.startsWith("hi") ? "hi-IN" : lang.startsWith("es") ? "es-ES" : "en-US";
+    const localFmt = new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "medium" });
+    const utcFmt = new Intl.DateTimeFormat(tag, {
+      dateStyle: "medium",
+      timeStyle: "medium",
+      timeZone: "UTC",
+    });
+
+    const render = () => {
+      if (!input || !localEl || !utcEl) return;
+      const raw = input.value.trim();
+      let seconds = Number(raw);
+      if (raw === "" || !Number.isFinite(seconds)) {
+        if (error) error.hidden = false;
+        if (results) results.hidden = true;
+        return;
+      }
+      // Accept millisecond timestamps too, without surprising second inputs.
+      if (Math.abs(seconds) >= 1e12) seconds = seconds / 1000;
+      const date = new Date(seconds * 1000);
+      if (Number.isNaN(date.getTime())) {
+        if (error) error.hidden = false;
+        if (results) results.hidden = true;
+        return;
+      }
+      if (error) error.hidden = true;
+      if (results) results.hidden = false;
+      localEl.textContent = localFmt.format(date);
+      const utcText = utcFmt.format(date);
+      utcEl.textContent = utcText.endsWith("UTC") || utcText.endsWith("GMT") ? utcText : `${utcText} UTC`;
+    };
+
+    const setNow = () => {
+      if (!input) return;
+      input.value = String(Math.floor(Date.now() / 1000));
+      render();
+    };
+
+    input?.addEventListener("input", render);
+    nowBtn?.addEventListener("click", setNow);
+    setNow();
+  }
+</script>

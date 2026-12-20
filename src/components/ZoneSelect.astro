@@ -23,7 +23,7 @@ const popular = cities.filter((city) => {
 const zones = all ? getTimeZones().filter((zone) => !seen.has(zone)) : [];
 ---
 
-<select id={id} class="input" aria-label={ariaLabel}>
+<select id={id} class="input" aria-label={ariaLabel} data-zone-select>
   <optgroup label={localizedZoneGroup("popular", locale)}>
     {
       popular.map((city) => {
@@ -48,3 +48,39 @@ const zones = all ? getTimeZones().filter((zone) => !seen.has(zone)) : [];
     )
   }
 </select>
+
+<script>
+  import { formatInZone, formatOffsetLabel, getOffsetMinutes } from "../lib/timezone";
+
+  function refreshZoneSelect(select: HTMLSelectElement): void {
+    const lang = (document.documentElement.lang || "en").toLowerCase();
+    const tag = lang.startsWith("hi") ? "hi-IN" : lang.startsWith("es") ? "es-ES" : "en-US";
+    const now = new Date();
+    for (const option of Array.from(select.options)) {
+      if (!option.dataset.baseLabel) option.dataset.baseLabel = option.textContent?.trim() ?? option.value;
+      const zone = option.value;
+      const base = option.dataset.baseLabel ?? zone;
+      if (!zone) continue;
+      try {
+        const time = formatInZone(now, zone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }, tag);
+        const offset = formatOffsetLabel(getOffsetMinutes(now, zone));
+        option.textContent = `${base} · ${time} (${offset})`;
+      } catch {
+        option.textContent = base;
+      }
+    }
+  }
+
+  function initZoneSelects(): void {
+    document.querySelectorAll<HTMLSelectElement>("select[data-zone-select]").forEach((select) => {
+      if (select.dataset.zoneBound === "1") return;
+      select.dataset.zoneBound = "1";
+      refreshZoneSelect(select);
+      select.addEventListener("focus", () => refreshZoneSelect(select));
+      select.addEventListener("pointerdown", () => refreshZoneSelect(select));
+    });
+  }
+
+  initZoneSelects();
+  document.addEventListener("astro:page-load", initZoneSelects);
+</script>

@@ -230,6 +230,10 @@ const tools: Record<string, ToolContent> = {
     ],
   
             ui: {
+          presetsLabel: "Preajustes",
+          presetClassic: "Clásico 25/5/15",
+          presetDeep: "Profundo 50/10/30",
+          presetShort: "Corto 15/3/10",
         mode: "Modo",
         pomodoroMode: "modo pomodoro",
         focus: "Enfoque",

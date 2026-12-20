@@ -2,6 +2,7 @@
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import SearchBar from "@/components/SearchBar.astro";
 import LocalClock from "@/components/LocalClock.astro";
+import QuickConvert from "@/components/QuickConvert.astro";
 import SectionHeading from "@/components/SectionHeading.astro";
 import ToolCard from "@/components/ToolCard.astro";
 import CategoryCard from "@/components/CategoryCard.astro";
@@ -80,6 +81,10 @@ const whyChronova = [
 
         <div class="enter mt-8 max-w-xl" style="--enter-delay: 200ms">
           <SearchBar id="home-search" size="lg" placeholder={t(locale, "home.searchPlaceholder")} />
+        </div>
+
+        <div class="enter mt-4 max-w-xl" style="--enter-delay: 240ms">
+          <QuickConvert />
         </div>
 
         <p class="enter mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted" style="--enter-delay: 260ms">

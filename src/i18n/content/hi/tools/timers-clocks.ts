@@ -229,6 +229,10 @@ const tools: Record<string, ToolContent> = {
       },
     ],
                         ui: {
+          presetsLabel: "प्रीसेट",
+          presetClassic: "क्लासिक 25/5/15",
+          presetDeep: "गहरा 50/10/30",
+          presetShort: "छोटा 15/3/10",
         mode: "मोड",
         pomodoroMode: "पोमोडोरो मोड",
         focus: "फ़ोकस",

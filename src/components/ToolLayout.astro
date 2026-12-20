@@ -31,6 +31,8 @@ interface Props {
   related?: string[];
   /** Optional page-specific Open Graph image path (e.g. /og/tools/world-clock.png). */
   image?: string;
+  /** Opt in to syncing this tool's form inputs with URL query parameters. */
+  urlSync?: boolean;
 }
 
 const {
@@ -42,6 +44,7 @@ const {
   faqs: faqsProp,
   related,
   image,
+  urlSync = false,
 } = Astro.props;
 
 const tool = getTool(slug);
@@ -73,6 +76,23 @@ const Icon = getIcon(tool.icon);
 
 const origin = (Astro.site ?? new URL(site.url)).origin;
 const url = new URL(href(tool.route), origin).href;
+
+// Strings for the shared client-side tool chrome (toolbar, history, mobile bar).
+const toolStrings = {
+  copyResult: t(locale, "toolbar.copyResult"),
+  copyLink: t(locale, "toolbar.copyLink"),
+  print: t(locale, "toolbar.print"),
+  noResult: t(locale, "toolbar.noResult"),
+  linkCopied: t(locale, "toolbar.linkCopied"),
+  copyFailed: t(locale, "toolbar.copyFailed"),
+  historyTitle: t(locale, "history.title"),
+  restore: t(locale, "history.restore"),
+  clear: t(locale, "history.clear"),
+  restored: t(locale, "history.restored"),
+  cleared: t(locale, "history.cleared"),
+  tipsDismiss: t(locale, "tips.dismiss"),
+  mobileAria: t(locale, "mobile.aria"),
+};
 
 const picked: Tool[] = [];
 const add = (candidate: Tool | undefined) => {
@@ -149,7 +169,7 @@ const jsonLd = [
       ]}
     />
 
-    <div class="mx-auto mt-6 max-w-4xl">
+    <div class="mx-auto mt-6 max-w-4xl" data-tool-strings={JSON.stringify(toolStrings)}>
       <header>
         <div class="flex items-start gap-4">
           <span
@@ -196,11 +216,76 @@ const jsonLd = [
           <span class="badge">{t(locale, "tool.noSignup")}</span>
           <span class="badge">{t(locale, "tool.inBrowser")}</span>
         </div>
+
+        <div
+          class="mt-5 flex flex-wrap items-center gap-2"
+          role="toolbar"
+          aria-label={t(locale, "toolbar.aria")}
+          data-tool-toolbar
+        >
+          <button type="button" class="btn-secondary px-3 py-1.5 text-xs" data-toolbar-copy-result>
+            {toolStrings.copyResult}
+          </button>
+          <button type="button" class="btn-secondary px-3 py-1.5 text-xs" data-toolbar-copy-link>
+            {toolStrings.copyLink}
+          </button>
+          <button type="button" class="btn-secondary px-3 py-1.5 text-xs" data-toolbar-print>
+            {toolStrings.print}
+          </button>
+        </div>
+
+        {
+          howTo.length > 0 && (
+            <details
+              class="group mt-4 rounded-card border border-accent-line/60 bg-accent-soft/40 px-4 py-3 text-sm text-ink-secondary"
+              data-tool-tips
+            >
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-3 font-medium text-ink [&::-webkit-details-marker]:hidden">
+                <span>{t(locale, "tips.button")}</span>
+                <span class="text-xs text-ink-muted transition-transform group-open:rotate-180" aria-hidden="true">
+                  ▾
+                </span>
+              </summary>
+              <ol class="mt-3 space-y-2">
+                {howTo.map((step, index) => (
+                  <li class="flex gap-2.5">
+                    <span class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-[11px] font-semibold text-ink-secondary tabular-nums" aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    <span class="leading-relaxed">{step}</span>
+                  </li>
+                ))}
+              </ol>
+              <div class="mt-3 flex justify-end">
+                <button type="button" class="btn-secondary px-3 py-1.5 text-xs" data-tips-dismiss>
+                  {toolStrings.tipsDismiss}
+                </button>
+              </div>
+            </details>
+          )
+        }
       </header>
 
-      <div class="mt-7">
+      <div class="mt-7" data-tool-body data-url-sync={urlSync ? "true" : undefined}>
         <slot />
       </div>
+
+      <section
+        class="mt-8 rounded-card border border-line bg-surface-subtle p-5"
+        aria-labelledby="tool-history-heading"
+        data-tool-history
+        hidden
+      >
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="tool-history-heading" class="text-sm font-semibold tracking-[-0.01em] text-ink">
+            {toolStrings.historyTitle}
+          </h2>
+          <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-history-clear>
+            {toolStrings.clear}
+          </button>
+        </div>
+        <ul class="mt-3 space-y-2" data-history-list></ul>
+      </section>
 
       <noscript>
         <div class="mt-6 rounded-card border border-line bg-surface-subtle p-5 text-sm leading-relaxed text-ink-secondary">
@@ -310,11 +395,44 @@ const jsonLd = [
   </div>
 
   <p id="tool-announcer" class="sr-only" role="status" aria-live="polite"></p>
+
+  <div class="h-16 md:hidden" aria-hidden="true"></div>
+  <nav
+    class="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md md:hidden print:hidden"
+    style="padding-bottom: env(safe-area-inset-bottom)"
+    aria-label={toolStrings.mobileAria}
+    data-mobile-bar
+  >
+    <div class="mx-auto flex max-w-lg items-stretch justify-around">
+      <a href={href("/")} class="flex flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] font-medium text-ink-secondary transition-colors hover:text-ink">
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg>
+        <span>{t(locale, "mobile.home")}</span>
+      </a>
+      <a href={href("/tools/")} class="flex flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] font-medium text-ink-secondary transition-colors hover:text-ink">
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>{t(locale, "mobile.tools")}</span>
+      </a>
+      <button type="button" data-mobile-search class="flex flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] font-medium text-ink-secondary transition-colors hover:text-ink">
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <span>{t(locale, "mobile.search")}</span>
+      </button>
+      <button type="button" data-mobile-share class="flex flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] font-medium text-ink-secondary transition-colors hover:text-ink">
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+        <span>{t(locale, "mobile.share")}</span>
+      </button>
+      <button type="button" data-mobile-top class="flex flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] font-medium text-ink-secondary transition-colors hover:text-ink">
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+        <span>{t(locale, "mobile.top")}</span>
+      </button>
+    </div>
+  </nav>
 </BaseLayout>
 
 <script>
   import { FAVORITES_EVENT, isFavoriteHref, toggleFavoriteHref } from "@/lib/favorites";
-  import { initCopyButtons, showToast } from "@/lib/tool-ui";
+  import { addHistoryEntry, clearHistoryForPath, getHistoryForPath, type HistoryEntry } from "@/lib/history";
+  import { initUrlState } from "@/lib/url-state";
+  import { announce, copyText, initCopyButtons, showToast } from "@/lib/tool-ui";
   import { recordToolVisit } from "@/lib/usage";
   initCopyButtons();
 
@@ -351,4 +469,280 @@ const jsonLd = [
   };
   initFavoriteToggle();
   document.addEventListener("astro:page-load", initFavoriteToggle);
+
+  const normalizeHistoryPath = (value: string): string => {
+    let path = value.split("?")[0].split("#")[0];
+    path = path.replace(/^\/(hi|es)(?=\/|$)/, "") || "/";
+    if (!path.startsWith("/")) path = `/${path}`;
+    if (!path.endsWith("/")) path = `${path}/`;
+    return path;
+  };
+
+  const parseToolStrings = (): Record<string, string> => {
+    const host = document.querySelector<HTMLElement>("[data-tool-strings]");
+    try {
+      return JSON.parse(host?.dataset.toolStrings || "{}");
+    } catch {
+      return {};
+    }
+  };
+
+  const setupToolChrome = () => {
+    const body = document.querySelector<HTMLElement>("[data-tool-body]");
+    if (!body || body.dataset.chromeBound === "1") {
+      // Even when the body is already bound, the toolbar/tips/history elements
+      // are re-rendered with each page, so refresh the lightweight bindings.
+    }
+    const strings = parseToolStrings();
+    const slug = document.querySelector<HTMLElement>("[data-tool-usage]")?.dataset.toolSlug ?? "";
+    const host = body?.closest<HTMLElement>("[data-tool-strings]") ?? document;
+
+    const bindOnce = (el: HTMLElement | null, key: string, handler: () => void) => {
+      if (!el || el.dataset[key] === "1") return;
+      el.dataset[key] = "1";
+      el.addEventListener("click", handler);
+    };
+
+    // ---- Unified result toolbar -------------------------------------------
+    bindOnce(host.querySelector<HTMLElement>("[data-toolbar-copy-result]"), "boundCopyResult", () => {
+      const candidate = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-copy-target], [data-copy-value]"),
+      ).find((el) => !el.closest("[data-tool-history]") && el.getClientRects().length > 0);
+      if (candidate) {
+        candidate.click();
+        return;
+      }
+      const resultEl = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          "[data-history-result], [data-result-output], output, [id$='-result'], [id$='-out-main']",
+        ),
+      ).find(
+        (el) =>
+          !el.closest("[data-tool-history]") &&
+          !el.hidden &&
+          el.getClientRects().length > 0 &&
+          (el.textContent?.trim().length ?? 0) > 0,
+      );
+      const text = resultEl?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+      if (!text) {
+        showToast(strings.noResult || "No result to copy yet");
+        return;
+      }
+      void copyText(text).then((ok) => {
+        showToast(
+          ok ? strings.copyResult || "Copied" : strings.copyFailed || "Copy failed — try again",
+          ok ? "success" : "default",
+        );
+        if (ok) announce(strings.copyResult || "Copied");
+      });
+    });
+
+    bindOnce(host.querySelector<HTMLElement>("[data-toolbar-copy-link]"), "boundCopyLink", () => {
+      void copyText(window.location.href).then((ok) => {
+        showToast(
+          ok ? strings.linkCopied || "Link copied to clipboard" : strings.copyFailed || "Copy failed — try again",
+          ok ? "success" : "default",
+        );
+        if (ok) announce(strings.linkCopied || "Link copied to clipboard");
+      });
+    });
+
+    bindOnce(host.querySelector<HTMLElement>("[data-toolbar-print]"), "boundPrint", () => {
+      window.print();
+    });
+
+    // ---- Tool-specific quick tips -----------------------------------------
+    const tips = host.querySelector<HTMLDetailsElement>("[data-tool-tips]");
+    if (tips && tips.dataset.boundTips !== "1") {
+      tips.dataset.boundTips = "1";
+      const TIPS_KEY = "chronova-tips-dismissed";
+      const dismissed = (): boolean => {
+        try {
+          const raw = JSON.parse(window.localStorage.getItem(TIPS_KEY) || "[]");
+          return Array.isArray(raw) && raw.includes(slug);
+        } catch {
+          return false;
+        }
+      };
+      if (!dismissed()) tips.open = true;
+      const dismiss = () => {
+        tips.open = false;
+        try {
+          const raw = JSON.parse(window.localStorage.getItem(TIPS_KEY) || "[]");
+          const list = Array.isArray(raw) ? raw.filter((item): item is string => typeof item === "string") : [];
+          if (!list.includes(slug)) {
+            list.push(slug);
+            window.localStorage.setItem(TIPS_KEY, JSON.stringify(list.slice(-120)));
+          }
+        } catch {
+          /* storage unavailable */
+        }
+      };
+      bindOnce(tips.querySelector<HTMLElement>("[data-tips-dismiss]"), "boundTipsDismiss", dismiss);
+    }
+
+    // ---- Recent calculations history --------------------------------------
+    const historyRoot = host.querySelector<HTMLElement>("[data-tool-history]");
+    const historyList = historyRoot?.querySelector<HTMLElement>("[data-history-list]");
+    const clearHistoryBtn = historyRoot?.querySelector<HTMLElement>("[data-history-clear]");
+    if (historyRoot && historyList) {
+      const dateFormatter = new Intl.DateTimeFormat(document.documentElement.lang || "en", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+      const restoreEntry = (entry: HistoryEntry) => {
+        for (const [id, value] of Object.entries(entry.fields)) {
+          const control = body?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+            `#${CSS.escape(id)}`,
+          );
+          if (!control) continue;
+          if (control instanceof HTMLInputElement && control.type === "checkbox") {
+            control.checked = value === "1";
+          } else if (control instanceof HTMLInputElement && control.type === "radio") {
+            control.checked = control.value === value;
+          } else {
+            control.value = value;
+          }
+          control.dispatchEvent(new Event("input", { bubbles: true }));
+          control.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        showToast(strings.restored || "Previous calculation restored", "success");
+        announce(strings.restored || "Previous calculation restored");
+        body?.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+      const renderHistory = () => {
+        const path = normalizeHistoryPath(window.location.pathname);
+        const entries = getHistoryForPath(path);
+        historyRoot.hidden = entries.length === 0;
+        historyList.replaceChildren();
+        for (const entry of entries) {
+          const li = document.createElement("li");
+          li.className = "flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2";
+          const info = document.createElement("div");
+          info.className = "min-w-0";
+          const summary = document.createElement("p");
+          summary.className = "truncate text-sm text-ink";
+          summary.textContent = entry.summary || strings.historyTitle || "Calculation";
+          summary.title = entry.summary;
+          const time = document.createElement("p");
+          time.className = "mt-0.5 text-[11px] text-ink-muted";
+          time.textContent = dateFormatter.format(new Date(entry.at));
+          info.append(summary, time);
+          const restore = document.createElement("button");
+          restore.type = "button";
+          restore.className = "btn-secondary shrink-0 px-2.5 py-1.5 text-xs";
+          restore.textContent = strings.restore || "Restore";
+          restore.addEventListener("click", () => restoreEntry(entry));
+          li.append(info, restore);
+          historyList.append(li);
+        }
+      };
+      renderHistory();
+      if (clearHistoryBtn && clearHistoryBtn.dataset.boundHistory !== "1") {
+        clearHistoryBtn.dataset.boundHistory = "1";
+        clearHistoryBtn.addEventListener("click", () => {
+          clearHistoryForPath(normalizeHistoryPath(window.location.pathname));
+          renderHistory();
+          showToast(strings.cleared || "Calculation history cleared");
+        });
+      }
+
+      // Record input snapshots after the visitor pauses (debounced).
+      let captureTimer = 0;
+      let captureEnabled = false;
+      window.setTimeout(() => {
+        captureEnabled = true;
+      }, 1100);
+      const collectFields = (): Record<string, string> => {
+        const fields: Record<string, string> = {};
+        if (!body) return fields;
+        for (const control of Array.from(
+          body.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+            "input[id], select[id], textarea[id]",
+          ),
+        )) {
+          if (control.closest("[data-tool-history], [data-tool-tips]")) continue;
+          if (control.matches("[data-url-skip], [type='password'], [type='file'], [type='hidden'], [data-history-ignore]")) continue;
+          if (control.disabled) continue;
+          const id = control.id;
+          if (control instanceof HTMLInputElement) {
+            if (control.type === "checkbox") fields[id] = control.checked ? "1" : "";
+            else if (control.type === "radio") {
+              if (control.checked) fields[id] = control.value;
+            } else fields[id] = control.value;
+          } else {
+            fields[id] = control.value;
+          }
+        }
+        return fields;
+      };
+      const captureSnapshot = () => {
+        const fields = collectFields();
+        const values = Object.values(fields).filter((value) => value !== "");
+        if (values.length === 0) return;
+        const path = normalizeHistoryPath(window.location.pathname);
+        const latest = getHistoryForPath(path)[0];
+        if (latest && JSON.stringify(latest.fields) === JSON.stringify(fields)) return;
+        const resultEl = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            "[data-history-result], [data-result-output], output, [id$='-result'], [id$='-out-main']",
+          ),
+        ).find(
+          (el) =>
+            !el.closest("[data-tool-history]") &&
+            !el.hidden &&
+            el.getClientRects().length > 0 &&
+            (el.textContent?.trim().length ?? 0) > 0,
+        );
+        const inputsPart = values
+          .slice(0, 2)
+          .map((value) => value.replace(/\s+/g, " ").slice(0, 28))
+          .join(" · ");
+        const resultPart = (resultEl?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 48);
+        const summary = [inputsPart, resultPart].filter(Boolean).join(" → ").slice(0, 110);
+        addHistoryEntry({ path, at: Date.now(), summary: summary || path, fields });
+        renderHistory();
+      };
+      const scheduleCapture = (event: Event) => {
+        if (!captureEnabled) return;
+        const target = event.target as HTMLElement | null;
+        if (!target?.matches("input[id], select[id], textarea[id]")) return;
+        if (target.closest("[data-tool-history], [data-tool-tips], [data-url-skip]")) return;
+        window.clearTimeout(captureTimer);
+        captureTimer = window.setTimeout(captureSnapshot, 900);
+      };
+      if (body && body.dataset.historyBound !== "1") {
+        body.dataset.historyBound = "1";
+        body.addEventListener("input", scheduleCapture);
+        body.addEventListener("change", scheduleCapture);
+      }
+    }
+
+    // ---- Mobile quick action bar ------------------------------------------
+    const mobileBar = document.querySelector<HTMLElement>("[data-mobile-bar]");
+    if (mobileBar) {
+      bindOnce(mobileBar.querySelector<HTMLElement>("[data-mobile-search]"), "boundMobileSearch", () => {
+        window.dispatchEvent(new Event("chronova:open-palette"));
+      });
+      bindOnce(mobileBar.querySelector<HTMLElement>("[data-mobile-share]"), "boundMobileShare", () => {
+        void copyText(window.location.href).then((ok) => {
+          showToast(
+            ok ? strings.linkCopied || "Link copied to clipboard" : strings.copyFailed || "Copy failed — try again",
+            ok ? "success" : "default",
+          );
+        });
+      });
+      bindOnce(mobileBar.querySelector<HTMLElement>("[data-mobile-top]"), "boundMobileTop", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+
+    // ---- Opt-in URL state sync -------------------------------------------
+    if (body?.hasAttribute("data-url-sync")) {
+      initUrlState(body);
+    }
+  };
+
+  setupToolChrome();
+  document.addEventListener("astro:page-load", setupToolChrome);
 </script>

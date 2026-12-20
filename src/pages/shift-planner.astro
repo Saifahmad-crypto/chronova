@@ -41,6 +41,10 @@ const ui = useToolUi(locale, "shift-planner", {
   shiftTypeAria: "{day} shift type",
   offsetDays: "Offset (days)",
   generate: "Generate",
+  presetsLabel: "Presets",
+  presetTwoWeek: "2-week 4-on/3-off",
+  presetFourWeek: "4-week 5-on/2-off",
+  presetPanama: "Panama 2-2-3",
   teamRoster: "Team roster",
   exportCsv: "Export CSV",
   printView: "Print view",
@@ -169,6 +173,13 @@ const customDays = [
           />
         </div>
       ))}
+    </div>
+
+    <div class="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label={ui.presetsLabel}>
+      <span class="text-xs font-medium text-ink-muted">{ui.presetsLabel}</span>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-sp-preset data-sp-weeks="2" data-sp-pattern="4-on-3-off">{ui.presetTwoWeek}</button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-sp-preset data-sp-weeks="4" data-sp-pattern="5-on-2-off">{ui.presetFourWeek}</button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-sp-preset data-sp-weeks="4" data-sp-pattern="panama">{ui.presetPanama}</button>
     </div>
 
     <div class="mt-4 flex items-center gap-2">
@@ -391,6 +402,23 @@ const customDays = [
     if (customPatternDiv && patternSelect) {
       customPatternDiv.hidden = patternSelect.value !== "custom";
     }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-sp-preset]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (patternSelect && button.dataset.spPattern) {
+        patternSelect.value = button.dataset.spPattern;
+        patternSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      if (weeksSelect && button.dataset.spWeeks) {
+        weeksSelect.value = button.dataset.spWeeks;
+      }
+      if (startInput && !startInput.value) {
+        const today = new Date();
+        startInput.value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      }
+      generateBtn?.click();
+    });
   });
 
   generateBtn?.addEventListener("click", generate);

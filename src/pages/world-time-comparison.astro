@@ -17,6 +17,11 @@ const ui = useToolUi(locale, "world-time-comparison", {
   diffHours: "{h}h",
   diffMinutes: "{m}m",
   reference: "Reference",
+  copyAll: "Copy all",
+  copiedAll: "Comparison copied",
+  exportCsv: "Export CSV",
+  exportedCsv: "CSV downloaded",
+  copyFailed: "Copy failed — try again",
 });
 ---
 
@@ -49,7 +54,13 @@ const ui = useToolUi(locale, "world-time-comparison", {
 >
   <div hidden data-tool-ui={JSON.stringify(ui)}></div>
   <div class="panel">
-    <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">{ui.chooseCities}</h2>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-base font-semibold tracking-[-0.01em] text-ink">{ui.chooseCities}</h2>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="wtc-copy-all" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.copyAll}</button>
+        <button type="button" id="wtc-csv" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.exportCsv}</button>
+      </div>
+    </div>
     <div id="wtc-picker" class="mt-3 flex flex-wrap gap-2"></div>
   </div>
 
@@ -75,7 +86,8 @@ const ui = useToolUi(locale, "world-time-comparison", {
 <script>
   import { cities, localizedCityName } from "../lib/cities";
   import { formatInZone, formatOffsetLabel, getOffsetMinutes, getZonedParts } from "../lib/timezone";
-  import { byId, el, fmt, getToolUi } from "../lib/tool-ui";
+  import { byId, copyText, el, fmt, getToolUi, showToast } from "../lib/tool-ui";
+  import { downloadCsv } from "../lib/export";
   import { siteLocaleTag } from "../lib/prefs";
 
   const ui = getToolUi();
@@ -122,15 +134,29 @@ const ui = useToolUi(locale, "world-time-comparison", {
     return `${sign}${parts.join(" ")}`;
   }
 
+  type ComparisonRow = {
+    city: string;
+    country: string;
+    time: string;
+    date: string;
+    offset: string;
+    diff: string;
+  };
+  let lastRows: ComparisonRow[] = [];
+
   function renderTable() {
     if (!tbody) return;
     const now = new Date();
     const chosen = pickerCities.filter((city) => selected.has(city.id));
     tbody.replaceChildren();
     if (emptyEl) emptyEl.hidden = chosen.length > 0;
-    if (chosen.length === 0) return;
-    const referenceOffset = getOffsetMinutes(now, chosen[0].timeZone);
+    if (chosen.length === 0) {
+      lastRows = [];
+      return;
+    }
     const pad = (n: number) => String(n).padStart(2, "0");
+    const rows: ComparisonRow[] = [];
+    const referenceOffset = getOffsetMinutes(now, chosen[0].timeZone);
     for (const city of chosen) {
       const parts = getZonedParts(now, city.timeZone);
       const offset = getOffsetMinutes(now, city.timeZone);
@@ -140,18 +166,49 @@ const ui = useToolUi(locale, "world-time-comparison", {
       const cityName = localizedCityName(city);
       cityCell.append(el("p", "font-medium text-ink", cityName.city));
       cityCell.append(el("p", "text-xs text-ink-muted", cityName.country));
-      const timeCell = el("td", "px-4 py-2.5 font-medium text-ink tabular-nums", `${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`);
-      const dateCell = el("td", "px-4 py-2.5 text-ink-secondary", formatInZone(now, city.timeZone, { weekday: "short", day: "numeric", month: "short" }, siteLocaleTag()));
-      const offsetCell = el("td", "px-4 py-2.5 text-ink-secondary tabular-nums", formatOffsetLabel(offset));
-      const diffCell = el("td", "px-4 py-2.5 tabular-nums", formatDiff(offset - referenceOffset));
+      const timeText = `${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`;
+      const dateText = formatInZone(now, city.timeZone, { weekday: "short", day: "numeric", month: "short" }, siteLocaleTag());
+      const timeCell = el("td", "px-4 py-2.5 font-medium text-ink tabular-nums", timeText);
+      const dateCell = el("td", "px-4 py-2.5 text-ink-secondary", dateText);
+      const offsetText = formatOffsetLabel(offset);
+      const offsetCell = el("td", "px-4 py-2.5 text-ink-secondary tabular-nums", offsetText);
+      const diffText = formatDiff(offset - referenceOffset);
+      const diffCell = el("td", "px-4 py-2.5 tabular-nums", diffText);
       if (city === chosen[0]) {
         diffCell.textContent = ui.reference;
         diffCell.className = "px-4 py-2.5 text-xs font-medium text-accent-strong";
       }
       tr.append(cityCell, timeCell, dateCell, offsetCell, diffCell);
       tbody.append(tr);
+      rows.push({
+        city: cityName.city,
+        country: cityName.country,
+        time: timeText,
+        date: dateText,
+        offset: offsetText,
+        diff: city === chosen[0] ? ui.reference : diffText,
+      });
     }
+    lastRows = rows;
   }
+
+  byId<HTMLButtonElement>("wtc-copy-all")?.addEventListener("click", async () => {
+    if (lastRows.length === 0) return;
+    const text = lastRows
+      .map((row) => `${row.city}, ${row.country} — ${row.time} · ${row.date} · ${row.offset} · ${row.diff}`)
+      .join("\n");
+    const ok = await copyText(text);
+    showToast(ok ? ui.copiedAll : ui.copyFailed, ok ? "success" : "default");
+  });
+
+  byId<HTMLButtonElement>("wtc-csv")?.addEventListener("click", () => {
+    if (lastRows.length === 0) return;
+    downloadCsv("chronova-world-time-comparison.csv", [
+      [ui.colCity, ui.colLocalTime, ui.colDate, ui.colOffset, ui.colVsReference],
+      ...lastRows.map((row) => [row.city, row.time, row.date, row.offset, row.diff]),
+    ]);
+    showToast(ui.exportedCsv, "success");
+  });
 
   renderPicker();
   renderTable();

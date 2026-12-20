@@ -193,6 +193,11 @@ const tools: Record<string, ToolContent> = {
       },
     ],
                         ui: {
+          presetsLabel: "प्रीसेट",
+          presetStandard: "मानक 9–17",
+          presetEarly: "जल्दी 7–15",
+          presetLate: "देर 12–20",
+          presetFlexible: "लचीला 8–18",
         addCityLabel: "किसी प्रतिभागी का शहर या टाइमज़ोन जोड़ें",
         zoneAria: "जोड़ने के लिए शहर या टाइमज़ोन",
         addParticipant: "प्रतिभागी जोड़ें",
@@ -392,6 +397,10 @@ const tools: Record<string, ToolContent> = {
     ],
   
             ui: {
+          presetsLabel: "प्रीसेट",
+          presetTwoWeek: "2 हफ़्ते 4-ऑन/3-ऑफ़",
+          presetFourWeek: "4 हफ़्ते 5-ऑन/2-ऑफ़",
+          presetPanama: "पनामा 2-2-3",
               startDateLabel: "आरंभ तारीख़",
               weeksLabel: "कितने हफ़्ते बनाने हैं",
               weekOne: "1 हफ़्ता",

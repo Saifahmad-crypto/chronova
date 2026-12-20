@@ -1347,3 +1347,85 @@ details[open] > :not(summary) {
 .category-card-premium .group-hover\\:text-accent-strong {
   /* ensured via tailwind arbitrary variants in HTML */
 }
+
+/* UI polish layer --------------------------------------------------------- */
+@keyframes cv-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn-primary:hover:not(:disabled),
+  .btn-secondary:hover:not(:disabled),
+  .btn-ghost:hover:not(:disabled),
+  .btn-accent:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .btn-primary:active:not(:disabled),
+  .btn-secondary:active:not(:disabled),
+  .btn-ghost:active:not(:disabled),
+  .btn-accent:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  [data-tool-history]:not([hidden]),
+  [data-tool-tips][open] {
+    animation: cv-rise-in 220ms var(--ease-out-soft) both;
+  }
+}
+
+[data-tool-tips] > summary {
+  transition: color 150ms ease;
+}
+
+[data-tool-tips] > summary:hover {
+  color: var(--color-accent-strong);
+}
+
+[data-mobile-bar] {
+  box-shadow: 0 -8px 24px -16px rgb(0 0 0 / 0.35);
+}
+
+[data-mobile-bar] a,
+[data-mobile-bar] button {
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    transform 120ms var(--ease-out-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-mobile-bar] a:active,
+  [data-mobile-bar] button:active {
+    transform: scale(0.94);
+  }
+}
+
+[data-tool-history] li {
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+[data-tool-history] li:hover {
+  border-color: var(--color-line-strong);
+}
+
+@media (prefers-contrast: more) {
+  .card,
+  .card-interactive,
+  .panel,
+  .input,
+  .btn-secondary,
+  .btn-ghost,
+  [data-mobile-bar] {
+    border-color: var(--color-ink-secondary);
+  }
+}

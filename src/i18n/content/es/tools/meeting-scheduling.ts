@@ -193,6 +193,11 @@ const tools: Record<string, ToolContent> = {
       },
     ],
                         ui: {
+          presetsLabel: "Preajustes",
+          presetStandard: "Estándar 9–17",
+          presetEarly: "Temprano 7–15",
+          presetLate: "Tarde 12–20",
+          presetFlexible: "Flexible 8–18",
         addCityLabel: "Añade la ciudad o zona horaria de un participante",
         zoneAria: "Ciudad o zona horaria para añadir",
         addParticipant: "Añadir participante",
@@ -389,6 +394,10 @@ const tools: Record<string, ToolContent> = {
       },
     ],
     ui: {
+          presetsLabel: "Preajustes",
+          presetTwoWeek: "2 semanas 4-on/3-off",
+          presetFourWeek: "4 semanas 5-on/2-off",
+          presetPanama: "Panamá 2-2-3",
       startDateLabel: "Fecha de inicio",
       weeksLabel: "Semanas a generar",
       weekOne: "1 semana",

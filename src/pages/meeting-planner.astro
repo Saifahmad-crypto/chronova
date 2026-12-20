@@ -64,6 +64,11 @@ const ui = useToolUi(locale, "meeting-planner", {
     "No hour on {date} fits inside even half of the group's working hours. Try adding a wider day window or removing a far-away city.",
   needDateParticipant: "Add a valid date and at least one participant first",
   noSharedSlot: "No shared working slot on this date — try widening the window",
+  presetsLabel: "Presets",
+  presetStandard: "Standard 9–17",
+  presetEarly: "Early 7–15",
+  presetLate: "Late 12–20",
+  presetFlexible: "Flexible 8–18",
   emailGreeting: "Hi all,",
   emailBody: "Here are the times that fall inside everyone's working hours:",
   emailSignoff: "Reply with the slot that works best for you.",
@@ -184,6 +189,14 @@ const hourLabel = (hour: number) =>
           {endOptions.map((hour) => <option value={hour} selected={hour === 17}>{hourLabel(hour)}</option>)}
         </select>
       </div>
+    </div>
+
+    <div class="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={ui.presetsLabel}>
+      <span class="text-xs font-medium text-ink-muted">{ui.presetsLabel}</span>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-mp-preset data-mp-start="9" data-mp-end="17">{ui.presetStandard}</button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-mp-preset data-mp-start="7" data-mp-end="15">{ui.presetEarly}</button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-mp-preset data-mp-start="12" data-mp-end="20">{ui.presetLate}</button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-mp-preset data-mp-start="8" data-mp-end="18">{ui.presetFlexible}</button>
     </div>
 
     <div class="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
@@ -921,6 +934,19 @@ const hourLabel = (hour: number) =>
   dateInput?.addEventListener("input", update);
   startSelect?.addEventListener("change", update);
   endSelect?.addEventListener("change", update);
+
+  document.querySelectorAll<HTMLButtonElement>("[data-mp-preset]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (!startSelect || !endSelect) return;
+      const start = button.dataset.mpStart;
+      const end = button.dataset.mpEnd;
+      if (!start || !end) return;
+      startSelect.value = start;
+      endSelect.value = end;
+      startSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      endSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  });
 
   update();
 </script>

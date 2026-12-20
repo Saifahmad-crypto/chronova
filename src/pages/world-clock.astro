@@ -37,6 +37,18 @@ const ui = useToolUi(locale, "world-clock", {
   addedAnnounce: "{name} added",
   resetAnnounce: "World clock reset to default cities",
   resetToast: "World clock reset to defaults",
+  copyAll: "Copy all",
+  copiedAll: "All clocks copied",
+  copyFailed: "Copy failed — try again",
+  exportCsv: "Export CSV",
+  exportedCsv: "CSV downloaded",
+  dragHandle: "Drag {label} to reorder",
+  reordered: "{name} reordered",
+  csvCity: "City",
+  csvTimeZone: "Timezone",
+  csvLocalTime: "Local time",
+  csvDate: "Date",
+  csvOffset: "UTC offset",
 });
 
 const zones = getTimeZones();
@@ -119,6 +131,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
           <button type="button" data-wc-format="12" aria-pressed="false">{ui.hour12}</button>
         </div>
         <button type="button" id="wc-reset" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.resetDefaults}</button>
+        <button type="button" id="wc-copy-all" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.copyAll}</button>
+        <button type="button" id="wc-csv" class="btn-ghost px-2.5 py-1.5 text-xs">{ui.exportCsv}</button>
         <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-share-link>{ui.copyLink}</button>
       </div>
     </div>
@@ -140,7 +154,8 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     getZonedParts,
     isValidTimeZone,
   } from "../lib/timezone";
-  import { announce, byId, fmt, getToolUi, localISODate, pad2, pageSignal, setError, showToast } from "../lib/tool-ui";
+  import { announce, byId, copyText, fmt, getToolUi, localISODate, pad2, pageSignal, setError, showToast } from "../lib/tool-ui";
+  import { downloadCsv } from "../lib/export";
   import {
     applyDatePrefOptions,
     dateLocalePref,
@@ -175,6 +190,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
   let labels: Record<string, string> = loadLabels();
   let sitePrefs = getPrefs();
   let use12Hour = sitePrefs.timeFormat === "12";
+  let draggingZone: string | null = null;
   try {
     const savedFormat = window.localStorage.getItem(FORMAT_KEY);
     if (savedFormat === "12" || savedFormat === "24") use12Hour = savedFormat === "12";
@@ -326,6 +342,51 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     const actionClass =
       "flex size-10 items-center justify-center rounded-md border border-line text-xs text-ink-muted transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 sm:size-8";
 
+    const dragHandle = document.createElement("span");
+    dragHandle.className =
+      "flex size-10 cursor-grab select-none items-center justify-center rounded-md border border-line text-sm text-ink-muted transition-colors hover:border-line-strong hover:text-ink active:cursor-grabbing sm:size-8";
+    dragHandle.textContent = "⠿";
+    dragHandle.draggable = true;
+    dragHandle.title = fmt(ui.dragHandle, { label: displayLabel(timeZone) });
+    dragHandle.setAttribute("aria-label", fmt(ui.dragHandle, { label: displayLabel(timeZone) }));
+    dragHandle.addEventListener("dragstart", (event) => {
+      draggingZone = timeZone;
+      card.classList.add("opacity-60");
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", timeZone);
+      }
+    });
+    dragHandle.addEventListener("dragend", () => {
+      draggingZone = null;
+      card.classList.remove("opacity-60");
+      card.classList.remove("ring-2", "ring-accent");
+    });
+    card.addEventListener("dragover", (event) => {
+      if (!draggingZone || draggingZone === timeZone) return;
+      event.preventDefault();
+      card.classList.add("ring-2", "ring-accent");
+    });
+    card.addEventListener("dragleave", () => card.classList.remove("ring-2", "ring-accent"));
+    card.addEventListener("drop", (event) => {
+      event.preventDefault();
+      card.classList.remove("ring-2", "ring-accent");
+      if (!draggingZone || draggingZone === timeZone) return;
+      const moved = draggingZone;
+      const from = zones.indexOf(moved);
+      const to = zones.indexOf(timeZone);
+      draggingZone = null;
+      if (from < 0 || to < 0) return;
+      const next = [...zones];
+      next.splice(from, 1);
+      next.splice(to, 0, moved);
+      zones = next;
+      saveZones();
+      syncUrl();
+      render();
+      announce(fmt(ui.reordered, { name: displayLabel(moved) }));
+    });
+
     const index = zones.indexOf(timeZone);
     const upBtn = document.createElement("button");
     upBtn.type = "button";
@@ -361,7 +422,7 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
       announce(fmt(ui.removedAnnounce, { label: displayLabel(timeZone) }));
     });
 
-    actions.append(labelBtn, upBtn, downBtn, removeBtn);
+    actions.append(dragHandle, labelBtn, upBtn, downBtn, removeBtn);
     head.append(titleWrap, actions);
 
     const time = document.createElement("p");
@@ -583,6 +644,51 @@ const allOptions = zones.filter((zone) => !popularZoneSet.has(zone));
     syncFormatButtons();
     tick();
   }, pageAbort);
+
+  function clockRows() {
+    const now = new Date();
+    const timeOptions: Intl.DateTimeFormatOptions = use12Hour
+      ? { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }
+      : { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" };
+    const datePref = sitePrefs.dateFormat;
+    return zones.map((zone) => ({
+      label: displayLabel(zone),
+      zone,
+      time: formatInZone(now, zone, timeOptions, siteLocaleTag()),
+      date: formatInZone(
+        now,
+        zone,
+        applyDatePrefOptions({
+          weekday: "short",
+          month: "long",
+          day: "numeric",
+          ...(datePref === "ymd" ? { year: "numeric" as const } : {}),
+        }),
+        dateLocalePref(datePref),
+      ),
+      offset: formatOffsetLabel(getOffsetMinutes(now, zone)),
+    }));
+  }
+
+  byId<HTMLButtonElement>("wc-copy-all")?.addEventListener("click", async () => {
+    if (zones.length === 0) return;
+    const text = clockRows()
+      .map((row) => `${row.label} (${row.zone}): ${row.time} · ${row.date} · ${row.offset}`)
+      .join("\n");
+    const ok = await copyText(text);
+    showToast(ok ? ui.copiedAll : ui.copyFailed, ok ? "success" : "default");
+    if (ok) announce(ui.copiedAll);
+  });
+
+  byId<HTMLButtonElement>("wc-csv")?.addEventListener("click", () => {
+    if (zones.length === 0) return;
+    const rows = clockRows().map((row) => [row.label, row.zone, row.time, row.date, row.offset]);
+    downloadCsv("chronova-world-clock.csv", [
+      [ui.csvCity, ui.csvTimeZone, ui.csvLocalTime, ui.csvDate, ui.csvOffset],
+      ...rows,
+    ]);
+    showToast(ui.exportedCsv, "success");
+  });
 
   render();
   syncUrl();

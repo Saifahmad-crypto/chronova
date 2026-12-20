@@ -41,6 +41,10 @@ const ui = useToolUi(locale, "pomodoro-timer", {
   skippedToFocus: "Skipped to focus",
   resetDone: "Pomodoro timer reset",
   durationRange: "{label} must be between {min} and {max} minutes.",
+  presetsLabel: "Presets",
+  presetClassic: "Classic 25/5/15",
+  presetDeep: "Deep 50/10/30",
+  presetShort: "Short 15/3/10",
   tabRunning: "{time} · {mode} — Chronova",
   tabPaused: "Paused · {time} · {mode} — Chronova",
 });
@@ -105,6 +109,12 @@ const ui = useToolUi(locale, "pomodoro-timer", {
         <label for="pomo-long" class="mb-1 block text-xs font-medium text-ink-muted">{ui.longBreak}</label>
         <input id="pomo-long" type="number" class="input tabular-nums" min="1" max="180" step="1" inputmode="numeric" value="15" />
       </div>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label={ui.presetsLabel}>
+      <span class="text-xs font-medium text-ink-muted">{ui.presetsLabel}</span>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-pomo-preset="25,5,15" aria-pressed="false">{ui.presetClassic}</button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-pomo-preset="50,10,30" aria-pressed="false">{ui.presetDeep}</button>
+      <button type="button" class="btn-ghost px-2.5 py-1.5 text-xs" data-pomo-preset="15,3,10" aria-pressed="false">{ui.presetShort}</button>
     </div>
     <p id="pomo-error" class="field-error" role="alert" hidden></p>
   </div>
@@ -417,6 +427,21 @@ const ui = useToolUi(locale, "pomodoro-timer", {
   }
 
   [focusInput, shortInput, longInput].forEach((input) => input?.addEventListener("input", onDurationInput));
+
+  document.querySelectorAll<HTMLButtonElement>("[data-pomo-preset]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (state !== "idle") return;
+      const [focusMin, shortMin, longMin] = (button.dataset.pomoPreset ?? "").split(",").map(Number);
+      if (![focusMin, shortMin, longMin].every((value) => Number.isFinite(value))) return;
+      if (focusInput) focusInput.value = String(focusMin);
+      if (shortInput) shortInput.value = String(shortMin);
+      if (longInput) longInput.value = String(longMin);
+      document.querySelectorAll<HTMLButtonElement>("[data-pomo-preset]").forEach((item) => {
+        item.setAttribute("aria-pressed", String(item === button));
+      });
+      onDurationInput();
+    });
+  });
 
   totalMs = durationFor(mode);
   remainingMs = totalMs;
