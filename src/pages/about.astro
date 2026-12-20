@@ -21,7 +21,7 @@ const jsonLd = [
     description: t(locale, "about.metaDesc"),
     url: pageUrl,
     inLanguage: locale,
-    isPartOf: { "@type": "WebSite", name: site.name, url: site.url },
+    isPartOf: { "@type": "WebSite", name: site.name, url: origin },
     mainEntity: {
       "@type": "Person",
       name: creator.name,

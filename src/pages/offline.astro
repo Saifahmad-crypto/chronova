@@ -6,7 +6,8 @@
 import { strings } from "@/i18n/strings";
 import { site } from "@/data/site";
 
-const canonical = new URL("/offline/", site.url).href;
+const origin = (Astro.site ?? new URL(site.url)).origin;
+const canonical = new URL("/offline/", origin).href;
 
 const payload = Object.fromEntries(
   (["en", "hi", "es"] as const).map((locale) => [
@@ -33,7 +34,7 @@ const payload = Object.fromEntries(
     <link rel="canonical" href={canonical} />
     <meta property="og:title" content="You're offline — Chronova" />
     <meta property="og:description" content="Chronova works offline for pages you've already visited." />
-    <meta property="og:image" content={new URL("/og-image.png", site.url).href} />
+    <meta property="og:image" content={new URL("/og-image.png", origin).href} />
     <meta name="twitter:card" content="summary_large_image" />
     <title>You're offline — Chronova</title>
     <style>

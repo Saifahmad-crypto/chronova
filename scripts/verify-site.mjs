@@ -184,5 +184,46 @@ if (brokenLinks.size) {
   ok(`all internal href/src targets resolve across ${htmlFiles.length} HTML pages`);
 }
 
+// 7. Canonical origin consistency (SITE_URL or default brand origin).
+const expectedOrigin = (process.env.SITE_URL ?? "https://chronova.tools").replace(/\/$/, "");
+let wrongCanonical = 0;
+let wrongOgUrl = 0;
+let wrongJsonLdUrl = 0;
+const ABS_KEYS = new Set(["url", "item", "mainEntityOfPage", "logo", "image", "target", "@id"]);
+function checkJsonLdUrls(value) {
+  if (Array.isArray(value)) {
+    for (const item of value) checkJsonLdUrls(item);
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value)) {
+    if (typeof child === "string" && ABS_KEYS.has(key) && /^https?:\/\//.test(child)) {
+      if (!child.startsWith(expectedOrigin)) wrongJsonLdUrl += 1;
+    } else if (child && typeof child === "object") {
+      checkJsonLdUrls(child);
+    }
+  }
+}
+for (const f of htmlFiles) {
+  const html = readFileSync(f.path, "utf8");
+  const canonical = html.match(/rel="canonical" href="([^"]*)"/)?.[1] ?? "";
+  if (!canonical.startsWith(expectedOrigin)) wrongCanonical += 1;
+  const ogUrl = html.match(/property="og:url" content="([^"]*)"/)?.[1];
+  if (ogUrl !== undefined && !ogUrl.startsWith(expectedOrigin)) wrongOgUrl += 1;
+  for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    try {
+      checkJsonLdUrls(JSON.parse(m[1]));
+    } catch {
+      /* reported above */
+    }
+  }
+}
+if (wrongCanonical) fail(`${wrongCanonical} pages have canonical outside ${expectedOrigin}`);
+if (wrongOgUrl) fail(`${wrongOgUrl} pages have og:url outside ${expectedOrigin}`);
+if (wrongJsonLdUrl) fail(`${wrongJsonLdUrl} JSON-LD URLs outside ${expectedOrigin}`);
+if (!wrongCanonical && !wrongOgUrl && !wrongJsonLdUrl) {
+  ok(`canonical, og:url and JSON-LD URLs consistently use ${expectedOrigin}`);
+}
+
 console.log(`\n${failed === 0 ? "Site verification passed." : `${failed} site verification check(s) failed.`}`);
 process.exit(failed === 0 ? 0 : 1);

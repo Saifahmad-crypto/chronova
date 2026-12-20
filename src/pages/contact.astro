@@ -9,6 +9,7 @@ import { t } from "@/i18n/strings";
 import { site } from "@/data/site";
 
 const locale: Locale = localeFromPath(Astro.url.pathname);
+const origin = (Astro.site ?? new URL(site.url)).origin;
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -17,7 +18,7 @@ const jsonLd = {
   description: t(locale, "contact.metaDesc"),
   url: Astro.url.href,
   inLanguage: locale,
-  isPartOf: { "@type": "WebSite", name: site.name, url: site.url },
+  isPartOf: { "@type": "WebSite", name: site.name, url: origin },
   mainEntity: {
     "@type": "Person",
     name: creator.name,
