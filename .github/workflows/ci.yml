@@ -85,4 +85,13 @@ jobs:
         run: npm run build
 
       - name: Lighthouse CI (performance, a11y, SEO and resource budgets)
-        run: npx --yes @lhci/cli autorun
+        run: |
+          npm run preview -- --port 4321 > /tmp/chronova-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill $PREVIEW_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:4321/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://localhost:4321/ > /dev/null || { cat /tmp/chronova-preview.log; exit 1; }
+          npx --yes @lhci/cli autorun
