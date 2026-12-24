@@ -1,0 +1,149 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "pay-period-calculator", {
+  anchorLabel: "Start date (next payday)",
+  freqLabel: "Pay frequency",
+  freqWeekly: "Weekly (every 7 days)",
+  freqBiweekly: "Biweekly (every 14 days)",
+  freqSemimonthly: "Semimonthly (1st & 15th, or 15th & last day)",
+  freqMonthly: "Monthly (same day each month)",
+  nextPayday: "Next payday",
+  daysValue: "in {n} days",
+  upcomingTitle: "Upcoming paydays",
+  errorInvalid: "Enter a valid start date to generate paydays.",
+});
+---
+
+<ToolLayout
+  slug="pay-period-calculator"
+  seoTitle="Pay Period Calculator — Weekly, Biweekly, Semimonthly & Monthly Paydays"
+  seoDescription="Enter your next payday and pay frequency to generate the upcoming payday schedule for weekly, biweekly, semimonthly and monthly pay periods."
+  intro="Map out your paydays for the months ahead. Choose the date of an upcoming (or most recent) payday and your pay frequency, and the calculator lists the next twelve dates — useful for budgeting, bill planning and checking a payroll calendar."
+  howTo={[
+    "Pick a known payday as the starting date.",
+    "Choose weekly, biweekly, semimonthly or monthly.",
+    "Review the next twelve paydays and the countdown to the first one.",
+  ]}
+  faqs={[
+    {
+      question: "How do semimonthly pay periods work?",
+      answer:
+        "Semimonthly pay means two paydays a month, usually the 1st and 15th or the 15th and last day of the month. Pick a start date on or before the 15th to get the 1st-and-15th schedule, or after the 15th for the 15th-and-last-day schedule.",
+    },
+    {
+      question: "What is the difference between biweekly and semimonthly?",
+      answer:
+        "Biweekly pays every 14 days, which gives 26 paydays a year and slowly moves through the weekdays. Semimonthly pays twice a month, giving 24 paydays a year on fixed calendar dates.",
+    },
+    {
+      question: "What happens to monthly paydays on short months?",
+      answer:
+        "If your chosen day does not exist in a month (for example the 31st in April), the monthly schedule uses the last day of that month instead.",
+    },
+  ]}
+  related={["timesheet-calculator", "overtime-pay-calculator", "business-days-calculator"]}
+>
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="pp-anchor" class="field-label">{ui.anchorLabel}</label>
+        <input id="pp-anchor" type="date" class="input" />
+      </div>
+      <div>
+        <label for="pp-freq" class="field-label">{ui.freqLabel}</label>
+        <select id="pp-freq" class="input">
+          <option value="weekly">{ui.freqWeekly}</option>
+          <option value="biweekly" selected>{ui.freqBiweekly}</option>
+          <option value="semimonthly">{ui.freqSemimonthly}</option>
+          <option value="monthly">{ui.freqMonthly}</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite">
+    <div class="result-box">
+      <p class="result-label">{ui.nextPayday}</p>
+      <p id="pp-next" class="mt-1 text-2xl font-semibold text-ink tabular-nums">—</p>
+      <div class="mt-4">
+        <p class="result-label">{ui.upcomingTitle}</p>
+        <ol id="pp-list" class="mt-2 grid gap-2 text-sm text-ink sm:grid-cols-2 lg:grid-cols-3"></ol>
+      </div>
+      <p id="pp-error" class="mt-4 text-sm text-danger" role="alert" hidden></p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { diffDays, parseISODate, type DateParts } from "../lib/date-math";
+  import { generatePaydays, type PayFrequency } from "../lib/pay-period";
+  import { byId, fmt, getToolUi, localISODate, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+
+  const ui = getToolUi();
+  const anchorInput = byId<HTMLInputElement>("pp-anchor");
+  const freqSelect = byId<HTMLSelectElement>("pp-freq");
+  const nextEl = byId("pp-next");
+  const listEl = byId("pp-list");
+  const errorEl = byId("pp-error");
+
+  function formatDate(parts: DateParts): string {
+    return new Intl.DateTimeFormat(siteLocaleTag(), {
+      weekday: "short",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(parts.year, parts.month - 1, parts.day)));
+  }
+
+  function todayParts(): DateParts {
+    return parseISODate(localISODate()) ?? { year: 2026, month: 1, day: 1 };
+  }
+
+  function update(): void {
+    const anchor = parseISODate(anchorInput?.value ?? "");
+    const frequency = (freqSelect?.value ?? "biweekly") as PayFrequency;
+    if (!anchor) {
+      setText(nextEl, "—");
+      listEl?.replaceChildren();
+      if (errorEl) {
+        errorEl.hidden = false;
+        errorEl.textContent = ui.errorInvalid;
+      }
+      return;
+    }
+    if (errorEl) {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
+    const dates = generatePaydays(anchor, frequency, 12);
+    const first = dates[0];
+    if (first) {
+      const days = diffDays(todayParts(), first);
+      setText(nextEl, `${formatDate(first)} · ${fmt(ui.daysValue, { n: days })}`);
+    } else {
+      setText(nextEl, "—");
+    }
+    if (listEl) {
+      listEl.replaceChildren();
+      for (const date of dates) {
+        const item = document.createElement("li");
+        item.className = "rounded-lg border border-line px-3 py-1.5 tabular-nums";
+        item.textContent = formatDate(date);
+        listEl.appendChild(item);
+      }
+    }
+  }
+
+  anchorInput?.addEventListener("change", update);
+  anchorInput?.addEventListener("input", update);
+  freqSelect?.addEventListener("change", update);
+  if (anchorInput && !anchorInput.value) anchorInput.value = localISODate();
+  update();
+</script>

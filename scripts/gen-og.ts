@@ -124,7 +124,7 @@ async function main() {
     {
       slug: "home",
       name: "Chronova",
-      summary: "72 time and date tools — clocks, timers, date math and planners. All local, private and free.",
+      summary: "92 time and date tools - clocks, timers, date math and planners. All local, private and free.",
       icon: ICONS.clock,
       outPath: join(root, "public", "og", "home.png"),
     },

@@ -510,6 +510,80 @@ const tools: Record<string, ToolContent> = {
       eventDecemberSolstice: "Solsticio de diciembre",
     },
   },
+  "hijri-date-converter": {
+    seoTitle: "Convertidor de fechas hijri — calendario gregoriano ⇄ hijri (islámico)",
+    seoDescription: "Convierte cualquier fecha gregoriana a su fecha hijri (islámica) y viceversa, sin conexión. Muestra el día de la semana, el mes y una nota sobre el avistamiento lunar.",
+    intro: "Convierte fechas entre el calendario gregoriano y el calendario hijri (islámico) en ambos sentidos. Escribe una fecha gregoriana para ver su equivalente hijri, o ajusta el día, mes y año hijri para obtener la fecha gregoriana; todo se calcula sin conexión en tu navegador.",
+    howTo: [
+      "Elige una fecha gregoriana o pulsa Hoy.",
+      "Consulta la fecha hijri equivalente, el mes y el día de la semana.",
+      "Para ir al revés, edita el día, el mes o el año hijri.",
+    ],
+    faqs: [
+      {
+        question: "¿Por qué la fecha hijri puede diferir un día de mi calendario local?",
+        answer: "Esta herramienta usa el calendario hijri civil tabular, que es puramente aritmético. Muchos países siguen el avistamiento lunar local o el calendario Umm al-Qura, así que el inicio observado de un mes puede adelantarse o atrasarse un día.",
+      },
+      {
+        question: "¿Qué numeración de años se usa?",
+        answer: "Los años hijri se muestran en la era Anno Hegirae (AH), a partir de 1 AH. El convertidor admite cualquier fecha gregoriana que el navegador pueda calcular.",
+      },
+      {
+        question: "¿Funciona sin conexión?",
+        answer: "Sí. La conversión es aritmética de fechas sencilla, así que se ejecuta por completo en tu dispositivo sin ninguna petición de red.",
+      },
+    ],
+    ui: {
+      gregorianLabel: "Fecha gregoriana",
+      hijriLabel: "Fecha hijri",
+      hijriDay: "Día",
+      hijriMonth: "Mes",
+      hijriYear: "Año",
+      resultHijri: "Fecha hijri",
+      resultGregorian: "Fecha gregoriana",
+      todayBtn: "Hoy",
+      errorInvalid: "Introduce una fecha gregoriana o hijri válida.",
+      disclaimer: "Calculado con el calendario hijri civil tabular. Los calendarios locales de avistamiento lunar pueden diferir un día.",
+    },
+  },
+  "julian-date-converter": {
+    seoTitle: "Convertidor de fechas julianas — fecha del calendario ⇄ número de día juliano (JDN)",
+    seoDescription: "Convierte fechas gregorianas a número de día juliano, fecha juliana y fecha juliana modificada, y convierte un JDN o JD de vuelta a fecha y hora UTC.",
+    intro: "Cambia entre fechas normales del calendario y el recuento continuo de días que usan los astrónomos. Introduce una fecha gregoriana para ver su número de día juliano, su fecha juliana astronómica y su fecha juliana modificada, o escribe un JDN/JD para obtener la fecha y hora UTC correspondientes. Funciona sin conexión con aritmética del calendario gregoriano.",
+    howTo: [
+      "Elige una fecha del calendario para ver su número de día juliano, JD y MJD.",
+      "O escribe un JDN o una fecha juliana en el segundo cuadro.",
+      "Pulsa Convertir para leer la fecha y hora gregorianas en UTC.",
+    ],
+    faqs: [
+      {
+        question: "¿Qué es un número de día juliano?",
+        answer: "Un número de día juliano (JDN) es un entero que cuenta los días desde el mediodía UTC del 1 de enero de 4713 a. C. en el calendario juliano proléptico. El 1 de enero de 2000 del calendario gregoriano es el JDN 2451545.",
+      },
+      {
+        question: "¿Por qué la fecha juliana a medianoche termina en .5?",
+        answer: "La fecha juliana astronómica cambia al mediodía UTC, así que la medianoche UTC cae medio día entre dos enteros: por ejemplo, el JDN 2460000 es el mediodía y 2460000.5 es la medianoche que inicia ese día. La fecha juliana modificada (MJD) resta 2400000.5 para que los días empiecen a medianoche con números enteros.",
+      },
+      {
+        question: "¿Usa el calendario juliano o el gregoriano?",
+        answer: "Las conversiones de calendario usan aquí el calendario gregoriano proléptico para los años 1–9999, igual que las fechas ISO. El JDN en sí es un recuento continuo, así que el JDN de una fecha histórica depende del calendario con el que se lea.",
+      },
+    ],
+    ui: {
+      dateLabel: "Fecha del calendario gregoriano",
+      jdnResult: "Número de día juliano (JDN)",
+      jdResult: "Fecha juliana a las 00:00 UTC",
+      mjdResult: "Fecha juliana modificada (MJD)",
+      dayOfYearResult: "Día del año",
+      jdInputLabel: "Número de día juliano o fecha juliana",
+      jdInputPlaceholder: "2460000 o 2460000.5",
+      convertBtn: "Convertir a fecha UTC",
+      utcResult: "Fecha y hora gregorianas (UTC)",
+      errorInvalid: "Introduce un número de día juliano o una fecha juliana válidos para los años 1–9999.",
+      todayBtn: "Hoy",
+      jdHint: "Un entero se lee como número de día juliano (mediodía UTC); añade .5 para la medianoche UTC.",
+    },
+  },
 };
 
 export default tools;

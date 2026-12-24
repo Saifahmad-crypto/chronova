@@ -111,6 +111,16 @@ for (const route of [
   "/season-calculator/",
   "/pto-calculator/",
   "/weekly-planner/",
+  "/hijri-date-converter/",
+  "/golden-hour-calculator/",
+  "/period-calculator/",
+  "/overtime-pay-calculator/",
+  "/pay-period-calculator/",
+  "/cron-expression-generator/",
+  "/multi-timer/",
+  "/breathing-timer/",
+  "/batch-timestamp-converter/",
+  "/julian-date-converter/",
 ]) {
   await page.goto(BASE + route, { waitUntil: "networkidle" });
   const title = await page.title();
@@ -170,6 +180,122 @@ await page.goto(`${BASE}/decimal-hours-converter/`, { waitUntil: "networkidle" }
 await page.fill("#dh-input", "7.5");
 const converted = await page.$eval("#dh-out", (el) => el.textContent ?? "");
 check("decimal-hours converts", converted.includes("7:30"), converted);
+
+// New tools batch: 10 more tools.
+await page.goto(`${BASE}/hijri-date-converter/`, { waitUntil: "networkidle" });
+await page.fill("#hd-greg", "2024-03-11");
+const hijriResult = await page.$eval("#hd-hijri-result", (el) => el.textContent ?? "");
+check(
+  "hijri converter converts Gregorian to Hijri",
+  hijriResult.includes("Ramadan") && hijriResult.includes("1445"),
+  hijriResult,
+);
+
+await page.goto(`${BASE}/golden-hour-calculator/`, { waitUntil: "networkidle" });
+await page.selectOption("#gh-city", "new-york");
+await page.fill("#gh-date", "2024-06-15");
+const goldenSunrise = await page.$eval("#gh-sunrise", (el) => el.textContent ?? "");
+const goldenMorning = await page.$eval("#gh-golden-am", (el) => el.textContent ?? "");
+check(
+  "golden-hour calculator shows sunrise and golden window",
+  /\d{2}:\d{2}/.test(goldenSunrise) && /\d{2}:\d{2}\s+[–-]\s+\d{2}:\d{2}/.test(goldenMorning),
+  `${goldenSunrise} | ${goldenMorning}`,
+);
+
+await page.goto(`${BASE}/period-calculator/`, { waitUntil: "networkidle" });
+await page.fill("#pc-last", "2024-01-01");
+await page.fill("#pc-cycle", "28");
+const periodNext = await page.$eval("#pc-next", (el) => el.textContent ?? "");
+const periodCount = await page.$$eval("#pc-upcoming li", (items) => items.length);
+check(
+  "period calculator predicts next period",
+  /\b20\d{2}\b/.test(periodNext) && periodCount === 6,
+  `${periodNext} | ${periodCount}`,
+);
+
+await page.goto(`${BASE}/overtime-pay-calculator/`, { waitUntil: "networkidle" });
+await page.fill("#ot-rate", "20");
+await page.fill("#ot-hours", "45");
+await page.fill("#ot-standard", "40");
+await page.fill("#ot-mult", "1.5");
+const overtimeTotal = await page.$eval("#ot-total-pay", (el) => el.textContent ?? "");
+check("overtime calculator computes total pay", overtimeTotal.includes("950"), overtimeTotal);
+
+await page.goto(`${BASE}/pay-period-calculator/`, { waitUntil: "networkidle" });
+await page.fill("#pp-anchor", "2024-01-01");
+await page.selectOption("#pp-freq", "weekly");
+const paydays = await page.$$eval("#pp-list li", (items) => items.map((li) => li.textContent ?? ""));
+check(
+  "pay period calculator lists 12 weekly paydays",
+  paydays.length === 12 && paydays[0].includes("Jan 1, 2024"),
+  paydays[0] ?? "",
+);
+
+await page.goto(`${BASE}/cron-expression-generator/`, { waitUntil: "networkidle" });
+const cronExpr = await page.$eval("#cg-expr", (el) => el.textContent ?? "");
+const cronRuns = await page.$$eval("#cg-runs li", (items) => items.length);
+check("cron generator builds expression and runs", cronExpr === "0 9 * * 1-5" && cronRuns === 5, `${cronExpr} | ${cronRuns}`);
+await page.fill("#cg-minute", "99");
+const cronErrorShown = await page.$eval("#cg-error", (el) => !el.hidden);
+check("cron generator flags invalid field", cronErrorShown);
+
+await page.evaluate(() => {
+  try {
+    localStorage.removeItem("chronova.multi-timer.state");
+  } catch {
+    /* ignore */
+  }
+});
+await page.goto(`${BASE}/multi-timer/`, { waitUntil: "networkidle" });
+await page.fill("#mt-name", "Pasta");
+await page.fill("#mt-minutes", "1");
+await page.fill("#mt-seconds", "0");
+await page.click("#mt-add");
+await page.click('[data-mt-action="toggle"]');
+const multiRunning = await page.$eval('[data-mt-action="toggle"]', (el) => el.textContent ?? "");
+const multiCount = await page.$$eval("#mt-list li", (items) => items.length);
+check("multi-timer adds and starts a timer", multiRunning === "Pause" && multiCount === 1, `${multiRunning} | ${multiCount}`);
+await page.click('[data-mt-action="reset"]');
+const multiReset = await page.$eval('[data-mt-action="toggle"]', (el) => el.textContent ?? "");
+check("multi-timer reset returns to start", multiReset === "Start", multiReset);
+await page.click('[data-mt-action="remove"]');
+const multiEmpty = await page.$eval("#mt-empty", (el) => !el.hidden);
+check("multi-timer removes a timer and shows empty state", multiEmpty);
+
+await page.goto(`${BASE}/breathing-timer/`, { waitUntil: "networkidle" });
+await page.selectOption("#bt-pattern", "478");
+const breathDesc = await page.$eval("#bt-desc", (el) => el.textContent ?? "");
+await page.click("#bt-toggle");
+const breathRunning = await page.$eval("#bt-toggle", (el) => el.textContent ?? "");
+const breathCount = await page.$eval("#bt-count", (el) => el.textContent ?? "");
+check(
+  "breathing timer starts with 4-7-8 guidance",
+  breathDesc.includes("7") && breathRunning === "Pause" && /\d+s/.test(breathCount),
+  `${breathDesc} | ${breathCount}`,
+);
+await page.click("#bt-toggle");
+
+await page.goto(`${BASE}/batch-timestamp-converter/`, { waitUntil: "networkidle" });
+await page.fill("#bts-input", "1710000000\n1710003600000");
+const batchRows = await page.$$eval("#bts-body tr", (rows) => rows.length);
+const batchIso = await page.$eval("#bts-body tr td:last-child", (el) => el.textContent ?? "");
+check(
+  "batch timestamp converter converts a pasted list",
+  batchRows === 2 && batchIso === "2024-03-09T16:00:00.000Z",
+  `${batchRows} | ${batchIso}`,
+);
+
+await page.goto(`${BASE}/julian-date-converter/`, { waitUntil: "networkidle" });
+await page.fill("#jd-date", "2000-01-01");
+const julianJdn = await page.$eval("#jd-jdn", (el) => el.textContent ?? "");
+const julianMidnight = await page.$eval("#jd-jd", (el) => el.textContent ?? "");
+await page.fill("#jd-value", "2451545");
+const julianUtc = await page.$eval("#jd-utc", (el) => el.textContent ?? "");
+check(
+  "julian converter maps 2000-01-01 to JDN 2451545",
+  julianJdn === "2451545" && julianMidnight === "2451544.5" && julianUtc === "2000-01-01 12:00:00 UTC",
+  `${julianJdn} | ${julianMidnight} | ${julianUtc}`,
+);
 
 // 5. Header preferences: new appearance controls work.
 await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
@@ -241,7 +367,7 @@ await page.click("[data-theme-toggle]");
 
 // 8. Service worker file version.
 const sw = await page.evaluate(async () => (await fetch("/sw.js")).text());
-check("sw cache is v9", sw.includes("chronova-offline-v9"));
+check("sw cache is v10", sw.includes("chronova-offline-v10"));
 check("sw precaches maskable icon", sw.includes("/icon-maskable-512.png"));
 check("sw precaches shift-planner", sw.includes("/shift-planner/"));
 check("sw precaches fasting-tracker", sw.includes("/fasting-tracker/"));
@@ -640,6 +766,16 @@ for (const og of [
   "/og/tools/decimal-hours-converter.png",
   "/og/tools/alarm-clock.png",
   "/og/tools/weekly-planner.png",
+  "/og/tools/hijri-date-converter.png",
+  "/og/tools/golden-hour-calculator.png",
+  "/og/tools/period-calculator.png",
+  "/og/tools/overtime-pay-calculator.png",
+  "/og/tools/pay-period-calculator.png",
+  "/og/tools/cron-expression-generator.png",
+  "/og/tools/multi-timer.png",
+  "/og/tools/breathing-timer.png",
+  "/og/tools/batch-timestamp-converter.png",
+  "/og/tools/julian-date-converter.png",
   "/og/guides/ist-vs-utc-indian-standard-time.png",
   "/og/categories/date-calculators.png",
   "/og/home.png",
@@ -713,7 +849,7 @@ if (edgePath) {
   const edgeDays = await edgePage.$eval("#dc-days", (el) => el.value);
   check("edge: date calculator phrase works", edgeDays === "30", edgeDays);
   const edgeSw = await edgePage.evaluate(async () => (await fetch("/sw.js")).text()).catch(() => "");
-  check("edge: service worker asset served", edgeSw.includes("chronova-offline-v9"));
+  check("edge: service worker asset served", edgeSw.includes("chronova-offline-v10"));
   await edgeBrowser.close();
 } else {
   console.log("Microsoft Edge not found — skipping Edge smoke (set EDGE_PATH to enable).");

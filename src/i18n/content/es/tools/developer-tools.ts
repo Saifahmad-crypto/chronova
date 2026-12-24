@@ -396,6 +396,82 @@ const tools: Record<string, ToolContent> = {
         metaInterpretation: "{clock} en {date} en {zone} ({id}, {offset}).",
         noteAmbiguous: "Esta hora local ocurre dos veces en {zone} cuando los relojes retroceden (las compensaciones {off1} y {off2} producen {clock}). La marca de tiempo que se muestra utiliza la primera aparición.",
     },},
+  "cron-expression-generator": {
+    seoTitle: "Generador de expresiones cron — crea y previsualiza horarios cron",
+    seoDescription: "Crea una expresión cron de cinco campos de forma visual, consulta el horario y previsualiza las cinco próximas ejecuciones en tu zona horaria local. Sin conexión.",
+    intro: "Crea y comprueba horarios cron sin memorizar el orden de los campos. Edita minuto, hora, día del mes, mes y día de la semana (o empieza con una plantilla) para obtener una expresión cron de cinco campos lista para copiar, con las cinco próximas ejecuciones en tu propia zona horaria.",
+    howTo: [
+      "Escribe o ajusta los cinco campos cron, o elige una plantilla.",
+      "Comprueba la expresión cron resultante.",
+      "Previsualiza las cinco próximas ejecuciones en hora local.",
+    ],
+    faqs: [
+      {
+        question: "¿En qué orden van los campos cron?",
+        answer: "El cron estándar de cinco campos usa minuto, hora, día del mes, mes y día de la semana; por ejemplo, '0 9 * * 1-5' significa de lunes a viernes a las 09:00. Un asterisco coincide con cualquier valor y se admiten comas, rangos (1-5) y pasos (*/15).",
+      },
+      {
+        question: "¿En qué zona horaria se muestran las ejecuciones?",
+        answer: "Esta vista previa evalúa el horario en la zona horaria local de tu navegador, como un trabajo cron que se ejecuta en tu propia máquina. Los servidores suelen usar UTC, así que ten en cuenta la diferencia al desplegar.",
+      },
+      {
+        question: "¿El generador admite cron de seis campos con segundos?",
+        answer: "No; crea expresiones cron estándar de cinco campos. Los formatos de seis o siete campos con segundos y años, estilo Quartz, no están cubiertos.",
+      },
+    ],
+    ui: {
+      minute: "Minuto (0–59)",
+      hour: "Hora (0–23)",
+      dayOfMonth: "Día del mes (1–31)",
+      month: "Mes (1–12)",
+      dayOfWeek: "Día de la semana (0–6, dom = 0)",
+      expressionLabel: "Expresión cron",
+      nextRuns: "Próximas 5 ejecuciones en tu hora local",
+      invalidCron: "Esa combinación no es una expresión cron válida: revisa el rango de cada campo.",
+      noRuns: "No hay próximas ejecuciones en los siguientes años para esta expresión.",
+      presetEveryHour: "Cada hora",
+      presetDaily: "Diario a las 09:00",
+      presetWeekdays: "Entre semana a las 09:00",
+      presetMonthly: "Día 1 de cada mes",
+    },
+  },
+  "batch-timestamp-converter": {
+    seoTitle: "Convertidor de timestamps por lotes — convierte muchos timestamps Unix a la vez",
+    seoDescription: "Pega una lista de timestamps Unix o fechas ISO y conviértelos todos a fechas UTC legibles, segundos y milisegundos de una sola vez. Sin conexión.",
+    intro: "Convierte una columna entera de timestamps de una sola vez. Pon un timestamp Unix o una cadena de fecha por línea: el convertidor distingue automáticamente segundos de milisegundos y también convierte fechas en timestamps, y luego muestra una tabla con segundos Unix, milisegundos Unix y fecha ISO 8601 UTC para cada fila.",
+    howTo: [
+      "Pega un timestamp o una fecha por línea en el cuadro.",
+      "Pulsa Convertir o sigue escribiendo para ver resultados en vivo.",
+      "Lee los segundos Unix, los milisegundos y la fecha ISO UTC de cada fila.",
+    ],
+    faqs: [
+      {
+        question: "¿Cómo distingue segundos de milisegundos?",
+        answer: "Los valores numéricos grandes (magnitud de 100 mil millones o más, aproximadamente el año 5138 en segundos) se tratan como milisegundos; los números más pequeños se tratan como segundos. Los segundos, milisegundos y la fecha ISO convertidos se muestran juntos para que puedas comprobarlo.",
+      },
+      {
+        question: "¿Qué cadenas de fecha se aceptan?",
+        answer: "Cualquier cadena que tu navegador pueda analizar con el analizador Date de JavaScript, incluidas fechas ISO 8601 como 2024-03-09T16:00:00Z. Las fechas sin zona horaria se interpretan en la zona horaria local de tu navegador.",
+      },
+      {
+        question: "¿Hay un límite de líneas que puedo convertir?",
+        answer: "Toda la lista se procesa en tu navegador sin subir nada. Los pegados muy grandes pueden tardar un momento en mostrarse; no hay un límite del servidor.",
+      },
+    ],
+    ui: {
+      inputLabel: "Timestamps o fechas (una por línea)",
+      inputPlaceholder: "1710000000\n1710003600000\n2024-03-09T16:00:00Z",
+      convertBtn: "Convertir",
+      resultsLabel: "Resultados convertidos",
+      colInput: "Entrada",
+      colSeconds: "Segundos Unix",
+      colMs: "Milisegundos Unix",
+      colIso: "ISO 8601 (UTC)",
+      invalidOne: "1 línea no se pudo analizar y se omitió.",
+      invalidMany: "{n} líneas no se pudieron analizar y se omitieron.",
+      empty: "Pega timestamps o fechas arriba para verlos convertidos.",
+    },
+  },
 };
 
 export default tools;

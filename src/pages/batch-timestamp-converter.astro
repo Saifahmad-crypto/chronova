@@ -1,0 +1,149 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "batch-timestamp-converter", {
+  inputLabel: "Timestamps or dates (one per line)",
+  inputPlaceholder: "1710000000\n1710003600000\n2024-03-09T16:00:00Z",
+  convertBtn: "Convert",
+  resultsLabel: "Converted results",
+  colInput: "Input",
+  colSeconds: "Unix seconds",
+  colMs: "Unix milliseconds",
+  colIso: "ISO 8601 (UTC)",
+  invalidOne: "1 line couldn't be parsed and was skipped.",
+  invalidMany: "{n} lines couldn't be parsed and were skipped.",
+  empty: "Paste timestamps or dates above to see them converted.",
+});
+---
+
+<ToolLayout
+  slug="batch-timestamp-converter"
+  seoTitle="Batch Timestamp Converter — Convert Many Unix Timestamps at Once"
+  seoDescription="Paste a list of Unix timestamps or ISO dates and convert them all to readable UTC dates, seconds and milliseconds in one go. Works offline."
+  intro="Convert a whole column of timestamps in one paste. Put one Unix timestamp or date string per line — the converter detects seconds versus milliseconds automatically and turns dates into timestamps too — then gives you a table with Unix seconds, Unix milliseconds and ISO 8601 UTC for every row."
+  howTo={[
+    "Paste one timestamp or date per line into the box.",
+    "Press Convert, or just keep typing for live results.",
+    "Read the Unix seconds, milliseconds and ISO UTC date for each row.",
+  ]}
+  faqs={[
+    {
+      question: "How does it tell seconds from milliseconds?",
+      answer:
+        "Large numeric values (magnitude 100 billion or more, roughly the year 5138 in seconds) are treated as milliseconds; smaller numbers are treated as seconds. The converted seconds, milliseconds and ISO date are shown side by side so you can double-check.",
+    },
+    {
+      question: "Which date strings are accepted?",
+      answer:
+        "Any string your browser can parse with JavaScript's Date parser, including ISO 8601 dates such as 2024-03-09T16:00:00Z. Dates without a timezone are interpreted in your browser's local timezone.",
+    },
+    {
+      question: "Is there a limit to how many lines I can convert?",
+      answer:
+        "The whole list is processed in your browser with no upload. Very large pastes may take a moment to render; there is no server-side limit.",
+    },
+  ]}
+  related={["unix-timestamp-converter", "cron-expression-generator", "julian-date-converter"]}
+>
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
+  <div class="panel">
+    <label for="bts-input" class="field-label">{ui.inputLabel}</label>
+    <textarea
+      id="bts-input"
+      class="input min-h-40 font-mono text-sm"
+      placeholder={ui.inputPlaceholder}
+      spellcheck="false"
+      autocomplete="off"
+    ></textarea>
+    <div class="mt-4">
+      <button type="button" id="bts-convert" class="btn-primary">{ui.convertBtn}</button>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite">
+    <div class="panel">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="result-label">{ui.resultsLabel}</p>
+        <p id="bts-invalid" class="text-sm text-danger" role="status" hidden></p>
+      </div>
+      <p id="bts-empty" class="mt-3 text-sm text-ink-secondary">{ui.empty}</p>
+      <div id="bts-table-wrap" class="mt-3 overflow-x-auto" hidden>
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b border-line text-xs uppercase tracking-wide text-ink-muted">
+              <th scope="col" class="py-2 pr-4 font-semibold">{ui.colInput}</th>
+              <th scope="col" class="py-2 pr-4 font-semibold">{ui.colSeconds}</th>
+              <th scope="col" class="py-2 pr-4 font-semibold">{ui.colMs}</th>
+              <th scope="col" class="py-2 font-semibold">{ui.colIso}</th>
+            </tr>
+          </thead>
+          <tbody id="bts-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { parseBatchTimestamps } from "../lib/batch-timestamps";
+  import { byId, fmt, getToolUi } from "../lib/tool-ui";
+
+  const ui = getToolUi();
+  const input = byId<HTMLTextAreaElement>("bts-input");
+  const convertBtn = byId<HTMLButtonElement>("bts-convert");
+  const body = byId<HTMLTableSectionElement>("bts-body");
+  const emptyEl = byId("bts-empty");
+  const tableWrap = byId("bts-table-wrap");
+  const invalidEl = byId("bts-invalid");
+
+  function convert(): void {
+    const text = input?.value ?? "";
+    const { rows, invalid } = parseBatchTimestamps(text);
+    const hasRows = rows.length > 0;
+    if (emptyEl) emptyEl.hidden = hasRows;
+    if (tableWrap) tableWrap.hidden = !hasRows;
+
+    if (invalidEl) {
+      const count = invalid.length;
+      invalidEl.hidden = count === 0;
+      invalidEl.textContent = count === 0 ? "" : count === 1 ? ui.invalidOne : fmt(ui.invalidMany, { n: count });
+    }
+
+    if (!body) return;
+    body.replaceChildren();
+    const display = rows.slice(0, 500);
+    for (const row of display) {
+      const tr = document.createElement("tr");
+      tr.className = "border-b border-line/60 align-top";
+      const cells: Array<[string, string]> = [
+        [row.input, "font-mono"],
+        [String(row.seconds), "tabular-nums"],
+        [String(row.milliseconds), "tabular-nums"],
+        [row.iso, "font-mono whitespace-nowrap"],
+      ];
+      for (const [value, extra] of cells) {
+        const td = document.createElement("td");
+        td.className = `py-2 pr-4 text-ink ${extra}`;
+        td.textContent = value;
+        tr.appendChild(td);
+      }
+      body.appendChild(tr);
+    }
+    if (rows.length > display.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 4;
+      td.className = "pt-2 text-xs text-ink-muted";
+      td.textContent = `+${rows.length - display.length}`;
+      tr.appendChild(td);
+      body.appendChild(tr);
+    }
+  }
+
+  input?.addEventListener("input", convert);
+  convertBtn?.addEventListener("click", convert);
+  convert();
+</script>

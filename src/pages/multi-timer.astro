@@ -1,0 +1,337 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "multi-timer", {
+  nameLabel: "Timer name (optional)",
+  namePlaceholder: "Pasta, Laundry, Focus…",
+  durationLabel: "Duration (hours : minutes : seconds)",
+  addTimer: "Add timer",
+  start: "Start",
+  pause: "Pause",
+  resume: "Resume",
+  reset: "Reset",
+  remove: "Remove",
+  done: "Done",
+  finishedAnnounce: "{name} has finished.",
+  invalidDuration: "Enter a duration greater than zero — hours 0–23, minutes and seconds 0–59.",
+  defaultName: "Timer {n}",
+  empty: "No timers yet. Add a name and duration to start one.",
+});
+---
+
+<ToolLayout
+  slug="multi-timer"
+  seoTitle="Multiple Timers — Run Several Countdown Timers at Once"
+  seoDescription="Run several named countdown timers simultaneously. Start, pause, reset or remove each timer independently, with progress that stays accurate across tabs."
+  intro="Cooking, laundry and a pomodoro at the same time? Add as many named countdown timers as you need and run them side by side. Each timer keeps counting from its finish timestamp, so it stays accurate even if the tab is in the background, and your timers are saved for your next visit."
+  howTo={[
+    "Give the timer a name and set hours, minutes and seconds.",
+    "Press Add timer, then Start to begin counting down.",
+    "Pause, resume, reset or remove each timer individually.",
+  ]}
+  faqs={[
+    {
+      question: "Can I run timers at the same time?",
+      answer:
+        "Yes — every timer has its own countdown and controls, so you can start, pause or reset each one independently. Running timers finish with a short alert sound and a screen-reader announcement.",
+    },
+    {
+      question: "Do timers keep running when I switch tabs?",
+      answer:
+        "Yes. Each running timer stores the clock time it should finish, and the remaining time is recalculated from that moment, so background throttling does not make it drift.",
+    },
+    {
+      question: "Are my timers saved if I close the page?",
+      answer:
+        "Your timer list is saved in this browser's local storage only, including countdowns that were still running, so they resume when you come back. Nothing is sent anywhere.",
+    },
+  ]}
+  related={["timer", "pomodoro-timer", "interval-timer"]}
+>
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
+  <section class="panel" aria-label={ui.addTimer}>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.6fr_auto] lg:items-end">
+      <div>
+        <label for="mt-name" class="field-label">{ui.nameLabel}</label>
+        <input id="mt-name" type="text" class="input" placeholder={ui.namePlaceholder} maxlength="40" autocomplete="off" />
+      </div>
+      <div>
+        <span class="field-label">{ui.durationLabel}</span>
+        <div class="grid grid-cols-3 gap-2">
+          <input id="mt-hours" type="number" class="input tabular-nums" value="0" min="0" max="23" step="1" inputmode="numeric" aria-label={ui.hours} />
+          <input id="mt-minutes" type="number" class="input tabular-nums" value="5" min="0" max="59" step="1" inputmode="numeric" aria-label={ui.minutes} />
+          <input id="mt-seconds" type="number" class="input tabular-nums" value="0" min="0" max="59" step="1" inputmode="numeric" aria-label={ui.seconds} />
+        </div>
+      </div>
+      <button type="button" id="mt-add" class="btn-primary">{ui.addTimer}</button>
+    </div>
+    <p id="mt-error" class="mt-3 text-sm text-danger" role="alert" hidden></p>
+  </section>
+
+  <section class="mt-5" aria-live="polite">
+    <ul id="mt-list" class="grid gap-3"></ul>
+    <p id="mt-empty" class="panel text-sm text-ink-secondary">{ui.empty}</p>
+  </section>
+</ToolLayout>
+
+<script>
+  import { announce, byId, fmt, getToolUi, pad2, pageSignal, playAlarm } from "../lib/tool-ui";
+  import { loadToolState, saveToolState } from "../lib/prefs";
+
+  const ui = getToolUi();
+  const STATE_KEY = "chronova.multi-timer.state";
+
+  type TimerItem = {
+    id: string;
+    name: string;
+    totalMs: number;
+    remainingMs: number;
+    running: boolean;
+    endsAt: number | null;
+    done: boolean;
+  };
+
+  const nameInput = byId<HTMLInputElement>("mt-name");
+  const hoursInput = byId<HTMLInputElement>("mt-hours");
+  const minutesInput = byId<HTMLInputElement>("mt-minutes");
+  const secondsInput = byId<HTMLInputElement>("mt-seconds");
+  const addBtn = byId<HTMLButtonElement>("mt-add");
+  const errorEl = byId("mt-error");
+  const listEl = byId("mt-list");
+  const emptyEl = byId("mt-empty");
+
+  let timers: TimerItem[] = normalize(loadToolState<unknown>(STATE_KEY));
+
+  function normalize(raw: unknown): TimerItem[] {
+    if (!Array.isArray(raw)) return [];
+    const out: TimerItem[] = [];
+    for (const entry of raw) {
+      if (!entry || typeof entry !== "object") continue;
+      const item = entry as Partial<TimerItem>;
+      if (typeof item.id !== "string" || typeof item.name !== "string") continue;
+      const totalMs = Number(item.totalMs);
+      if (!Number.isFinite(totalMs) || totalMs <= 0) continue;
+      const done = Boolean(item.done);
+      const running = Boolean(item.running) && !done && typeof item.endsAt === "number";
+      const remainingMs = running
+        ? Math.max(0, (item.endsAt as number) - Date.now())
+        : Math.max(0, Math.min(totalMs, Number(item.remainingMs ?? totalMs)));
+      out.push({
+        id: item.id,
+        name: item.name,
+        totalMs,
+        remainingMs,
+        running,
+        endsAt: running ? (item.endsAt as number) : null,
+        done,
+      });
+    }
+    return out;
+  }
+
+  function persist(): void {
+    saveToolState(
+      STATE_KEY,
+      timers.map((timer) => ({
+        id: timer.id,
+        name: timer.name,
+        totalMs: timer.totalMs,
+        remainingMs: timer.remainingMs,
+        running: timer.running,
+        endsAt: timer.endsAt,
+        done: timer.done,
+      })),
+    );
+  }
+
+  function formatRemaining(ms: number): string {
+    const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
+  }
+
+  function liveRemaining(timer: TimerItem): number {
+    if (timer.running && timer.endsAt !== null) return Math.max(0, timer.endsAt - Date.now());
+    return timer.remainingMs;
+  }
+
+  function showError(message: string | null): void {
+    if (!errorEl) return;
+    errorEl.hidden = !message;
+    errorEl.textContent = message ?? "";
+  }
+
+  function makeButton(label: string, action: string, className: string): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.dataset.mtAction = action;
+    button.textContent = label;
+    return button;
+  }
+
+  function render(): void {
+    if (!listEl) return;
+    listEl.replaceChildren();
+    if (emptyEl) emptyEl.hidden = timers.length > 0;
+
+    for (const timer of timers) {
+      const item = document.createElement("li");
+      item.className = "panel flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between";
+      item.dataset.mtId = timer.id;
+
+      const info = document.createElement("div");
+      info.className = "min-w-0";
+      const title = document.createElement("p");
+      title.className = "truncate text-base font-semibold text-ink";
+      title.textContent = timer.name;
+      const time = document.createElement("p");
+      time.className = "mt-time mt-0.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums";
+      time.dataset.mtTime = timer.id;
+      time.textContent = formatRemaining(liveRemaining(timer));
+      info.append(title, time);
+
+      if (timer.done) {
+        const done = document.createElement("span");
+        done.className = "ml-2 rounded-full bg-accent-soft px-2 py-0.5 align-middle text-xs font-semibold text-accent-ink";
+        done.textContent = ui.done;
+        title.append(" ", done);
+      }
+
+      const controls = document.createElement("div");
+      controls.className = "flex flex-wrap gap-2";
+      if (!timer.done) {
+        const toggleLabel = timer.running ? ui.pause : timer.remainingMs < timer.totalMs ? ui.resume : ui.start;
+        const toggle = makeButton(toggleLabel, "toggle", "btn-primary text-sm");
+        toggle.dataset.mtId = timer.id;
+        controls.appendChild(toggle);
+      }
+      const reset = makeButton(ui.reset, "reset", "btn-secondary text-sm");
+      reset.dataset.mtId = timer.id;
+      const remove = makeButton(ui.remove, "remove", "btn-secondary text-sm");
+      remove.dataset.mtId = timer.id;
+      controls.append(reset, remove);
+
+      item.append(info, controls);
+      listEl.appendChild(item);
+    }
+  }
+
+  function tick(): void {
+    let changed = false;
+    for (const timer of timers) {
+      if (!timer.running || timer.endsAt === null) continue;
+      const remaining = timer.endsAt - Date.now();
+      if (remaining <= 0) {
+        timer.remainingMs = 0;
+        timer.running = false;
+        timer.endsAt = null;
+        timer.done = true;
+        changed = true;
+        playAlarm();
+        announce(fmt(ui.finishedAnnounce, { name: timer.name }));
+      } else {
+        timer.remainingMs = remaining;
+      }
+      const display = listEl?.querySelector<HTMLElement>(`[data-mt-time="${CSS.escape(timer.id)}"]`);
+      if (display) display.textContent = formatRemaining(timer.remainingMs);
+    }
+    if (changed) {
+      persist();
+      render();
+    }
+  }
+
+  function addTimer(): void {
+    const hours = Number(hoursInput?.value ?? 0);
+    const minutes = Number(minutesInput?.value ?? 0);
+    const seconds = Number(secondsInput?.value ?? 0);
+    const valid =
+      Number.isInteger(hours) &&
+      hours >= 0 &&
+      hours <= 23 &&
+      Number.isInteger(minutes) &&
+      minutes >= 0 &&
+      minutes <= 59 &&
+      Number.isInteger(seconds) &&
+      seconds >= 0 &&
+      seconds <= 59;
+    const totalSeconds = valid ? hours * 3600 + minutes * 60 + seconds : 0;
+    if (!valid || totalSeconds <= 0) {
+      showError(ui.invalidDuration);
+      return;
+    }
+    showError(null);
+    const totalMs = totalSeconds * 1000;
+    const name = nameInput?.value.trim() || fmt(ui.defaultName, { n: timers.length + 1 });
+    timers.push({
+      id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      totalMs,
+      remainingMs: totalMs,
+      running: false,
+      endsAt: null,
+      done: false,
+    });
+    if (nameInput) nameInput.value = "";
+    persist();
+    render();
+  }
+
+  function toggle(id: string): void {
+    const timer = timers.find((item) => item.id === id);
+    if (!timer || timer.done) return;
+    if (timer.running && timer.endsAt !== null) {
+      timer.remainingMs = Math.max(0, timer.endsAt - Date.now());
+      timer.running = false;
+      timer.endsAt = null;
+    } else {
+      timer.remainingMs = timer.remainingMs > 0 ? timer.remainingMs : timer.totalMs;
+      timer.endsAt = Date.now() + timer.remainingMs;
+      timer.running = true;
+    }
+    persist();
+    render();
+  }
+
+  function reset(id: string): void {
+    const timer = timers.find((item) => item.id === id);
+    if (!timer) return;
+    timer.remainingMs = timer.totalMs;
+    timer.running = false;
+    timer.endsAt = null;
+    timer.done = false;
+    persist();
+    render();
+  }
+
+  function remove(id: string): void {
+    timers = timers.filter((item) => item.id !== id);
+    persist();
+    render();
+  }
+
+  addBtn?.addEventListener("click", addTimer);
+  nameInput?.addEventListener("keydown", (event) => {
+    if ((event as KeyboardEvent).key === "Enter") addTimer();
+  });
+  listEl?.addEventListener("click", (event) => {
+    const button = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-mt-action]");
+    if (!button) return;
+    const id = button.dataset.mtId ?? "";
+    const action = button.dataset.mtAction;
+    if (action === "toggle") toggle(id);
+    else if (action === "reset") reset(id);
+    else if (action === "remove") remove(id);
+  });
+
+  render();
+  const timerId = window.setInterval(tick, 250);
+  pageSignal().addEventListener("abort", () => window.clearInterval(timerId));
+  tick();
+</script>

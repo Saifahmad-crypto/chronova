@@ -1,0 +1,193 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "cron-expression-generator", {
+  minute: "Minute (0–59)",
+  hour: "Hour (0–23)",
+  dayOfMonth: "Day of month (1–31)",
+  month: "Month (1–12)",
+  dayOfWeek: "Day of week (0–6, Sun = 0)",
+  expressionLabel: "Cron expression",
+  nextRuns: "Next 5 runs in your local time",
+  invalidCron: "That combination isn't a valid cron expression — check each field's range.",
+  noRuns: "No upcoming runs found in the next few years for this expression.",
+  presetEveryHour: "Every hour",
+  presetDaily: "Daily at 09:00",
+  presetWeekdays: "Weekdays at 09:00",
+  presetMonthly: "1st of the month",
+});
+---
+
+<ToolLayout
+  slug="cron-expression-generator"
+  seoTitle="Cron Expression Generator — Build & Preview Cron Schedules"
+  seoDescription="Build a five-field cron expression visually, see the schedule and preview the next five run times in your local timezone. Works offline."
+  intro="Create and check cron schedules without memorising field order. Edit the minute, hour, day-of-month, month and day-of-week fields (or start from a preset) to get a ready-to-paste five-field cron expression, with the next five run times shown in your own timezone."
+  howTo={[
+    "Type or adjust the five cron fields, or pick a preset.",
+    "Check the assembled cron expression.",
+    "Preview the next five run times in local time.",
+  ]}
+  faqs={[
+    {
+      question: "What order do cron fields go in?",
+      answer:
+        "Standard five-field cron uses minute, hour, day of month, month, then day of week — for example '0 9 * * 1-5' means 09:00 Monday to Friday. An asterisk matches every value, and commas, ranges (1-5) and steps (*/15) are supported.",
+    },
+    {
+      question: "Which timezone are the preview runs shown in?",
+      answer:
+        "This preview evaluates the schedule in your browser's local timezone, like a cron job running on your own machine. Servers often run in UTC, so account for the offset when deploying.",
+    },
+    {
+      question: "Does the generator support six-field cron with seconds?",
+      answer:
+        "No — it builds standard five-field cron expressions. Quartz-style six- or seven-field formats with seconds and years are not covered.",
+    },
+  ]}
+  related={["cron-expression-explainer", "unix-timestamp-converter", "batch-timestamp-converter"]}
+>
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div>
+        <label for="cg-minute" class="field-label">{ui.minute}</label>
+        <input id="cg-minute" type="text" class="input font-mono" value="0" autocomplete="off" spellcheck="false" />
+      </div>
+      <div>
+        <label for="cg-hour" class="field-label">{ui.hour}</label>
+        <input id="cg-hour" type="text" class="input font-mono" value="9" autocomplete="off" spellcheck="false" />
+      </div>
+      <div>
+        <label for="cg-dom" class="field-label">{ui.dayOfMonth}</label>
+        <input id="cg-dom" type="text" class="input font-mono" value="*" autocomplete="off" spellcheck="false" />
+      </div>
+      <div>
+        <label for="cg-month" class="field-label">{ui.month}</label>
+        <input id="cg-month" type="text" class="input font-mono" value="*" autocomplete="off" spellcheck="false" />
+      </div>
+      <div>
+        <label for="cg-dow" class="field-label">{ui.dayOfWeek}</label>
+        <input id="cg-dow" type="text" class="input font-mono" value="1-5" autocomplete="off" spellcheck="false" />
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-2">
+      <button type="button" class="btn-secondary" data-cron-preset="0 * * * *">{ui.presetEveryHour}</button>
+      <button type="button" class="btn-secondary" data-cron-preset="0 9 * * *">{ui.presetDaily}</button>
+      <button type="button" class="btn-secondary" data-cron-preset="0 9 * * 1-5">{ui.presetWeekdays}</button>
+      <button type="button" class="btn-secondary" data-cron-preset="0 0 1 * *">{ui.presetMonthly}</button>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite">
+    <div class="result-box">
+      <p class="result-label">{ui.expressionLabel}</p>
+      <p class="mt-1 flex flex-wrap items-center gap-3">
+        <code id="cg-expr" class="rounded-lg bg-surface-2 px-3 py-1 text-xl font-semibold text-ink">—</code>
+        <button type="button" class="btn-secondary text-sm" data-copy-target="#cg-expr">{ui.copy}</button>
+      </p>
+      <p id="cg-error" class="mt-3 text-sm text-danger" role="alert" hidden></p>
+      <div class="mt-4">
+        <p class="result-label">{ui.nextRuns}</p>
+        <ol id="cg-runs" class="mt-2 grid gap-2 text-sm text-ink sm:grid-cols-2"></ol>
+      </div>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { buildCronExpression, validateBuiltCron } from "../lib/cron-builder";
+  import { findNextRuns, type ParsedCron } from "../lib/cron";
+  import { byId, getToolUi, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+
+  const ui = getToolUi();
+  const fields = {
+    minute: byId<HTMLInputElement>("cg-minute"),
+    hour: byId<HTMLInputElement>("cg-hour"),
+    dom: byId<HTMLInputElement>("cg-dom"),
+    month: byId<HTMLInputElement>("cg-month"),
+    dow: byId<HTMLInputElement>("cg-dow"),
+  };
+  const exprEl = byId("cg-expr");
+  const errorEl = byId("cg-error");
+  const runsEl = byId("cg-runs");
+  const presetButtons = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-cron-preset]"));
+
+  function formatRun(date: Date): string {
+    return new Intl.DateTimeFormat(siteLocaleTag(), {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(date);
+  }
+
+  function readFields() {
+    return {
+      minute: fields.minute?.value ?? "*",
+      hour: fields.hour?.value ?? "*",
+      dom: fields.dom?.value ?? "*",
+      month: fields.month?.value ?? "*",
+      dow: fields.dow?.value ?? "*",
+    };
+  }
+
+  function update(): void {
+    const values = readFields();
+    const expression = buildCronExpression(values);
+    setText(exprEl, expression);
+    const parsed = validateBuiltCron(values);
+    if (!parsed.ok) {
+      setText(exprEl, expression || "—");
+      runsEl?.replaceChildren();
+      if (errorEl) {
+        errorEl.hidden = false;
+        errorEl.textContent = ui.invalidCron;
+      }
+      return;
+    }
+    if (errorEl) {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
+    const runs = findNextRuns((parsed as { ok: true; cron: ParsedCron }).cron.fields, 5);
+    if (runsEl) {
+      runsEl.replaceChildren();
+      if (runs.length === 0) {
+        const item = document.createElement("li");
+        item.textContent = ui.noRuns;
+        runsEl.appendChild(item);
+      } else {
+        for (const date of runs) {
+          const item = document.createElement("li");
+          item.className = "rounded-lg border border-line px-3 py-1.5 tabular-nums";
+          item.textContent = formatRun(date);
+          runsEl.appendChild(item);
+        }
+      }
+    }
+  }
+
+  Object.values(fields).forEach((input) => {
+    input?.addEventListener("input", update);
+    input?.addEventListener("change", update);
+  });
+  presetButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const parts = (button.dataset.cronPreset ?? "0 9 * * *").split(" ");
+      const keys = ["minute", "hour", "dom", "month", "dow"] as const;
+      keys.forEach((key, index) => {
+        const input = fields[key];
+        if (input) input.value = parts[index] ?? "*";
+      });
+      update();
+    });
+  });
+  update();
+</script>

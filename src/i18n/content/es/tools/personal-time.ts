@@ -924,6 +924,119 @@ const tools: Record<string, ToolContent> = {
       pay: "Salario anual estimado: {amount}",
     },
   },
+  "period-calculator": {
+    seoTitle: "Calculadora de período — próximo período, ovulación y ventana fértil",
+    seoDescription: "Predice tu próximo período, la fecha de ovulación y la ventana fértil a partir de tu última regla y la duración media de tu ciclo. Privada y sin conexión.",
+    intro: "Calcula cuándo llegará tu próximo período. Introduce el primer día de tu última regla, tu duración habitual del ciclo y de la regla para ver las seis próximas fechas estimadas, el día estimado de ovulación y la ventana fértil. Todos los datos se quedan en tu dispositivo.",
+    howTo: [
+      "Elige el primer día de tu última regla.",
+      "Ajusta la duración media del ciclo y de la regla si hace falta.",
+      "Revisa el próximo período, la ovulación, la ventana fértil y las fechas próximas.",
+    ],
+    faqs: [
+      {
+        question: "¿Cómo se calcula el próximo período?",
+        answer: "La herramienta suma la duración de tu ciclo al inicio de la última regla para hallar el próximo inicio y repite el mismo intervalo en los ciclos siguientes. Si hoy ya han pasado varios ciclos desde la última regla introducida, avanza hasta la próxima fecha.",
+      },
+      {
+        question: "¿Cómo se estima la ovulación?",
+        answer: "La ovulación se estima 14 días antes del próximo período previsto, con una ventana fértil desde cinco días antes hasta un día después. El momento real varía entre personas y entre ciclos.",
+      },
+      {
+        question: "¿Es un método anticonceptivo fiable?",
+        answer: "No. Las estimaciones de calendario no tienen en cuenta ciclos irregulares ni ovulaciones inesperadas. Consulta a un profesional sanitario para orientación médica o de planificación familiar.",
+      },
+    ],
+    ui: {
+      lastPeriodLabel: "Primer día de tu última regla",
+      cycleLengthLabel: "Duración media del ciclo (días)",
+      periodLengthLabel: "Duración de la regla (días)",
+      nextPeriod: "Próximo período",
+      daysUntil: "Días hasta el próximo período",
+      cycleDay: "Día actual del ciclo",
+      ovulation: "Ovulación estimada",
+      fertileWindow: "Ventana fértil",
+      upcomingPeriods: "Próximos 6 períodos estimados",
+      daysValue: "{n} días",
+      range: "{start} – {end}",
+      errorInvalid: "Introduce una fecha válida de última regla, un ciclo de 21–45 días y una duración de regla de 1–10 días.",
+      disclaimer: "Solo estimaciones basadas en un ciclo medio: el estrés, las enfermedades y la variación natural pueden mover las fechas. No es consejo médico ni un método anticonceptivo fiable.",
+    },
+  },
+  "overtime-pay-calculator": {
+    seoTitle: "Calculadora de pago de horas extra — pago regular, hora y media y ganancias totales",
+    seoDescription: "Calcula el pago regular, el pago de horas extra y las ganancias totales con tu tarifa por hora, las horas trabajadas y el multiplicador (1,5×, 2× o personalizado). Sin conexión e instantánea.",
+    intro: "Calcula cuánto vale un turno con horas extra. Introduce tu tarifa por hora, las horas totales trabajadas, el umbral donde empiezan las horas extra y el multiplicador —habitualmente 1,5× (hora y media) o 2× (doble)— para ver el pago regular, el pago de horas extra y la tarifa media por hora.",
+    howTo: [
+      "Introduce tu tarifa por hora y las horas trabajadas.",
+      "Fija el umbral de horas regulares y el multiplicador de horas extra.",
+      "Consulta el pago regular, el pago de horas extra y las ganancias totales.",
+    ],
+    faqs: [
+      {
+        question: "¿Qué es la hora y media?",
+        answer: "La hora y media significa que cada hora extra se paga a 1,5 veces tu tarifa normal. El doble es 2× y el triple es 3×. Introduce el multiplicador que use tu empresa o tu contrato.",
+      },
+      {
+        question: "¿Las horas extra se aplican a todas las horas por encima de 8 al día?",
+        answer: "Depende de la normativa laboral local y de tu contrato. Esta calculadora te deja fijar el umbral sobre el total de horas trabajadas, por ejemplo 40 por semana, 80 por quincena o el límite diario convertido a horas.",
+      },
+      {
+        question: "¿Incluye impuestos?",
+        answer: "No. Las cifras son pago bruto antes de impuestos, deducciones y cualquier plus de turno.",
+      },
+    ],
+    ui: {
+      hourlyRate: "Tarifa por hora",
+      hoursWorked: "Horas trabajadas",
+      standardHours: "Horas regulares antes de las extra",
+      overtimeMultiplier: "Multiplicador de horas extra",
+      regularHours: "Horas regulares",
+      overtimeHours: "Horas extra",
+      regularPay: "Pago regular",
+      overtimePay: "Pago de horas extra",
+      totalPay: "Pago total",
+      effectiveRate: "Tarifa media por hora",
+      hoursValue: "{n} h",
+      errorInvalid: "Introduce una tarifa de 0 o más, 1–500 horas trabajadas, 1–168 horas regulares y un multiplicador de 1 a 4.",
+    },
+  },
+  "pay-period-calculator": {
+    seoTitle: "Calculadora de períodos de pago — días de pago semanales, cada dos semanas, dos veces al mes y mensuales",
+    seoDescription: "Introduce tu próximo día de pago y la frecuencia para generar los próximos días de pago en calendarios semanales, cada dos semanas, dos veces al mes y mensuales.",
+    intro: "Organiza tus días de pago para los próximos meses. Elige la fecha de un próximo pago (o del último) y tu frecuencia de pago, y la calculadora muestra las doce fechas siguientes; útil para presupuestar, planificar facturas y revisar un calendario de nómina.",
+    howTo: [
+      "Elige un día de pago conocido como fecha inicial.",
+      "Selecciona semanal, cada dos semanas, dos veces al mes o mensual.",
+      "Revisa los próximos doce días de pago y la cuenta atrás hasta el primero.",
+    ],
+    faqs: [
+      {
+        question: "¿Cómo funcionan los períodos de pago dos veces al mes?",
+        answer: "Pagar dos veces al mes significa dos días de pago mensuales, normalmente el 1 y el 15 o el 15 y el último día del mes. Elige una fecha inicial el día 15 o antes para el calendario de 1 y 15, o posterior al 15 para el de 15 y último día.",
+      },
+      {
+        question: "¿Cuál es la diferencia entre cada dos semanas y dos veces al mes?",
+        answer: "Pagar cada dos semanas significa cada 14 días, con 26 días de pago al año que van cambiando de día de la semana. Pagar dos veces al mes da 24 días de pago al año en fechas fijas del calendario.",
+      },
+      {
+        question: "¿Qué pasa con los pagos mensuales en meses cortos?",
+        answer: "Si el día elegido no existe en un mes (por ejemplo, el 31 en abril), el calendario mensual usa el último día de ese mes.",
+      },
+    ],
+    ui: {
+      anchorLabel: "Fecha inicial (próximo día de pago)",
+      freqLabel: "Frecuencia de pago",
+      freqWeekly: "Semanal (cada 7 días)",
+      freqBiweekly: "Cada dos semanas (cada 14 días)",
+      freqSemimonthly: "Dos veces al mes (1 y 15, o 15 y último día)",
+      freqMonthly: "Mensual (mismo día cada mes)",
+      nextPayday: "Próximo día de pago",
+      daysValue: "en {n} días",
+      upcomingTitle: "Próximos días de pago",
+      errorInvalid: "Introduce una fecha inicial válida para generar los días de pago.",
+    },
+  },
 };
 
 export default tools;

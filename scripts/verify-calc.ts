@@ -77,6 +77,35 @@ import {
   readHistory,
 } from "../src/lib/history.ts";
 import { buildSyncedUrl } from "../src/lib/url-state.ts";
+import {
+  formatJdDateTime,
+  gregorianToJdn,
+  jdToDateTime,
+  jdnToGregorian,
+  julianDateMidnight,
+  julianDayOfYear,
+  modifiedJulianDate,
+} from "../src/lib/julian.ts";
+import {
+  gregorianToHijri,
+  hijriMonthDays,
+  hijriToGregorian,
+  hijriToJdn,
+  isHijriLeapYear,
+  jdnToHijri,
+} from "../src/lib/hijri.ts";
+import { getGoldenHours } from "../src/lib/golden-hour.ts";
+import { predictPeriods } from "../src/lib/period.ts";
+import { calculateOvertime } from "../src/lib/overtime.ts";
+import { generatePaydays } from "../src/lib/pay-period.ts";
+import { buildCronExpression, validateBuiltCron } from "../src/lib/cron-builder.ts";
+import {
+  BREATHING_PATTERNS,
+  breathingPosition,
+  getBreathingPattern,
+  patternCycleSeconds,
+} from "../src/lib/breathing.ts";
+import { convertTimestampLine, parseBatchTimestamps } from "../src/lib/batch-timestamps.ts";
 
 let passed = 0;
 function check(name: string, fn: () => void) {
@@ -1766,6 +1795,201 @@ check("natural-language date phrases: invalid ranges and malformed input", () =>
   const leapIso = parseDatePhrase("2024-02-29", today);
   assert.ok(leapIso.ok);
   assert.deepEqual(leapIso.start, { year: 2024, month: 2, day: 29 });
+});
+
+// ---------------------------------------------------------------- new tools (10)
+check("julian date converter round-trips Gregorian dates", () => {
+  assert.equal(gregorianToJdn({ year: 2000, month: 1, day: 1 }), 2451545);
+  assert.equal(gregorianToJdn({ year: 2024, month: 2, day: 29 }), 2460370);
+  assert.equal(julianDateMidnight({ year: 2000, month: 1, day: 1 }), 2451544.5);
+  assert.equal(modifiedJulianDate({ year: 2000, month: 1, day: 1 }), 51544);
+  assert.deepEqual(jdnToGregorian(2460370), { year: 2024, month: 2, day: 29 });
+  assert.equal(julianDayOfYear({ year: 2024, month: 12, day: 31 }), 366);
+  assert.equal(julianDayOfYear({ year: 2023, month: 12, day: 31 }), 365);
+
+  assert.deepEqual(jdToDateTime(2451545), { parts: { year: 2000, month: 1, day: 1 }, hour: 12, minute: 0, second: 0 });
+  assert.deepEqual(jdToDateTime(2451544.5), { parts: { year: 2000, month: 1, day: 1 }, hour: 0, minute: 0, second: 0 });
+  assert.equal(formatJdDateTime(jdToDateTime(2460000.5)), "2023-02-25 00:00:00 UTC");
+  assert.deepEqual(jdnToGregorian(gregorianToJdn({ year: 1, month: 1, day: 1 })), { year: 1, month: 1, day: 1 });
+  assert.deepEqual(jdnToGregorian(gregorianToJdn({ year: 9999, month: 12, day: 31 })), { year: 9999, month: 12, day: 31 });
+});
+
+check("hijri converter uses the tabular civil calendar", () => {
+  assert.equal(hijriToJdn({ year: 1, month: 1, day: 1 }), 1948440);
+  assert.deepEqual(gregorianToHijri({ year: 622, month: 7, day: 19 }), { year: 1, month: 1, day: 1 });
+  assert.equal(isHijriLeapYear(2), true);
+  assert.equal(isHijriLeapYear(1), false);
+  assert.equal(isHijriLeapYear(5), true);
+  assert.equal(hijriMonthDays(2, 12), 30);
+  assert.equal(hijriMonthDays(1, 12), 29);
+  assert.equal(hijriMonthDays(1, 1), 30);
+  assert.equal(hijriMonthDays(1, 2), 29);
+
+  for (const parts of [
+    { year: 2000, month: 1, day: 1 },
+    { year: 2024, month: 3, day: 11 },
+    { year: 2026, month: 12, day: 24 },
+    { year: 2030, month: 6, day: 15 },
+  ]) {
+    const hijri = gregorianToHijri(parts);
+    assert.deepEqual(hijriToGregorian(hijri), parts);
+    assert.deepEqual(jdnToHijri(hijriToJdn(hijri)), hijri);
+    assert.ok(hijri.month >= 1 && hijri.month <= 12);
+    assert.ok(hijri.day >= 1 && hijri.day <= hijriMonthDays(hijri.year, hijri.month));
+  }
+});
+
+check("golden hour windows derive from offline sun times", () => {
+  const normal = getGoldenHours(2024, 6, 21, 51.5074, -0.1278);
+  assert.equal(normal.kind, "normal");
+  assert.ok(normal.sunrise !== null && normal.sunset !== null);
+  assert.equal(normal.goldenMorningStart, normal.sunrise);
+  assert.equal(normal.goldenMorningEnd, (normal.sunrise as number) + 60);
+  assert.equal(normal.goldenEveningStart, (normal.sunset as number) - 60);
+  assert.equal(normal.goldenEveningEnd, normal.sunset);
+  assert.equal(normal.blueMorningStart, (normal.sunrise as number) - 30);
+  assert.equal(normal.blueEveningEnd, (normal.sunset as number) + 30);
+  assert.ok((normal.dayLength as number) > 900);
+
+  const polarDay = getGoldenHours(2024, 6, 21, 80, 0);
+  assert.equal(polarDay.kind, "polar-day");
+  assert.equal(polarDay.sunrise, null);
+  assert.equal(polarDay.goldenMorningStart, null);
+
+  const polarNight = getGoldenHours(2024, 12, 21, 80, 0);
+  assert.equal(polarNight.kind, "polar-night");
+  assert.equal(polarNight.sunset, null);
+});
+
+check("period predictions roll cycles forward", () => {
+  const result = predictPeriods({
+    lastStart: { year: 2024, month: 1, day: 1 },
+    today: { year: 2024, month: 1, day: 10 },
+    cycleLength: 28,
+    periodLength: 5,
+  });
+  assert.ok(result);
+  assert.deepEqual(result?.nextPeriod, { year: 2024, month: 1, day: 29 });
+  assert.equal(result?.daysUntil, 19);
+  assert.equal(result?.currentCycleDay, 10);
+  assert.deepEqual(result?.ovulation, { year: 2024, month: 1, day: 15 });
+  assert.deepEqual(result?.fertileStart, { year: 2024, month: 1, day: 10 });
+  assert.deepEqual(result?.fertileEnd, { year: 2024, month: 1, day: 16 });
+  assert.deepEqual(result?.upcomingPeriods[0], { year: 2024, month: 1, day: 29 });
+  assert.deepEqual(result?.upcomingPeriods[1], { year: 2024, month: 2, day: 26 });
+
+  const rolled = predictPeriods({
+    lastStart: { year: 2024, month: 1, day: 1 },
+    today: { year: 2024, month: 3, day: 1 },
+    cycleLength: 28,
+    periodLength: 5,
+  });
+  assert.ok(rolled);
+  assert.deepEqual(rolled?.nextPeriod, { year: 2024, month: 3, day: 25 });
+  assert.equal(rolled?.daysUntil, 24);
+
+  assert.equal(predictPeriods({ lastStart: { year: 2024, month: 1, day: 1 }, today: { year: 2024, month: 1, day: 10 }, cycleLength: 20, periodLength: 5 }), null);
+  assert.equal(predictPeriods({ lastStart: { year: 2024, month: 1, day: 1 }, today: { year: 2024, month: 1, day: 10 }, cycleLength: 46, periodLength: 5 }), null);
+  assert.equal(predictPeriods({ lastStart: { year: 2024, month: 1, day: 1 }, today: { year: 2024, month: 1, day: 10 }, cycleLength: 28, periodLength: 0 }), null);
+  assert.equal(predictPeriods({ lastStart: { year: 2024, month: 1, day: 10 }, today: { year: 2024, month: 1, day: 1 }, cycleLength: 28, periodLength: 5 }), null);
+});
+
+check("overtime pay splits regular and overtime hours", () => {
+  const result = calculateOvertime({ hourlyRate: 20, hoursWorked: 45, standardHours: 40, overtimeMultiplier: 1.5 });
+  assert.ok(result);
+  assert.equal(result?.regularHours, 40);
+  assert.equal(result?.overtimeHours, 5);
+  assert.equal(result?.regularPay, 800);
+  assert.equal(result?.overtimePay, 150);
+  assert.equal(result?.totalPay, 950);
+  assert.ok(Math.abs((result?.effectiveRate ?? 0) - 950 / 45) < 1e-9);
+  assert.equal(result?.overtimePremium, 50);
+
+  const noOvertime = calculateOvertime({ hourlyRate: 30, hoursWorked: 35, standardHours: 40, overtimeMultiplier: 2 });
+  assert.ok(noOvertime);
+  assert.equal(noOvertime?.overtimeHours, 0);
+  assert.equal(noOvertime?.totalPay, 1050);
+  assert.equal(noOvertime?.overtimePay, 0);
+
+  assert.equal(calculateOvertime({ hourlyRate: -1, hoursWorked: 40, standardHours: 40, overtimeMultiplier: 1.5 }), null);
+  assert.equal(calculateOvertime({ hourlyRate: 20, hoursWorked: 0, standardHours: 40, overtimeMultiplier: 1.5 }), null);
+  assert.equal(calculateOvertime({ hourlyRate: 20, hoursWorked: 45, standardHours: 0, overtimeMultiplier: 1.5 }), null);
+  assert.equal(calculateOvertime({ hourlyRate: 20, hoursWorked: 45, standardHours: 40, overtimeMultiplier: 0.9 }), null);
+});
+
+check("pay period generator covers common schedules", () => {
+  const iso = (parts: { year: number; month: number; day: number }[]) => parts.map((p) => toISO(p));
+  assert.deepEqual(iso(generatePaydays({ year: 2024, month: 1, day: 1 }, "weekly", 3)), ["2024-01-01", "2024-01-08", "2024-01-15"]);
+  assert.deepEqual(iso(generatePaydays({ year: 2024, month: 1, day: 1 }, "biweekly", 3)), ["2024-01-01", "2024-01-15", "2024-01-29"]);
+  assert.deepEqual(iso(generatePaydays({ year: 2024, month: 1, day: 10 }, "semimonthly", 3)), ["2024-01-15", "2024-02-01", "2024-02-15"]);
+  assert.deepEqual(iso(generatePaydays({ year: 2024, month: 1, day: 20 }, "semimonthly", 3)), ["2024-01-31", "2024-02-15", "2024-02-29"]);
+  assert.deepEqual(iso(generatePaydays({ year: 2024, month: 1, day: 31 }, "monthly", 4)), ["2024-01-31", "2024-02-29", "2024-03-31", "2024-04-30"]);
+  assert.equal(generatePaydays({ year: 2024, month: 1, day: 1 }, "weekly", 0).length, 0);
+  assert.equal(generatePaydays({ year: 2024, month: 1, day: 1 }, "monthly", 12).length, 12);
+});
+
+check("cron builder assembles and validates fields", () => {
+  assert.equal(buildCronExpression({ minute: "0", hour: "9", dom: "*", month: "*", dow: "1-5" }), "0 9 * * 1-5");
+  assert.equal(buildCronExpression({ minute: " ", hour: "", dom: "", month: "", dow: "" }), "* * * * *");
+  assert.equal(validateBuiltCron({ minute: "0", hour: "9", dom: "*", month: "*", dow: "1-5" }).ok, true);
+  assert.equal(validateBuiltCron({ minute: "60", hour: "9", dom: "*", month: "*", dow: "1-5" }).ok, false);
+  assert.equal(validateBuiltCron({ minute: "*/15", hour: "*", dom: "*", month: "*", dow: "*" }).ok, true);
+  assert.equal(validateBuiltCron({ minute: "0", hour: "25", dom: "*", month: "*", dow: "*" }).ok, false);
+});
+
+check("breathing patterns compute phase positions", () => {
+  assert.equal(BREATHING_PATTERNS.length, 4);
+  const box = getBreathingPattern("box");
+  assert.equal(patternCycleSeconds(box), 16);
+  assert.equal(patternCycleSeconds(getBreathingPattern("478")), 19);
+
+  const atFive = breathingPosition(box, 5);
+  assert.equal(atFive.phase.name, "hold");
+  assert.equal(atFive.phaseIndex, 1);
+  assert.equal(atFive.elapsedInPhase, 1);
+  assert.equal(atFive.remainingInPhase, 3);
+  assert.equal(atFive.cycle, 0);
+
+  const wrapped = breathingPosition(box, 16.5);
+  assert.equal(wrapped.phase.name, "in");
+  assert.equal(wrapped.cycle, 1);
+  assert.equal(wrapped.remainingInPhase, 3.5);
+
+  const end = breathingPosition(box, 12);
+  assert.equal(end.phase.name, "hold");
+  assert.equal(end.remainingInPhase, 4);
+  assert.equal(getBreathingPattern("unknown").id, "box");
+  assert.equal(breathingPosition(box, -5).phase.name, "in");
+});
+
+check("batch timestamp parsing handles seconds, milliseconds and ISO", () => {
+  const fromSeconds = convertTimestampLine("1710000000");
+  assert.ok(fromSeconds.ok);
+  assert.equal(fromSeconds.row.seconds, 1710000000);
+  assert.equal(fromSeconds.row.milliseconds, 1710000000000);
+  assert.equal(fromSeconds.row.iso, "2024-03-09T16:00:00.000Z");
+
+  const fromMs = convertTimestampLine("1710003600000");
+  assert.ok(fromMs.ok);
+  assert.equal(fromMs.row.seconds, 1710003600);
+  assert.equal(fromMs.row.iso, "2024-03-09T17:00:00.000Z");
+
+  const fromIso = convertTimestampLine("2024-03-09T16:00:00Z");
+  assert.ok(fromIso.ok);
+  assert.equal(fromIso.row.seconds, 1710000000);
+
+  const negative = convertTimestampLine("-86400");
+  assert.ok(negative.ok);
+  assert.equal(negative.row.iso, "1969-12-31T00:00:00.000Z");
+
+  assert.equal(convertTimestampLine("not a date").ok, false);
+  assert.equal(convertTimestampLine("").ok, false);
+  assert.equal(convertTimestampLine("   ").ok, false);
+  assert.equal(convertTimestampLine("1e400").ok, false);
+
+  const parsed = parseBatchTimestamps("1710000000\n\nbad line\n2024-03-09T16:00:00Z\n1710003600000");
+  assert.equal(parsed.rows.length, 3);
+  assert.deepEqual(parsed.invalid, ["bad line"]);
 });
 
 console.log(`All ${passed} calculation checks passed.`);

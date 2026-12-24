@@ -397,6 +397,90 @@ const tools: Record<string, ToolContent> = {
       tabFinished: "¡Se acabó el tiempo! · Temporizador — Chronova",
     },
   },
+  "multi-timer": {
+    seoTitle: "Temporizadores múltiples — ejecuta varios temporizadores a la vez",
+    seoDescription: "Ejecuta varios temporizadores con nombre a la vez. Inicia, pausa, reinicia o elimina cada uno por separado, con un tiempo exacto aunque cambies de pestaña.",
+    intro: "¿Cocina, lavadora y un pomodoro al mismo tiempo? Añade tantos temporizadores con nombre como necesites y ejecútalos en paralelo. Cada temporizador cuenta desde su marca de finalización, así que sigue siendo exacto aunque la pestaña quede en segundo plano, y tus temporizadores se guardan para la próxima visita.",
+    howTo: [
+      "Ponle nombre al temporizador y ajusta horas, minutos y segundos.",
+      "Pulsa Añadir temporizador y luego Iniciar para empezar la cuenta atrás.",
+      "Pausa, reanuda, reinicia o elimina cada temporizador por separado.",
+    ],
+    faqs: [
+      {
+        question: "¿Puedo ejecutar varios temporizadores a la vez?",
+        answer: "Sí; cada temporizador tiene su propia cuenta atrás y sus controles, así que puedes iniciar, pausar o reiniciar cada uno de forma independiente. Al terminar, suena una breve alerta y se anuncia en el lector de pantalla.",
+      },
+      {
+        question: "¿Los temporizadores siguen funcionando al cambiar de pestaña?",
+        answer: "Sí. Cada temporizador en marcha guarda la hora del reloj a la que debe terminar y el tiempo restante se recalcula desde ese instante, así que la limitación de segundo plano no lo desfasa.",
+      },
+      {
+        question: "¿Se guardan mis temporizadores si cierro la página?",
+        answer: "Tu lista de temporizadores se guarda solo en el almacenamiento local de este navegador, incluidas las cuentas atrás en marcha, y se reanudan cuando vuelves. No se envía nada a ninguna parte.",
+      },
+    ],
+    ui: {
+      nameLabel: "Nombre del temporizador (opcional)",
+      namePlaceholder: "Pasta, lavadora, concentración…",
+      durationLabel: "Duración (horas : minutos : segundos)",
+      addTimer: "Añadir temporizador",
+      start: "Iniciar",
+      pause: "Pausar",
+      resume: "Reanudar",
+      reset: "Reiniciar",
+      remove: "Eliminar",
+      done: "Listo",
+      finishedAnnounce: "{name} ha terminado.",
+      invalidDuration: "Introduce una duración mayor que cero: horas 0–23, minutos y segundos 0–59.",
+      defaultName: "Temporizador {n}",
+      empty: "Aún no hay temporizadores. Añade un nombre y una duración para empezar.",
+    },
+  },
+  "breathing-timer": {
+    seoTitle: "Temporizador de respiración — guía de respiración en caja, 4-7-8 y relajante",
+    seoDescription: "Sigue un guía visual de respiración para los patrones en caja, 4-7-8, relajante 4-6 y coherente 5-5. Cuenta cada fase y los ciclos completados sin conexión.",
+    intro: "Ralentiza tu respiración con una guía visual sencilla. Elige un patrón —respiración en caja, 4-7-8, relajante 4-6 o coherente 5-5—, pulsa Iniciar y deja que el círculo crezca al inhalar y se encoja al exhalar mientras el temporizador sigue cada fase y cuenta los ciclos completados.",
+    howTo: [
+      "Elige un patrón de respiración de la lista.",
+      "Pulsa Iniciar y sigue el círculo y la etiqueta de fase.",
+      "Pausa, reanuda o reinicia cuando quieras; mira el contador de ciclos.",
+    ],
+    faqs: [
+      {
+        question: "¿Qué es la respiración en caja?",
+        answer: "La respiración en caja usa cuatro fases iguales —inhalar, retener, exhalar, retener—, normalmente de cuatro segundos cada una. Es un patrón lento y estable que suele usarse para calmar los nervios o recuperar la concentración.",
+      },
+      {
+        question: "¿Cómo funciona el patrón 4-7-8?",
+        answer: "Inhala durante cuatro segundos, retén siete y exhala suavemente durante ocho. La exhalación más larga es su rasgo clave; empieza despacio y detente si te mareas.",
+      },
+      {
+        question: "¿Es normal marearse?",
+        answer: "Algunas personas se marean levemente la primera vez que respiran despacio. Si ocurre, vuelve a respirar con normalidad. Esta herramienta es una ayuda para relajarse, no un consejo médico.",
+      },
+    ],
+    ui: {
+      patternLabel: "Patrón de respiración",
+      patternBox: "Respiración en caja (4-4-4-4)",
+      pattern478: "Respiración relajante 4-7-8",
+      patternCalm: "Respiración calmada 4-6",
+      patternCoherent: "Respiración coherente 5-5",
+      descBox: "Inhala 4, retén 4, exhala 4, retén 4: estable y calmante.",
+      desc478: "Inhala 4, retén 7, exhala 8: una exhalación más larga para soltar tensión.",
+      descCalm: "Inhala 4, exhala 6: un patrón sencillo de respiración más lenta.",
+      descCoherent: "Cinco segundos dentro, cinco fuera: unas seis respiraciones por minuto.",
+      phaseIn: "Inhala",
+      phaseHold: "Retén",
+      phaseOut: "Exhala",
+      start: "Iniciar",
+      pause: "Pausar",
+      reset: "Reiniciar",
+      cycleCount: "Ciclos completados: {n}",
+      secondsLeft: "{n} s",
+      hint: "Sigue el círculo: déjalo crecer al inhalar y encogerse al exhalar. Detente y respira con normalidad si te marea.",
+    },
+  },
 };
 
 export default tools;

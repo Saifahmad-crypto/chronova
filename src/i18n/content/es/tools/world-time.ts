@@ -577,6 +577,44 @@ const tools: Record<string, ToolContent> = {
         diffMinutes: "{m}m",
         reference: "Referencia",
     },},
+  "golden-hour-calculator": {
+    seoTitle: "Calculadora de hora dorada — hora dorada y hora azul para cualquier ciudad",
+    seoDescription: "Encuentra el amanecer, el atardecer y las franjas de hora dorada y hora azul de mañana y tarde para cualquier ciudad y fecha. Planificador de luz sin conexión.",
+    intro: "Planifica una sesión de fotos con la mejor luz. Elige una ciudad y una fecha para ver el amanecer, el atardecer y las franjas de hora dorada y hora azul de mañana y tarde en hora local, calculadas sin conexión a partir de la posición del sol.",
+    howTo: [
+      "Elige una ciudad de la lista.",
+      "Selecciona la fecha; por defecto es hoy.",
+      "Consulta las franjas de hora dorada y hora azul en hora local.",
+    ],
+    faqs: [
+      {
+        question: "¿Qué se considera aquí la hora dorada?",
+        answer: "Esta herramienta toma como hora dorada la primera hora tras el amanecer y la última hora antes del atardecer, cuando la luz del sol es cálida y suave. La hora azul son los 30 minutos previos al amanecer y posteriores al atardecer.",
+      },
+      {
+        question: "¿Qué precisión tienen las horas?",
+        answer: "Las horas provienen de la ecuación de amanecer NOAA sin conexión y suelen tener un margen de un minuto en la mayoría de latitudes pobladas. El relieve local y el clima pueden desplazar la luz visible.",
+      },
+      {
+        question: "¿Funciona sin conexión?",
+        answer: "Sí; la posición del sol se calcula por completo en tu navegador con las coordenadas de la ciudad.",
+      },
+    ],
+    ui: {
+      cityLabel: "Ciudad",
+      dateLabel: "Fecha",
+      sunrise: "Amanecer",
+      sunset: "Atardecer",
+      goldenMorning: "Hora dorada (mañana)",
+      goldenEvening: "Hora dorada (tarde)",
+      blueMorning: "Hora azul (mañana)",
+      blueEvening: "Hora azul (tarde)",
+      range: "{start} – {end}",
+      polarDay: "Sol de medianoche: no hay hora dorada ni azul en esta fecha.",
+      polarNight: "Noche polar: el sol permanece bajo el horizonte todo el día.",
+      approx: "Horas locales aproximadas para la ciudad elegida, basadas en la ecuación de amanecer NOAA sin conexión.",
+    },
+  },
 };
 
 export default tools;

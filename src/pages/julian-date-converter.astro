@@ -1,0 +1,177 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "julian-date-converter", {
+  dateLabel: "Gregorian calendar date",
+  jdnResult: "Julian Day Number (JDN)",
+  jdResult: "Julian Date at 00:00 UTC",
+  mjdResult: "Modified Julian Date (MJD)",
+  dayOfYearResult: "Day of year",
+  jdInputLabel: "Julian Day Number or Julian Date",
+  jdInputPlaceholder: "2460000 or 2460000.5",
+  convertBtn: "Convert to UTC date",
+  utcResult: "Gregorian date and time (UTC)",
+  errorInvalid: "Enter a valid Julian Day Number or Julian Date for years 1–9999.",
+  todayBtn: "Today",
+  jdHint: "An integer is read as a Julian Day Number (noon UTC); add .5 for midnight UTC.",
+});
+---
+
+<ToolLayout
+  slug="julian-date-converter"
+  seoTitle="Julian Date Converter — Calendar Date ⇄ Julian Day Number (JDN)"
+  seoDescription="Convert Gregorian calendar dates to Julian Day Numbers, Julian Dates and Modified Julian Dates, and convert a JDN or JD back to a UTC date and time."
+  intro="Switch between ordinary calendar dates and the continuous day count astronomers use. Enter a Gregorian date to see its Julian Day Number, astronomical Julian Date and Modified Julian Date — or enter a JDN/JD to get the matching UTC date and time. Runs offline with Gregorian calendar arithmetic."
+  howTo={[
+    "Pick a calendar date to see its Julian Day Number, JD and MJD.",
+    "Or type a JDN or Julian Date in the second box.",
+    "Press Convert to read the matching Gregorian date and time in UTC.",
+  ]}
+  faqs={[
+    {
+      question: "What is a Julian Day Number?",
+      answer:
+        "A Julian Day Number (JDN) is an integer that counts days since noon UTC on 1 January 4713 BC in the proleptic Julian calendar. 1 January 2000 in the Gregorian calendar is JDN 2451545.",
+    },
+    {
+      question: "Why is the Julian Date at midnight a .5 value?",
+      answer:
+        "The astronomical Julian Date changes at noon UTC, so midnight UTC falls half a day between two integers — for example JDN 2460000 is noon and 2460000.5 is midnight at the start of that day. Modified Julian Date (MJD) subtracts 2400000.5 so days start at midnight as whole numbers.",
+    },
+    {
+      question: "Does this use the Julian or Gregorian calendar?",
+      answer:
+        "Calendar conversions here use the proleptic Gregorian calendar for years 1–9999, matching ISO dates. The JDN itself is a continuous count, so the JDN of a given historic date depends on which calendar you read it in.",
+    },
+  ]}
+  related={["hijri-date-converter", "unix-timestamp-converter", "date-calculator"]}
+>
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <div>
+        <label for="jd-date" class="field-label">{ui.dateLabel}</label>
+        <input id="jd-date" type="date" class="input" />
+      </div>
+      <button type="button" id="jd-today" class="btn-secondary">{ui.todayBtn}</button>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite">
+    <div class="result-box">
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="result-stat">
+          <p class="result-label">{ui.jdnResult}</p>
+          <p id="jd-jdn" class="mt-1 text-2xl font-semibold text-ink tabular-nums">—</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">{ui.jdResult}</p>
+          <p id="jd-jd" class="mt-1 text-2xl font-semibold text-ink tabular-nums">—</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">{ui.mjdResult}</p>
+          <p id="jd-mjd" class="mt-1 text-2xl font-semibold text-ink tabular-nums">—</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">{ui.dayOfYearResult}</p>
+          <p id="jd-doy" class="mt-1 text-2xl font-semibold text-ink tabular-nums">—</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="panel mt-5">
+    <label for="jd-value" class="field-label">{ui.jdInputLabel}</label>
+    <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+      <input
+        id="jd-value"
+        type="text"
+        class="input font-mono"
+        placeholder={ui.jdInputPlaceholder}
+        inputmode="decimal"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button type="button" id="jd-convert" class="btn-primary">{ui.convertBtn}</button>
+    </div>
+    <p class="mt-2 text-xs text-ink-muted">{ui.jdHint}</p>
+    <div class="result-box mt-4">
+      <p class="result-label">{ui.utcResult}</p>
+      <p id="jd-utc" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+      <p id="jd-error" class="mt-2 text-sm text-danger" role="alert" hidden></p>
+    </div>
+  </div>
+</ToolLayout>
+
+<script>
+  import { isValidDateParts, parseISODate } from "../lib/date-math";
+  import {
+    formatJdDateTime,
+    gregorianToJdn,
+    jdToDateTime,
+    julianDateMidnight,
+    julianDayOfYear,
+    modifiedJulianDate,
+  } from "../lib/julian";
+  import { byId, getToolUi, localISODate, setText } from "../lib/tool-ui";
+
+  const ui = getToolUi();
+  const dateInput = byId<HTMLInputElement>("jd-date");
+  const jdInput = byId<HTMLInputElement>("jd-value");
+  const convertBtn = byId<HTMLButtonElement>("jd-convert");
+  const todayBtn = byId<HTMLButtonElement>("jd-today");
+  const errorEl = byId("jd-error");
+  const utcEl = byId("jd-utc");
+
+  const MIN_JD = gregorianToJdn({ year: 1, month: 1, day: 1 }) - 0.5;
+  const MAX_JD = gregorianToJdn({ year: 9999, month: 12, day: 31 }) + 0.5;
+
+  function updateFromDate(): void {
+    const parts = parseISODate(dateInput?.value ?? "");
+    if (!parts || !isValidDateParts(parts)) {
+      ["jd-jdn", "jd-jd", "jd-mjd", "jd-doy"].forEach((id) => setText(byId(id), "—"));
+      return;
+    }
+    setText(byId("jd-jdn"), String(gregorianToJdn(parts)));
+    setText(byId("jd-jd"), julianDateMidnight(parts).toFixed(1));
+    setText(byId("jd-mjd"), String(modifiedJulianDate(parts)));
+    setText(byId("jd-doy"), String(julianDayOfYear(parts)));
+  }
+
+  function showError(message: string | null): void {
+    if (!errorEl) return;
+    errorEl.hidden = !message;
+    errorEl.textContent = message ?? "";
+  }
+
+  function convertJd(): void {
+    const raw = (jdInput?.value ?? "").trim();
+    const value = Number(raw);
+    if (!raw || !Number.isFinite(value) || value < MIN_JD || value > MAX_JD) {
+      setText(utcEl, "—");
+      showError(ui.errorInvalid);
+      return;
+    }
+    showError(null);
+    setText(utcEl, formatJdDateTime(jdToDateTime(value)));
+  }
+
+  dateInput?.addEventListener("change", updateFromDate);
+  dateInput?.addEventListener("input", updateFromDate);
+  todayBtn?.addEventListener("click", () => {
+    if (dateInput) dateInput.value = localISODate();
+    updateFromDate();
+  });
+  convertBtn?.addEventListener("click", convertJd);
+  jdInput?.addEventListener("input", convertJd);
+  jdInput?.addEventListener("keydown", (event) => {
+    if ((event as KeyboardEvent).key === "Enter") convertJd();
+  });
+
+  if (dateInput && !dateInput.value) dateInput.value = localISODate();
+  updateFromDate();
+  convertJd();
+</script>

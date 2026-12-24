@@ -1,0 +1,166 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "overtime-pay-calculator", {
+  hourlyRate: "Hourly rate",
+  hoursWorked: "Hours worked",
+  standardHours: "Regular hours before overtime",
+  overtimeMultiplier: "Overtime multiplier",
+  regularHours: "Regular hours",
+  overtimeHours: "Overtime hours",
+  regularPay: "Regular pay",
+  overtimePay: "Overtime pay",
+  totalPay: "Total pay",
+  effectiveRate: "Effective hourly rate",
+  hoursValue: "{n} h",
+  errorInvalid: "Enter a rate of 0 or more, 1–500 hours worked, 1–168 regular hours and a multiplier from 1 to 4.",
+});
+---
+
+<ToolLayout
+  slug="overtime-pay-calculator"
+  seoTitle="Overtime Pay Calculator — Regular Pay, Time & a Half and Total Earnings"
+  seoDescription="Calculate regular pay, overtime pay and total earnings from your hourly rate, hours worked and overtime multiplier (1.5×, 2× or custom). Offline and instant."
+  intro="Work out exactly what an overtime shift is worth. Enter your hourly rate, total hours worked, the threshold where overtime starts and the overtime multiplier — commonly 1.5× for time and a half or 2× for double time — to see regular pay, overtime pay and the blended hourly rate."
+  howTo={[
+    "Enter your hourly rate and total hours worked.",
+    "Set the regular-hours threshold and the overtime multiplier.",
+    "Read regular pay, overtime pay and total earnings.",
+  ]}
+  faqs={[
+    {
+      question: "What is time and a half?",
+      answer:
+        "Time and a half means each overtime hour is paid at 1.5 times your normal hourly rate. Double time is 2× and triple time is 3×. Enter the multiplier that your employer or contract uses.",
+    },
+    {
+      question: "Does overtime apply to all hours over 8 in a day?",
+      answer:
+        "That depends on your local labour rules and contract. This calculator lets you set the threshold in total hours worked — for example 40 per week, 80 per biweekly pay period, or a daily limit converted to hours.",
+    },
+    {
+      question: "Is tax included?",
+      answer: "No. The figures are gross pay before tax, deductions and any shift differentials.",
+    },
+  ]}
+  related={["timesheet-calculator", "decimal-hours-converter", "salary-calculator"]}
+>
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <label for="ot-rate" class="field-label">{ui.hourlyRate}</label>
+        <input id="ot-rate" type="number" class="input tabular-nums" value="25" min="0" step="0.01" inputmode="decimal" />
+      </div>
+      <div>
+        <label for="ot-hours" class="field-label">{ui.hoursWorked}</label>
+        <input id="ot-hours" type="number" class="input tabular-nums" value="45" min="0" max="500" step="0.25" inputmode="decimal" />
+      </div>
+      <div>
+        <label for="ot-standard" class="field-label">{ui.standardHours}</label>
+        <input id="ot-standard" type="number" class="input tabular-nums" value="40" min="1" max="168" step="0.5" inputmode="decimal" />
+      </div>
+      <div>
+        <label for="ot-mult" class="field-label">{ui.overtimeMultiplier}</label>
+        <input id="ot-mult" type="number" class="input tabular-nums" value="1.5" min="1" max="4" step="0.1" inputmode="decimal" />
+      </div>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite">
+    <div class="result-box">
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="result-stat">
+          <p class="result-label">{ui.regularHours}</p>
+          <p id="ot-regular-hours" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">{ui.overtimeHours}</p>
+          <p id="ot-overtime-hours" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">{ui.effectiveRate}</p>
+          <p id="ot-effective" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">{ui.regularPay}</p>
+          <p id="ot-regular-pay" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">{ui.overtimePay}</p>
+          <p id="ot-overtime-pay" class="mt-1 text-xl font-semibold text-ink tabular-nums">—</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">{ui.totalPay}</p>
+          <p id="ot-total-pay" class="mt-1 text-2xl font-semibold text-accent-ink tabular-nums">—</p>
+        </div>
+      </div>
+      <p id="ot-error" class="mt-4 text-sm text-danger" role="alert" hidden></p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { calculateOvertime } from "../lib/overtime";
+  import { byId, fmt, getToolUi, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+
+  const ui = getToolUi();
+  const inputs = {
+    rate: byId<HTMLInputElement>("ot-rate"),
+    hours: byId<HTMLInputElement>("ot-hours"),
+    standard: byId<HTMLInputElement>("ot-standard"),
+    multiplier: byId<HTMLInputElement>("ot-mult"),
+  };
+  const errorEl = byId("ot-error");
+
+  function money(value: number): string {
+    return new Intl.NumberFormat(siteLocaleTag(), {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+  }
+
+  function hoursText(value: number): string {
+    const rounded = Math.round(value * 100) / 100;
+    return fmt(ui.hoursValue, { n: rounded });
+  }
+
+  function update(): void {
+    const result = calculateOvertime({
+      hourlyRate: Number(inputs.rate?.value ?? NaN),
+      hoursWorked: Number(inputs.hours?.value ?? NaN),
+      standardHours: Number(inputs.standard?.value ?? NaN),
+      overtimeMultiplier: Number(inputs.multiplier?.value ?? NaN),
+    });
+    if (!result) {
+      ["ot-regular-hours", "ot-overtime-hours", "ot-effective", "ot-regular-pay", "ot-overtime-pay", "ot-total-pay"].forEach(
+        (id) => setText(byId(id), "—"),
+      );
+      if (errorEl) {
+        errorEl.hidden = false;
+        errorEl.textContent = ui.errorInvalid;
+      }
+      return;
+    }
+    if (errorEl) {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
+    setText(byId("ot-regular-hours"), hoursText(result.regularHours));
+    setText(byId("ot-overtime-hours"), hoursText(result.overtimeHours));
+    setText(byId("ot-regular-pay"), money(result.regularPay));
+    setText(byId("ot-overtime-pay"), money(result.overtimePay));
+    setText(byId("ot-total-pay"), money(result.totalPay));
+    setText(byId("ot-effective"), money(result.effectiveRate));
+  }
+
+  Object.values(inputs).forEach((input) => {
+    input?.addEventListener("input", update);
+    input?.addEventListener("change", update);
+  });
+  update();
+</script>

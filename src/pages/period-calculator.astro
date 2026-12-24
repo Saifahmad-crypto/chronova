@@ -1,0 +1,171 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "period-calculator", {
+  lastPeriodLabel: "First day of your last period",
+  cycleLengthLabel: "Average cycle length (days)",
+  periodLengthLabel: "Period length (days)",
+  nextPeriod: "Next period",
+  daysUntil: "Days until next period",
+  cycleDay: "Current cycle day",
+  ovulation: "Estimated ovulation",
+  fertileWindow: "Fertile window",
+  upcomingPeriods: "Next 6 predicted periods",
+  daysValue: "{n} days",
+  range: "{start} – {end}",
+  errorInvalid: "Enter a valid last-period date, a cycle length of 21–45 days, and a period length of 1–10 days.",
+  disclaimer:
+    "Estimates only, based on an average cycle — stress, illness and natural variation can shift dates. Not medical advice or a reliable method of contraception.",
+});
+---
+
+<ToolLayout
+  slug="period-calculator"
+  seoTitle="Period Calculator — Predict Your Next Period, Ovulation & Fertile Window"
+  seoDescription="Predict your next period, ovulation date and fertile window from your last period date and average cycle length. Private and offline."
+  intro="Estimate when your next periods are due. Enter the first day of your last period plus your usual cycle and period length to see the next six predicted start dates, the estimated ovulation day and the fertile window. Everything stays on your device."
+  howTo={[
+    "Pick the first day of your last period.",
+    "Adjust your average cycle length and period length if needed.",
+    "Review the next period, ovulation date, fertile window and upcoming dates.",
+  ]}
+  faqs={[
+    {
+      question: "How is the next period calculated?",
+      answer:
+        "The tool adds your cycle length to the last period start to find the next start date, then repeats the same interval for the following cycles. If today is already several cycles past the last period you entered, it rolls forward to the next one.",
+    },
+    {
+      question: "How is ovulation estimated?",
+      answer:
+        "Ovulation is estimated as 14 days before the next predicted period, with a fertile window running from five days before to one day after. Real ovulation timing varies from person to person and cycle to cycle.",
+    },
+    {
+      question: "Is this a reliable method of contraception?",
+      answer:
+        "No. Calendar estimates cannot account for irregular cycles or unexpected ovulation. Talk to a healthcare professional for medical or family-planning advice.",
+    },
+  ]}
+  related={["ovulation-calculator", "due-date-calculator", "anniversary-countdown"]}
+>
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
+  <div class="panel">
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div>
+        <label for="pc-last" class="field-label">{ui.lastPeriodLabel}</label>
+        <input id="pc-last" type="date" class="input" />
+      </div>
+      <div>
+        <label for="pc-cycle" class="field-label">{ui.cycleLengthLabel}</label>
+        <input id="pc-cycle" type="number" class="input tabular-nums" value="28" min="21" max="45" step="1" inputmode="numeric" />
+      </div>
+      <div>
+        <label for="pc-period" class="field-label">{ui.periodLengthLabel}</label>
+        <input id="pc-period" type="number" class="input tabular-nums" value="5" min="1" max="10" step="1" inputmode="numeric" />
+      </div>
+    </div>
+  </div>
+
+  <section class="mt-5" aria-live="polite">
+    <div class="result-box">
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="result-stat">
+          <p class="result-label">{ui.nextPeriod}</p>
+          <p id="pc-next" class="mt-1 text-lg font-semibold text-ink">—</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">{ui.daysUntil}</p>
+          <p id="pc-days" class="mt-1 text-lg font-semibold text-ink tabular-nums">—</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">{ui.ovulation}</p>
+          <p id="pc-ovulation" class="mt-1 text-lg font-semibold text-ink">—</p>
+        </div>
+        <div class="result-stat">
+          <p class="result-label">{ui.fertileWindow}</p>
+          <p id="pc-fertile" class="mt-1 text-lg font-semibold text-ink">—</p>
+        </div>
+      </div>
+      <div class="mt-4">
+        <p class="result-label">{ui.upcomingPeriods}</p>
+        <ol id="pc-upcoming" class="mt-2 flex flex-wrap gap-2 text-sm text-ink"></ol>
+      </div>
+      <p id="pc-error" class="mt-4 text-sm text-danger" role="alert" hidden></p>
+      <p class="mt-4 text-xs text-ink-muted">{ui.disclaimer}</p>
+    </div>
+  </section>
+</ToolLayout>
+
+<script>
+  import { parseISODate, type DateParts } from "../lib/date-math";
+  import { predictPeriods } from "../lib/period";
+  import { byId, fmt, getToolUi, localISODate, setText } from "../lib/tool-ui";
+  import { siteLocaleTag } from "../lib/prefs";
+
+  const ui = getToolUi();
+  const lastInput = byId<HTMLInputElement>("pc-last");
+  const cycleInput = byId<HTMLInputElement>("pc-cycle");
+  const periodInput = byId<HTMLInputElement>("pc-period");
+  const errorEl = byId("pc-error");
+  const upcomingEl = byId("pc-upcoming");
+
+  function formatDate(parts: DateParts): string {
+    return new Intl.DateTimeFormat(siteLocaleTag(), {
+      weekday: "short",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(parts.year, parts.month - 1, parts.day)));
+  }
+
+  function todayParts(): DateParts {
+    return parseISODate(localISODate()) ?? { year: 2026, month: 1, day: 1 };
+  }
+
+  function update(): void {
+    const lastStart = parseISODate(lastInput?.value ?? "");
+    const today = todayParts();
+    const cycleLength = Number(cycleInput?.value ?? "");
+    const periodLength = Number(periodInput?.value ?? "");
+    const result = lastStart ? predictPeriods({ lastStart, today, cycleLength, periodLength }) : null;
+
+    if (!result) {
+      ["pc-next", "pc-days", "pc-ovulation", "pc-fertile"].forEach((id) => setText(byId(id), "—"));
+      upcomingEl?.replaceChildren();
+      if (errorEl) {
+        errorEl.hidden = false;
+        errorEl.textContent = ui.errorInvalid;
+      }
+      return;
+    }
+    if (errorEl) {
+      errorEl.hidden = true;
+      errorEl.textContent = "";
+    }
+    setText(byId("pc-next"), formatDate(result.nextPeriod));
+    setText(byId("pc-days"), fmt(ui.daysValue, { n: result.daysUntil }));
+    setText(byId("pc-ovulation"), formatDate(result.ovulation));
+    setText(byId("pc-fertile"), fmt(ui.range, { start: formatDate(result.fertileStart), end: formatDate(result.fertileEnd) }));
+
+    if (upcomingEl) {
+      upcomingEl.replaceChildren();
+      for (const date of result.upcomingPeriods) {
+        const item = document.createElement("li");
+        item.className = "rounded-full border border-line px-3 py-1 tabular-nums";
+        item.textContent = formatDate(date);
+        upcomingEl.appendChild(item);
+      }
+    }
+  }
+
+  [lastInput, cycleInput, periodInput].forEach((el) => {
+    el?.addEventListener("change", update);
+    el?.addEventListener("input", update);
+  });
+  if (lastInput && !lastInput.value) lastInput.value = localISODate();
+  update();
+</script>

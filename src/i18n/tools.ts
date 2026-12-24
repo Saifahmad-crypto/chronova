@@ -1,5 +1,5 @@
 /**
- * Translated names and summaries for the 82 tools (pilot locales: hi, es).
+ * Translated names and summaries for the 92 tools (pilot locales: hi, es).
  * English falls back to the canonical entries in ../data/tools.ts.
  * Keyed by tool slug; a missing slug simply keeps the English copy.
  */
@@ -336,6 +336,46 @@ export const toolStrings: Record<string, ToolLocaleMap> = {
   "weekly-planner": {
     hi: { name: "वीकली प्लानर", summary: "पूरे हफ़्ते के सातों दिन टाइम ब्लॉक — दैनिक योग और ओवरलैप जाँच के साथ।" },
     es: { name: "Planificador semanal", summary: "Bloques horarios en los siete días de la semana, con totales diarios y control de solapes." },
+  },
+  "hijri-date-converter": {
+    hi: { name: "हिजरी तारीख़ कन्वर्टर", summary: "ग्रेगोरियन और हिजरी (इस्लामी) तारीख़ों को दोनों दिशाओं में बदलें, चाँद दिखने के अंतर की स्पष्ट जानकारी के साथ।" },
+    es: { name: "Convertidor de fechas hijri", summary: "Convierte fechas gregorianas a fechas hijri (islámicas) y viceversa, con una nota clara sobre las diferencias de avistamiento lunar." },
+  },
+  "golden-hour-calculator": {
+    hi: { name: "गोल्डन आवर कैलकुलेटर", summary: "किसी भी शहर और तारीख़ के लिए सूर्योदय, सूर्यास्त, गोल्डन आवर और ब्लू आवर का समय — फ़ोटोग्राफ़ी के लिए उपयुक्त।" },
+    es: { name: "Calculadora de hora dorada", summary: "Encuentra el amanecer, el atardecer y las franjas de hora dorada y hora azul para cualquier ciudad y fecha, ideal para fotografía." },
+  },
+  "period-calculator": {
+    hi: { name: "पीरियड कैलकुलेटर", summary: "अपनी पिछली पीरियड तारीख़ और साइकल लंबाई से अगली पीरियड, ओव्यूलेशन और फ़र्टाइल विंडो का अनुमान लगाएँ।" },
+    es: { name: "Calculadora de período", summary: "Predice tu próximo período, la ovulación y la ventana fértil a partir de tu última regla y la duración de tu ciclo." },
+  },
+  "overtime-pay-calculator": {
+    hi: { name: "ओवरटाइम वेतन कैलकुलेटर", summary: "प्रति घंटा दर, काम किए घंटे और ओवरटाइम गुणक से नियमित वेतन, ओवरटाइम वेतन और कुल कमाई निकालें।" },
+    es: { name: "Calculadora de pago de horas extra", summary: "Calcula el pago regular, el pago de horas extra y las ganancias totales según la tarifa por hora, las horas trabajadas y el multiplicador." },
+  },
+  "pay-period-calculator": {
+    hi: { name: "पे पीरियड कैलकुलेटर", summary: "साप्ताहिक, द्वि-साप्ताहिक, अर्ध-मासिक और मासिक वेतन कार्यक्रम के लिए आगामी वेतन-दिवसों की सूची बनाएँ।" },
+    es: { name: "Calculadora de períodos de pago", summary: "Genera los próximos días de pago para calendarios semanales, quincenales, bisemanales y mensuales." },
+  },
+  "cron-expression-generator": {
+    hi: { name: "क्रॉन एक्सप्रेशन जनरेटर", summary: "पाँच-फ़ील्ड क्रॉन एक्सप्रेशन आसानी से बनाएँ और अपने स्थानीय समय क्षेत्र में अगली रन का समय देखें।" },
+    es: { name: "Generador de expresiones cron", summary: "Crea una expresión cron de cinco campos de forma visual y previsualiza las próximas ejecuciones en tu zona horaria local." },
+  },
+  "multi-timer": {
+    hi: { name: "मल्टीपल टाइमर", summary: "कई नामित काउंटडाउन टाइमर एक साथ चलाएँ — हर एक को अलग से रोकें, फिर शुरू करें या रीसेट करें।" },
+    es: { name: "Temporizadores múltiples", summary: "Ejecuta varios temporizadores con nombre a la vez: pausa, reanuda o reinicia cada uno por separado, incluso entre pestañas." },
+  },
+  "breathing-timer": {
+    hi: { name: "ब्रीदिंग टाइमर", summary: "बॉक्स, 4-7-8 और शांत ब्रीदिंग पैटर्न को विज़ुअल पेसर और साइकल काउंटर के साथ करें।" },
+    es: { name: "Temporizador de respiración", summary: "Sigue patrones guiados de respiración en caja, 4-7-8 y relajante con un guía visual y un contador de ciclos." },
+  },
+  "batch-timestamp-converter": {
+    hi: { name: "बैच टाइमस्टैम्प कन्वर्टर", summary: "यूनिक्स टाइमस्टैम्प की पूरी सूची को एक बार में पढ़ने योग्य UTC तारीख़ों (और वापस) में बदलें।" },
+    es: { name: "Convertidor de timestamps por lotes", summary: "Convierte una lista entera de timestamps Unix a fechas UTC legibles (y viceversa) de una sola vez." },
+  },
+  "julian-date-converter": {
+    hi: { name: "जूलियन तारीख़ कन्वर्टर", summary: "कैलेंडर तारीख़ों को जूलियन डे नंबर और खगोलीय जूलियन तारीख़ में बदलें — और वापस UTC में।" },
+    es: { name: "Convertidor de fechas julianas", summary: "Convierte fechas del calendario a número de día juliano y fecha juliana astronómica, y de vuelta a UTC." },
   },
 };
 

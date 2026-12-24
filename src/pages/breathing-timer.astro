@@ -1,0 +1,182 @@
+---
+import ToolLayout from "@/components/ToolLayout.astro";
+import { localeFromPath } from "@/i18n/config";
+import { useToolUi } from "@/i18n/content";
+
+const locale = localeFromPath(Astro.url.pathname);
+const ui = useToolUi(locale, "breathing-timer", {
+  patternLabel: "Breathing pattern",
+  patternBox: "Box breathing (4-4-4-4)",
+  pattern478: "4-7-8 relaxing breath",
+  patternCalm: "Calm 4-6 breathing",
+  patternCoherent: "Coherent 5-5 breathing",
+  descBox: "Inhale 4, hold 4, exhale 4, hold 4 — steady and calming.",
+  desc478: "Inhale 4, hold 7, exhale 8 — a longer exhale to unwind.",
+  descCalm: "Inhale 4, exhale 6 — a simple slower-breath pattern.",
+  descCoherent: "Five seconds in, five seconds out — about six breaths a minute.",
+  phaseIn: "Inhale",
+  phaseHold: "Hold",
+  phaseOut: "Exhale",
+  start: "Start",
+  pause: "Pause",
+  reset: "Reset",
+  cycleCount: "Completed cycles: {n}",
+  secondsLeft: "{n}s",
+  hint: "Follow the circle: let it grow as you inhale and shrink as you exhale. Stop and breathe normally if you feel dizzy.",
+});
+---
+
+<ToolLayout
+  slug="breathing-timer"
+  seoTitle="Breathing Timer — Guided Box, 4-7-8 & Calm Breathing Pacer"
+  seoDescription="Follow a visual breathing pacer for box breathing, 4-7-8, calm 4-6 and coherent 5-5 patterns. Counts each phase and completed cycles offline."
+  intro="Slow your breathing with a simple visual guide. Choose a pattern — box breathing, 4-7-8, calm 4-6 or coherent 5-5 — press Start, and let the circle grow on the inhale and shrink on the exhale while the timer tracks each phase and counts completed cycles."
+  howTo={[
+    "Choose a breathing pattern from the list.",
+    "Press Start and follow the circle and phase label.",
+    "Pause, resume or reset at any time; watch the cycle counter for progress.",
+  ]}
+  faqs={[
+    {
+      question: "What is box breathing?",
+      answer:
+        "Box breathing uses four equal phases — inhale, hold, exhale, hold — usually four seconds each. It is a slow, steady pattern often used to settle nerves or refocus.",
+    },
+    {
+      question: "How does the 4-7-8 pattern work?",
+      answer:
+        "Inhale for four seconds, hold for seven, then exhale gently for eight. The longer exhale is the key feature; start slowly and stop if you feel light-headed.",
+    },
+    {
+      question: "Should I feel dizzy?",
+      answer:
+        "Some people feel light-headed when breathing slowly for the first time. Return to normal breathing if that happens. This tool is a relaxation aid, not medical advice.",
+    },
+  ]}
+  related={["pomodoro-timer", "timer", "sleep-calculator"]}
+>
+  <div hidden data-tool-ui={JSON.stringify(ui)}></div>
+  <div class="panel">
+    <label for="bt-pattern" class="field-label">{ui.patternLabel}</label>
+    <select id="bt-pattern" class="input sm:max-w-md">
+      <option value="box">{ui.patternBox}</option>
+      <option value="478">{ui.pattern478}</option>
+      <option value="calm">{ui.patternCalm}</option>
+      <option value="coherent">{ui.patternCoherent}</option>
+    </select>
+    <p id="bt-desc" class="mt-3 text-sm text-ink-secondary"></p>
+  </div>
+
+  <section class="mt-5 panel flex flex-col items-center text-center" aria-live="off">
+    <div class="flex h-64 w-64 items-center justify-center">
+      <div
+        id="bt-circle"
+        class="flex h-48 w-48 flex-col items-center justify-center rounded-full border border-accent-line bg-accent-soft shadow-sm"
+        style="transform: scale(0.72); will-change: transform;"
+      >
+        <p id="bt-phase" class="text-xl font-semibold text-accent-ink">{ui.phaseIn}</p>
+        <p id="bt-count" class="mt-1 text-4xl font-semibold text-ink tabular-nums">—</p>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap justify-center gap-2">
+      <button type="button" id="bt-toggle" class="btn-primary">{ui.start}</button>
+      <button type="button" id="bt-reset" class="btn-secondary">{ui.reset}</button>
+    </div>
+    <p id="bt-cycles" class="mt-4 text-sm text-ink-secondary tabular-nums"></p>
+    <p class="mt-4 max-w-md text-xs text-ink-muted">{ui.hint}</p>
+  </section>
+</ToolLayout>
+
+<script>
+  import { breathingPosition, getBreathingPattern } from "../lib/breathing";
+  import { byId, fmt, getToolUi, pageSignal, setText } from "../lib/tool-ui";
+
+  const ui = getToolUi();
+  const patternSelect = byId<HTMLSelectElement>("bt-pattern");
+  const descEl = byId("bt-desc");
+  const circleEl = byId("bt-circle");
+  const phaseEl = byId("bt-phase");
+  const countEl = byId("bt-count");
+  const cyclesEl = byId("bt-cycles");
+  const toggleBtn = byId<HTMLButtonElement>("bt-toggle");
+  const resetBtn = byId<HTMLButtonElement>("bt-reset");
+
+  const descriptions: Record<string, string> = {
+    box: ui.descBox,
+    "478": ui.desc478,
+    calm: ui.descCalm,
+    coherent: ui.descCoherent,
+  };
+  const phaseLabels: Record<string, string> = {
+    in: ui.phaseIn,
+    hold: ui.phaseHold,
+    out: ui.phaseOut,
+  };
+
+  let running = false;
+  let elapsedBefore = 0;
+  let startedAt = 0;
+
+  function elapsedMs(): number {
+    return running ? elapsedBefore + (Date.now() - startedAt) : elapsedBefore;
+  }
+
+  function update(): void {
+    const pattern = getBreathingPattern(patternSelect?.value ?? "box");
+    const elapsed = elapsedMs();
+    const position = breathingPosition(pattern, elapsed / 1000);
+
+    setText(phaseEl, phaseLabels[position.phase.name] ?? position.phase.name);
+    setText(countEl, fmt(ui.secondsLeft, { n: Math.max(1, Math.ceil(position.remainingInPhase)) }));
+
+    const progress = Math.min(1, Math.max(0, position.elapsedInPhase / position.phase.seconds));
+    let scale = 0.72;
+    if (position.phase.name === "in") scale = 0.72 + 0.38 * progress;
+    else if (position.phase.name === "hold") scale = 1.1;
+    else scale = 1.1 - 0.38 * progress;
+    if (circleEl) circleEl.style.transform = `scale(${scale.toFixed(3)})`;
+
+    setText(cyclesEl, fmt(ui.cycleCount, { n: position.cycle }));
+    if (toggleBtn) toggleBtn.textContent = running ? ui.pause : ui.start;
+  }
+
+  function updateDescription(): void {
+    const id = patternSelect?.value ?? "box";
+    setText(descEl, descriptions[id] ?? "");
+  }
+
+  function stopTimer(): void {
+    elapsedBefore = elapsedMs();
+    running = false;
+    update();
+  }
+
+  function startTimer(): void {
+    running = true;
+    startedAt = Date.now();
+    update();
+  }
+
+  patternSelect?.addEventListener("change", () => {
+    elapsedBefore = 0;
+    running = false;
+    updateDescription();
+    update();
+  });
+  toggleBtn?.addEventListener("click", () => {
+    if (running) stopTimer();
+    else startTimer();
+  });
+  resetBtn?.addEventListener("click", () => {
+    running = false;
+    elapsedBefore = 0;
+    update();
+  });
+
+  updateDescription();
+  update();
+  const intervalId = window.setInterval(() => {
+    if (running) update();
+  }, 100);
+  pageSignal().addEventListener("abort", () => window.clearInterval(intervalId));
+</script>

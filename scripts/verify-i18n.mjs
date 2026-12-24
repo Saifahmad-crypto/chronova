@@ -114,7 +114,7 @@ check("hi collection not English", !hiStudents.includes(">Tools for Students<"))
 // 404 page builds with the English strings (static404.html, always locale en)
 const notFound = read("404.html");
 check("404 built", notFound.includes("This page slipped out of time."));
-check("404 view count dynamic", notFound.includes("View all 82"));
+check("404 view count dynamic", notFound.includes("View all 92"));
 
 // Offline fallback carries all three locales for client-side swapping
 const offline = read("offline/index.html");

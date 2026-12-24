@@ -1,5 +1,5 @@
 /* Chronova offline service worker — caches visited pages and static assets. */
-const CACHE = "chronova-offline-v9";
+const CACHE = "chronova-offline-v10";
 const PRECACHE = [
   "/",
   "/tools/",
@@ -42,6 +42,17 @@ const PRECACHE = [
   "/fasting-tracker/",
   "/interval-timer/",
   "/daily-planner/",
+  // Newer tools.
+  "/hijri-date-converter/",
+  "/golden-hour-calculator/",
+  "/period-calculator/",
+  "/overtime-pay-calculator/",
+  "/pay-period-calculator/",
+  "/cron-expression-generator/",
+  "/multi-timer/",
+  "/breathing-timer/",
+  "/batch-timestamp-converter/",
+  "/julian-date-converter/",
   "/guides/",
   // Tool collections.
   "/tools/for-freelancers/",
