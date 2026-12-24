@@ -4,6 +4,7 @@ import SearchBar from "@/components/SearchBar.astro";
 import { tools } from "@/data/tools";
 import { categories } from "@/data/categories";
 import { localeFromPath, localePath, type Locale } from "@/i18n/config";
+import { searchIndexHref } from "@/lib/search-index";
 import { localizedTool } from "@/i18n/tools";
 import { localizedCategory } from "@/i18n/content";
 import { t } from "@/i18n/strings";
@@ -15,15 +16,6 @@ const categoryNames = new Map(
   categories.map((category) => [category.slug, localizedCategory(locale, category).name]),
 );
 const popular = tools.filter((tool) => tool.featured).slice(0, 6);
-const recentIndex = tools.map((tool) => {
-  const copy = localizedTool(locale, tool.slug);
-  return {
-    href: href(tool.route),
-    name: copy?.name ?? tool.name,
-    summary: copy?.summary ?? tool.summary,
-    category: categoryNames.get(tool.category) ?? t(locale, "palette.toolCategory"),
-  };
-});
 ---
 
 <BaseLayout
@@ -60,13 +52,12 @@ const recentIndex = tools.map((tool) => {
     </div>
   </section>
 
-  <section class="container-page pb-6" data-recent-section hidden aria-labelledby="notfound-recent">
+  <section class="container-page pb-6" data-recent-section data-index-url={searchIndexHref(locale)} hidden aria-labelledby="notfound-recent">
     <div class="mx-auto max-w-4xl">
       <h2 id="notfound-recent" class="text-base font-semibold tracking-[-0.01em] text-ink">
         {t(locale, "notfound.recentHeading")}
       </h2>
       <div class="mt-3 grid gap-3 sm:grid-cols-2" data-recent-list></div>
-      <script type="application/json" data-recent-index set:html={JSON.stringify(recentIndex)}></script>
     </div>
   </section>
 
@@ -109,6 +100,8 @@ const recentIndex = tools.map((tool) => {
 
 <script>
   import { getRecentHrefs, normalizePath, RECENTS_EVENT } from "../lib/recents";
+  import { loadSearchIndex } from "../lib/search-index-client";
+  import { localeFromPath } from "../i18n/config";
 
   type RecentEntry = {
     href: string;
@@ -117,19 +110,20 @@ const recentIndex = tools.map((tool) => {
     category: string;
   };
 
-  const initNotFoundRecents = () => {
+  const initNotFoundRecents = async () => {
     const section = document.querySelector<HTMLElement>("[data-recent-section]");
     const list = section?.querySelector<HTMLElement>("[data-recent-list]");
-    const indexEl = section?.querySelector<HTMLScriptElement>("[data-recent-index]");
-    if (!section || !list || !indexEl) return;
+    if (!section || !list) return;
 
-    let entries: RecentEntry[] = [];
-    try {
-      entries = JSON.parse(indexEl.textContent ?? "[]") as RecentEntry[];
-    } catch {
-      entries = [];
-    }
-    const byHref = new Map(entries.map((entry) => [normalizePath(entry.href), entry]));
+    const locale = localeFromPath(window.location.pathname);
+    const stripLocale = (path: string): string => {
+      const prefix = `/${locale}`;
+      if (locale === "en" || (path !== prefix && !path.startsWith(`${prefix}/`))) return path;
+      const rest = path.slice(prefix.length);
+      return rest.startsWith("/") ? rest || "/" : path;
+    };
+    const entries = (await loadSearchIndex(section.dataset.indexUrl ?? "/search-index.json")) as RecentEntry[];
+    const byHref = new Map(entries.map((entry) => [normalizePath(stripLocale(entry.href)), entry]));
 
     const render = () => {
       const recents = getRecentHrefs()

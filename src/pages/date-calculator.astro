@@ -5,6 +5,12 @@ import { localeFromPath } from "@/i18n/config";
 import { useToolUi } from "@/i18n/content";
 
 const locale = localeFromPath(Astro.url.pathname);
+const phraseExamples =
+  locale === "hi"
+    ? ["30 दिन बाद", "2 हफ़्ते पहले", "3 महीने बाद", "1 साल बाद", "कल"]
+    : locale === "es"
+      ? ["en 30 días", "hace 2 semanas", "dentro de 3 meses", "hace 1 año", "mañana"]
+      : ["in 30 days", "next Friday", "2 weeks ago", "in 3 business days", "next month"];
 const ui = useToolUi(locale, "date-calculator", {
   startingDate: "Starting date",
   operation: "Operation",
@@ -121,7 +127,7 @@ const ui = useToolUi(locale, "date-calculator", {
     <div class="mt-3 flex flex-wrap items-center gap-1.5">
       <span class="text-xs text-ink-muted">{ui.phraseExamples}</span>
       {
-        ["in 30 days", "next Friday", "2 weeks ago", "in 3 business days", "next month"].map((example) => (
+        phraseExamples.map((example) => (
           <button
             type="button"
             class="rounded-full border border-line bg-surface px-2.5 py-1 text-xs text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"

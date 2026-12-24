@@ -1,9 +1,10 @@
 /* Chronova offline service worker — caches visited pages and static assets. */
-const CACHE = "chronova-offline-v8";
+const CACHE = "chronova-offline-v9";
 const PRECACHE = [
   "/",
   "/tools/",
   "/offline/",
+  "/history/",
   "/about/",
   "/contact/",
   "/privacy/",
@@ -12,6 +13,12 @@ const PRECACHE = [
   "/es/",
   "/hi/tools/",
   "/es/tools/",
+  "/hi/history/",
+  "/es/history/",
+  // Shared search/palette index (fetched on demand) for offline search.
+  "/search-index.json",
+  "/hi/search-index.json",
+  "/es/search-index.json",
   "/site.webmanifest",
   "/icon1.png",
   "/icon-192.png",

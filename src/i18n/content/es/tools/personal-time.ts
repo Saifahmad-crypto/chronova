@@ -180,7 +180,7 @@ const tools: Record<string, ToolContent> = {
         answer: "No: los bloques permanecen en el almacenamiento local de este navegador y nunca salen del dispositivo.",
       },
       {
-        question: "If blocks overlap?",
+        question: "¿Qué pasa si los bloques se superponen?",
         answer: "Se permiten superposiciones, resaltadas en amarillo para que las reservas dobles se muestren en el tiempo.",
       },
       {

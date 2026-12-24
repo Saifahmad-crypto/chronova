@@ -1,10 +1,7 @@
 ---
 import { Search, ArrowRight } from "@lucide/astro";
-import { tools } from "@/data/tools";
-import { categories } from "@/data/categories";
 import { localeFromPath, localePath, type Locale } from "@/i18n/config";
-import { localizedTool } from "@/i18n/tools";
-import { localizedCategory } from "@/i18n/content";
+import { searchIndexHref } from "@/lib/search-index";
 import { t } from "@/i18n/strings";
 
 interface Props {
@@ -24,26 +21,6 @@ const {
 
 const locale: Locale = localeFromPath(Astro.url.pathname);
 
-const categoryNames = new Map(
-  categories.map((category) => [category.slug, localizedCategory(locale, category).name]),
-);
-
-const index = tools.map((tool) => {
-  const copy = localizedTool(locale, tool.slug);
-  const name = copy?.name ?? tool.name;
-  const summary = copy?.summary ?? tool.summary;
-  return {
-    href: localePath(locale, tool.route),
-    name,
-    summary,
-    category: categoryNames.get(tool.category) ?? t(locale, "palette.toolCategory"),
-    // English terms stay in the haystack so cross-language queries still match.
-    haystack: [name, summary, tool.name, tool.summary, tool.category, ...tool.keywords]
-      .join(" ")
-      .toLowerCase(),
-  };
-});
-
 // Client-side strings (bundled scripts can't call t()).
 const clientStrings = {
   "search.recentLabel": t(locale, "search.recentLabel"),
@@ -62,6 +39,7 @@ const listboxId = `${id}-listbox`;
   data-search-size={size}
   data-search-locale={locale}
   data-search-strings={JSON.stringify(clientStrings)}
+  data-index-url={searchIndexHref(locale)}
 >
   <form class="relative" role="search" data-search-form>
     <label for={inputId} class="sr-only">{t(locale, "search.label")}</label>
@@ -123,18 +101,14 @@ const listboxId = `${id}-listbox`;
       </a>
     </div>
   </div>
-
-  <script
-    type="application/json"
-    data-search-index
-    set:html={JSON.stringify(index)}
-  ></script>
 </div>
 
 <script>
   import { getRecentHrefs, normalizePath, recordRecentHref } from "../lib/recents";
+  import { loadSearchIndex } from "../lib/search-index-client";
 
   type SearchEntry = {
+    kind: "tool" | "guide";
     href: string;
     name: string;
     summary: string;
@@ -142,8 +116,8 @@ const listboxId = `${id}-listbox`;
     haystack: string;
   };
 
-  const initSearch = () => {
-  const roots = document.querySelectorAll<HTMLElement>("[data-search-root]");
+  const initSearch = async () => {
+  const roots = Array.from(document.querySelectorAll<HTMLElement>("[data-search-root]"));
   const win = window as unknown as { __cvSearchKeys?: AbortController };
   win.__cvSearchKeys?.abort();
   const keys = new AbortController();
@@ -161,7 +135,7 @@ const listboxId = `${id}-listbox`;
       return map[char] ?? char;
     });
 
-  roots.forEach((root) => {
+  for (const root of roots) {
     const form = root.querySelector<HTMLFormElement>("[data-search-form]");
     const input = root.querySelector<HTMLInputElement>("[data-search-input]");
     const results = root.querySelector<HTMLElement>("[data-search-results]");
@@ -170,10 +144,9 @@ const listboxId = `${id}-listbox`;
     const status = root.querySelector<HTMLElement>("[data-search-status]");
     const hint = root.querySelector<HTMLElement>("[data-search-hint]");
     const submit = root.querySelector<HTMLButtonElement>("[data-search-submit]");
-    const indexEl = root.querySelector<HTMLScriptElement>("[data-search-index]");
     const resultsId = list?.id ?? "";
 
-    if (!form || !input || !results || !list || !indexEl) return;
+    if (!form || !input || !results || !list) continue;
 
     const locale = root.dataset.searchLocale ?? "en";
     let strings: Record<string, string> = {};
@@ -192,12 +165,9 @@ const listboxId = `${id}-listbox`;
       return rest.startsWith("/") ? rest || "/" : path;
     };
 
-    let entries: SearchEntry[] = [];
-    try {
-      entries = JSON.parse(indexEl.textContent ?? "[]") as SearchEntry[];
-    } catch {
-      entries = [];
-    }
+    const entries = (await loadSearchIndex(root.dataset.indexUrl ?? "/search-index.json"))
+      .filter((entry) => entry.kind === "tool") as SearchEntry[];
+    if (keys.signal.aborted) continue;
 
     let matches: SearchEntry[] = [];
     let activeIndex = -1;
@@ -350,7 +320,7 @@ const listboxId = `${id}-listbox`;
       },
       { signal: keys.signal },
     );
-  });
+  }
 
   // "/" focuses the first visible inline search input (the command palette
   // handles "/" on pages without one).

@@ -55,6 +55,9 @@ for (const required of [
   "sitemap-0.xml",
   "site.webmanifest",
   "sw.js",
+  "search-index.json",
+  "hi/search-index.json",
+  "es/search-index.json",
   "offline/index.html",
   "404.html",
   "og-image.png",
@@ -66,6 +69,17 @@ for (const required of [
 ]) {
   if (existsSync(join(DIST, required))) ok(`required file ${required}`);
   else fail(`missing required file ${required}`);
+}
+
+// Shared search/palette indexes are valid, non-empty JSON.
+for (const indexFile of ["search-index.json", "hi/search-index.json", "es/search-index.json"]) {
+  try {
+    const parsed = JSON.parse(readFileSync(join(DIST, indexFile), "utf8"));
+    if (!Array.isArray(parsed) || parsed.length === 0) fail(`${indexFile} is empty`);
+    else ok(`${indexFile} has ${parsed.length} entries`);
+  } catch {
+    fail(`${indexFile} is missing or invalid JSON`);
+  }
 }
 
 // 3. Per-page metadata and JSON-LD validity.
@@ -138,11 +152,11 @@ const ogBytes = walk(join(DIST, "og"))
 console.log(
   `budget: JS ${(jsBytes / 1024).toFixed(1)} KB, CSS ${(cssBytes / 1024).toFixed(1)} KB, fonts ${(fontBytes / 1024).toFixed(1)} KB, home HTML ${(homeHtml / 1024).toFixed(1)} KB, tools HTML ${(toolsHtml / 1024).toFixed(1)} KB, max HTML ${(maxHtml / 1024).toFixed(1)} KB, OG ${(ogBytes / 1048576).toFixed(1)} MB`,
 );
-if (jsBytes > 700 * 1024) fail(`JS budget exceeded: ${(jsBytes / 1024).toFixed(1)} KB > 700 KB`);
+if (jsBytes > 560 * 1024) fail(`JS budget exceeded: ${(jsBytes / 1024).toFixed(1)} KB > 560 KB`);
 if (cssBytes > 130 * 1024) fail(`CSS budget exceeded: ${(cssBytes / 1024).toFixed(1)} KB > 130 KB`);
 if (fontBytes > 260 * 1024) fail(`Font budget exceeded: ${(fontBytes / 1024).toFixed(1)} KB > 260 KB`);
-if (toolsHtml > 360 * 1024) fail(`/tools/ HTML too large: ${(toolsHtml / 1024).toFixed(1)} KB > 360 KB`);
-if (maxHtml > 420 * 1024) fail(`HTML budget exceeded: ${(maxHtml / 1024).toFixed(1)} KB > 420 KB`);
+if (toolsHtml > 320 * 1024) fail(`/tools/ HTML too large: ${(toolsHtml / 1024).toFixed(1)} KB > 320 KB`);
+if (maxHtml > 380 * 1024) fail(`HTML budget exceeded: ${(maxHtml / 1024).toFixed(1)} KB > 380 KB`);
 if (ogBytes > 8 * 1024 * 1024) fail(`OG image budget exceeded: ${(ogBytes / 1048576).toFixed(1)} MB > 8 MB`);
 
 // 6. Every internal href/src resolves to a file in dist/.

@@ -148,6 +148,7 @@ function parseAmount(token: string): number | null {
 function normalize(input: string): string {
   return input
     .toLowerCase()
+    .trim()
     .replace(/[?!.,;]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();

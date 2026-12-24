@@ -17,6 +17,18 @@ function findChrome() {
   return candidates.find((path) => existsSync(path));
 }
 
+function findEdge() {
+  if (process.env.EDGE_PATH) return process.env.EDGE_PATH;
+  const candidates = [
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/usr/bin/microsoft-edge",
+    "/usr/bin/microsoft-edge-stable",
+  ];
+  return candidates.find((path) => existsSync(path));
+}
+
 let passed = 0;
 let failed = 0;
 const failures = [];
@@ -229,14 +241,51 @@ await page.click("[data-theme-toggle]");
 
 // 8. Service worker file version.
 const sw = await page.evaluate(async () => (await fetch("/sw.js")).text());
-check("sw cache is v8", sw.includes("chronova-offline-v8"));
+check("sw cache is v9", sw.includes("chronova-offline-v9"));
 check("sw precaches maskable icon", sw.includes("/icon-maskable-512.png"));
 check("sw precaches shift-planner", sw.includes("/shift-planner/"));
 check("sw precaches fasting-tracker", sw.includes("/fasting-tracker/"));
+check("sw precaches history page", sw.includes('"/history/"'));
+check("sw precaches locale history pages", sw.includes('"/hi/history/"') && sw.includes('"/es/history/"'));
 for (const icon of ["/icon-maskable-192.png", "/icon-maskable-512.png"]) {
   const res = await page.goto(BASE + icon, { waitUntil: "domcontentloaded" });
   check(`maskable icon ${icon}`, res && res.status() === 200, `status ${res?.status()}`);
 }
+
+// 8b. PWA offline: precached pages load and the offline fallback renders without a network.
+const offlineCtx = await browser.newContext({ serviceWorkers: "allow" });
+const offlinePage = await offlineCtx.newPage();
+await offlinePage.goto(`${BASE}/`, { waitUntil: "load" });
+const swControlling = await offlinePage
+  .evaluate(async () => {
+    if (!("serviceWorker" in navigator)) return false;
+    await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("sw timeout")), 15000)),
+    ]);
+    for (let i = 0; i < 60 && !navigator.serviceWorker.controller; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return Boolean(navigator.serviceWorker.controller);
+  })
+  .catch(() => false);
+check("service worker controls the page", swControlling === true);
+if (swControlling) {
+  await offlineCtx.setOffline(true);
+  await offlinePage.goto(`${BASE}/history/`, { waitUntil: "domcontentloaded" }).catch(() => null);
+  const offlineHistory = await offlinePage.$eval("h1", (el) => el.textContent?.trim() ?? "").catch(() => "");
+  check("offline history page loads from cache", offlineHistory.includes("History"), offlineHistory);
+  await offlinePage.goto(`${BASE}/hi/history/`, { waitUntil: "domcontentloaded" }).catch(() => null);
+  const offlineHiHistory = await offlinePage.$eval("h1", (el) => el.textContent?.trim() ?? "").catch(() => "");
+  check("offline hi history page loads from cache", offlineHiHistory.includes("इतिहास"), offlineHiHistory);
+  await offlinePage.goto(`${BASE}/age-calculator/`, { waitUntil: "domcontentloaded" }).catch(() => null);
+  const offlineFallback = await offlinePage
+    .$eval("[data-offline-title]", (el) => el.textContent?.trim() ?? "")
+    .catch(() => "");
+  check("offline fallback renders for uncached route", offlineFallback.length > 0, offlineFallback);
+  await offlineCtx.setOffline(false);
+}
+await offlineCtx.close();
 
 // 9. A11y basics across key routes.
 const a11yRoutes = [
@@ -328,6 +377,48 @@ const guideHit = await page.$$eval('[data-palette-list] a[href^="/guides/"]', (a
 check("palette finds guides", guideHit > 0, `got ${guideHit}`);
 await page.keyboard.press("Escape");
 
+// Shared search index: home inline search and localized search link to the locale route.
+await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+await page.fill("#home-search-input", "pomodoro");
+await page.waitForTimeout(250);
+const homeSearchHit = await page.$$eval("[data-search-results] a[href^='/pomodoro-timer/']", (a) => a.length);
+check("home search lists matching tools", homeSearchHit > 0, `got ${homeSearchHit}`);
+await page.goto(`${BASE}/hi/`, { waitUntil: "networkidle" });
+await page.fill("#home-search-input", "pomodoro");
+await page.waitForTimeout(250);
+const hiSearchHref = await page.$eval("[data-search-results] a", (a) => a.getAttribute("href") ?? "").catch(() => "");
+check("hi home search links to localized tool", hiSearchHref.startsWith("/hi/"), hiSearchHref);
+
+// Recents and pinned tools resolve to locale-prefixed links on localized home.
+await page.goto(`${BASE}/date-calculator/`, { waitUntil: "networkidle" });
+await page.waitForTimeout(300);
+const favPressed = await page.$eval("[data-favorite-toggle]", (el) => el.getAttribute("aria-pressed"));
+if (favPressed !== "true") await page.click("[data-favorite-toggle]");
+await page.goto(`${BASE}/hi/`, { waitUntil: "networkidle" });
+await page.waitForTimeout(300);
+const hiRecentHref = await page.$eval("[data-recent-list] a", (a) => a.getAttribute("href") ?? "").catch(() => "");
+const hiPinnedHref = await page.$eval("[data-pinned-list] a", (a) => a.getAttribute("href") ?? "").catch(() => "");
+check("hi home recents link to localized tool", hiRecentHref.startsWith("/hi/"), hiRecentHref);
+check("hi home pinned list links to localized tool", hiPinnedHref.startsWith("/hi/"), hiPinnedHref);
+
+// Localized date examples and FAQ copy use the active locale.
+await page.goto(`${BASE}/hi/date-calculator/`, { waitUntil: "networkidle" });
+const hiExample = await page.$eval("[data-dc-example]", (el) => el.textContent?.trim() ?? "");
+check("hi date phrase examples are Devanagari", /[\u0900-\u097F]/.test(hiExample), hiExample);
+await page.click("[data-dc-example]");
+await page.waitForTimeout(150);
+const hiExampleDays = await page.$eval("#dc-days", (el) => el.value);
+check("hi localized phrase example applies a shift", Number(hiExampleDays) > 0, hiExampleDays);
+await page.goto(`${BASE}/es/daily-planner/`, { waitUntil: "networkidle" });
+const esFaqText = await page.$$eval("#faq-heading ~ div details summary", (els) =>
+  els.map((el) => el.textContent?.trim() ?? "").join(" | "),
+);
+check(
+  "es daily-planner FAQ is translated",
+  esFaqText.includes("bloques") && !esFaqText.includes("If blocks overlap"),
+  esFaqText.slice(0, 120),
+);
+
 await page.goto(`${BASE}/stopwatch/`, { waitUntil: "networkidle" });
 const howToJsonLd = await page.$$eval('script[type="application/ld+json"]', (scripts) =>
   scripts.some((s) => {
@@ -393,6 +484,54 @@ await page.click("#dc-phrase-apply");
 const phraseErrHidden = await page.$eval("#dc-phrase-error", (el) => el.hidden);
 check("unrecognised date phrase shows an error", phraseErrHidden === false);
 
+await page.fill("#dc-phrase", "3 महीने बाद");
+await page.click("#dc-phrase-apply");
+await page.waitForTimeout(150);
+const devMonths = await page.$eval("#dc-months", (el) => el.value);
+const devOp = await page.$eval('[data-dc-op="add"]', (el) => el.getAttribute("aria-pressed"));
+check("Devanagari phrase sets 3 months add", devMonths === "3" && devOp === "true", `${devMonths}/${devOp}`);
+
+await page.fill("#dc-phrase", "hace 2 semanas");
+await page.click("#dc-phrase-apply");
+await page.waitForTimeout(150);
+const esWeeks = await page.$eval("#dc-weeks", (el) => el.value);
+const esOp = await page.$eval('[data-dc-op="subtract"]', (el) => el.getAttribute("aria-pressed"));
+check("Spanish phrase sets 2 weeks subtract", esWeeks === "2" && esOp === "true", `${esWeeks}/${esOp}`);
+
+await page.fill("#dc-phrase", "in 3 business days");
+await page.click("#dc-phrase-apply");
+await page.waitForTimeout(150);
+const bizDays = await page.$eval("#dc-days", (el) => el.value);
+const bizIso = await page.$eval("#dc-out-iso", (el) => el.textContent?.trim() ?? "");
+const bizCount = Number(bizDays);
+check(
+  "business-day phrase fills a worked-day shift",
+  Number.isInteger(bizCount) && bizCount >= 3 && bizCount <= 5 && /^\d{4}-\d{2}-\d{2}$/.test(bizIso),
+  `${bizDays}/${bizIso}`,
+);
+
+await page.fill("#dc-phrase", "50000 years from now");
+await page.click("#dc-phrase-apply");
+await page.waitForTimeout(150);
+const rangeErrHidden = await page.$eval("#dc-phrase-error", (el) => el.hidden);
+const rangeErrText = await page.$eval("#dc-phrase-error", (el) => el.textContent?.trim() ?? "");
+check("out-of-range date phrase shows a range error", rangeErrHidden === false && rangeErrText.length > 0, rangeErrText);
+
+// Month-end clamping is applied by the calculator (31 Jan + 1 month → 28/29 Feb).
+await page.fill("#dc-start", "2026-01-31");
+await page.fill("#dc-years", "0");
+await page.fill("#dc-months", "1");
+await page.fill("#dc-weeks", "0");
+await page.fill("#dc-days", "0");
+await page.waitForTimeout(150);
+const jan31 = await page.$eval("#dc-out-iso", (el) => el.textContent?.trim() ?? "");
+check("month-end clamp: 31 Jan + 1 month → 28 Feb 2026", jan31 === "2026-02-28", jan31);
+
+await page.fill("#dc-start", "2028-01-31");
+await page.waitForTimeout(150);
+const leapClamp = await page.$eval("#dc-out-iso", (el) => el.textContent?.trim() ?? "");
+check("month-end clamp in leap year → 29 Feb 2028", leapClamp === "2028-02-29", leapClamp);
+
 // 10h. Embed mode strips site chrome and the toolbar exposes embed code.
 await page.goto(`${BASE}/date-calculator/?embed=1`, { waitUntil: "networkidle" });
 const embedAttr = await page.evaluate(() => document.documentElement.dataset.embed);
@@ -421,7 +560,8 @@ await page.goto(`${BASE}/date-calculator/`, { waitUntil: "networkidle" });
 await page.waitForTimeout(1300);
 await page.fill("#dc-days", "7");
 await page.waitForTimeout(1300);
-await page.click("[data-favorite-toggle]");
+const favBeforeHistory = await page.$eval("[data-favorite-toggle]", (el) => el.getAttribute("aria-pressed"));
+if (favBeforeHistory !== "true") await page.click("[data-favorite-toggle]");
 await page.goto(`${BASE}/history/`, { waitUntil: "networkidle" });
 const historyPageTitle = await page.$eval("h1", (el) => el.textContent?.trim() ?? "");
 check("history page renders heading", historyPageTitle.includes("History"), historyPageTitle);
@@ -506,6 +646,77 @@ for (const og of [
 ]) {
   const res = await page.goto(BASE + og, { waitUntil: "domcontentloaded" });
   check(`OG image ${og}`, res && res.status() === 200, `status ${res?.status()}`);
+}
+
+// 12. Mobile viewport smoke (390×844): no horizontal overflow, menu and tools usable.
+const mobileCtx = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+});
+await mobileCtx.addInitScript(() => {
+  try {
+    localStorage.setItem("chronova-onboarded", "1");
+    localStorage.setItem("chronova-theme", "light");
+  } catch {
+    /* ignore */
+  }
+});
+const mobile = await mobileCtx.newPage();
+for (const route of ["/", "/tools/", "/date-calculator/", "/history/", "/hi/"]) {
+  await mobile.goto(BASE + route, { waitUntil: "networkidle" });
+  const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(`mobile no horizontal overflow on ${route}`, overflow <= 1, `overflow ${overflow}px`);
+  const mobileH1 = await mobile.$("h1");
+  check(`mobile renders h1 on ${route}`, Boolean(mobileH1));
+}
+await mobile.goto(BASE + "/", { waitUntil: "networkidle" });
+const menuToggle = await mobile.$("[data-menu-toggle]");
+check("mobile header exposes menu toggle", Boolean(menuToggle));
+if (menuToggle) {
+  const menuVisibleBefore = await menuToggle.isVisible();
+  check("mobile menu toggle is visible", menuVisibleBefore);
+  await menuToggle.click();
+  await mobile.waitForTimeout(150);
+  const menuOpen = await mobile.$eval("#mobile-menu", (el) => !el.hidden);
+  const expanded = await menuToggle.getAttribute("aria-expanded");
+  check("mobile menu opens and updates aria-expanded", menuOpen && expanded === "true", `${menuOpen}/${expanded}`);
+  await menuToggle.click();
+  await mobile.waitForTimeout(150);
+  const menuClosed = await mobile.$eval("#mobile-menu", (el) => el.hidden);
+  check("mobile menu closes again", menuClosed);
+}
+await mobile.goto(`${BASE}/date-calculator/`, { waitUntil: "networkidle" });
+await mobile.fill("#dc-phrase", "in 30 days");
+await mobile.click("#dc-phrase-apply");
+await mobile.waitForTimeout(150);
+const mobileDays = await mobile.$eval("#dc-days", (el) => el.value);
+check("mobile date calculator applies phrase", mobileDays === "30", mobileDays);
+await mobileCtx.close();
+
+// 13. Cross-browser smoke: Microsoft Edge (Chromium) renders and runs the tool.
+const edgePath = findEdge();
+if (edgePath) {
+  const edgeBrowser = await chromium.launch({ executablePath: edgePath, headless: true });
+  const edgePage = await edgeBrowser.newPage({ viewport: { width: 1280, height: 900 } });
+  await edgePage.goto(`${BASE}/`, { waitUntil: "networkidle" });
+  check("edge: home renders h1", Boolean(await edgePage.$("h1")));
+  const edgeThemeBefore = await edgePage.$eval("html", (el) => el.classList.contains("dark"));
+  await edgePage.click("[data-theme-toggle]");
+  const edgeThemeAfter = await edgePage.$eval("html", (el) => el.classList.contains("dark"));
+  check("edge: theme toggle flips", edgeThemeBefore !== edgeThemeAfter);
+  await edgePage.goto(`${BASE}/date-calculator/`, { waitUntil: "networkidle" });
+  await edgePage.fill("#dc-phrase", "in 30 days");
+  await edgePage.click("#dc-phrase-apply");
+  await edgePage.waitForTimeout(150);
+  const edgeDays = await edgePage.$eval("#dc-days", (el) => el.value);
+  check("edge: date calculator phrase works", edgeDays === "30", edgeDays);
+  const edgeSw = await edgePage.evaluate(async () => (await fetch("/sw.js")).text()).catch(() => "");
+  check("edge: service worker asset served", edgeSw.includes("chronova-offline-v9"));
+  await edgeBrowser.close();
+} else {
+  console.log("Microsoft Edge not found — skipping Edge smoke (set EDGE_PATH to enable).");
 }
 
 await browser.close();

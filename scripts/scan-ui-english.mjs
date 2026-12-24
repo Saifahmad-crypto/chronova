@@ -18,7 +18,8 @@ const ALLOW = [
   /^(UTC|GMT|IST|DST|ISO|ICS|JSON|CSV|TSV|HTML|CSS|API|URL|UTC[+-]\d{2}:?\d{2})$/,
   /^(AM|PM|a\.m\.|p\.m\.|Noon|Midnight)$/,
   /^\d{4}-\d{2}-\d{2}/, // format tokens like 2025-01-15 (ISO)
-  /^[A-Za-z]+\/[A-Za-z_]+(\/[A-Za-z_]+)*$/, // IANA zone IDs (America/New_York)
+  /^[A-Z][A-Za-z_]+\/[A-Za-z_+0-9\- ]+(\/[A-Za-z_+0-9\- ]+)*$/, // IANA zone IDs (America/New_York, America/Argentina/La Rioja)
+  /^English$/, // native language name in the locale switcher
   /^[^A-Za-z]*$/, // no letters at all
   /^\W+$/, // punctuation only
   /^[\d\s.,:+\-–—/%()x×°]+$/, // numbers/units
@@ -56,7 +57,14 @@ for (const locale of locales) {
   for (const entry of readdirSync(dir)) {
     const file = join(dir, entry, "index.html");
     if (!existsSync(file) || !statSync(file).isFile()) continue;
-    const html = readFileSync(file, "utf8");
+    // Strip non-visible markup (scripts/styles/templates/SVG/comments) so
+    // serialized data and inline code don't flood the text scan.
+    const html = readFileSync(file, "utf8")
+      .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+      .replace(/<template\b[\s\S]*?<\/template>/gi, " ")
+      .replace(/<svg\b[\s\S]*?<\/svg>/gi, " ")
+      .replace(/<!--[\s\S]*?-->/g, " ");
     const nodes = html.match(/>([^<>{}]+)</g) || [];
     const hits = new Set();
     for (const raw of nodes) {
