@@ -94,4 +94,12 @@ jobs:
             sleep 1
           done
           curl -sf http://localhost:4321/ > /dev/null || { cat /tmp/chronova-preview.log; exit 1; }
-          npx --yes @lhci/cli autorun
+          npx --yes @lhci/cli@0.18.0 autorun
+
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci
+          if-no-files-found: ignore

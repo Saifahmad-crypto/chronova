@@ -1437,8 +1437,25 @@ html[data-embed="true"] [data-mobile-bar],
 html[data-embed="true"] [data-back-to-top],
 html[data-embed="true"] [data-palette-root],
 html[data-embed="true"] #cv-scroll-progress,
+html[data-embed="true"] [data-tool-breadcrumbs],
+html[data-embed="true"] [data-tool-intro],
+html[data-embed="true"] [data-tool-badges],
+html[data-embed="true"] [data-tool-toolbar],
+html[data-embed="true"] [data-tool-tips],
+html[data-embed="true"] [data-favorite-toggle],
+html[data-embed="true"] [data-tool-category],
+html[data-embed="true"] [data-tool-secondary],
 html[data-embed="true"] body > a[href="#main-content"] {
   display: none !important;
+}
+
+html[data-embed="true"] [data-tool-shell] {
+  margin-top: 1rem;
+}
+
+html[data-embed="true"] [data-tool-shell] > header h1 {
+  font-size: 1.4rem;
+  line-height: 1.25;
 }
 
 html[data-embed="true"] body {

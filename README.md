@@ -31,7 +31,7 @@ Chronova ships **82 working time and date tools** across 7 categories — each o
 | `npm run verify`        | Run check + tests + build + i18n/site verification in one go            |
 | `npm run audit:e2e`     | Browser end-to-end audit (needs `npm run preview` running)              |
 | `npm run audit:a11y`    | axe-core WCAG 2.1 A/AA sweep (needs `npm run preview` running)          |
-| `npx @lhci/cli autorun` | Lighthouse CI performance, a11y, SEO and resource budgets (needs `npm run preview` running) |
+| `npx --yes @lhci/cli@0.18.0 autorun` | Lighthouse CI performance, a11y, SEO and resource budgets (needs `npm run preview` running) |
 
 `npm test` exercises the shared date/time math directly — leap years, month-end clamping, ISO weeks, age (including 29 February births), business days, DST offsets, wall-time resolution, calculation history persistence, and URL state serialisation.
 

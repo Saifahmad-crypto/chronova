@@ -403,6 +403,14 @@ check("embed mode hides header", headerDisplay === "none", headerDisplay);
 check("embed mode hides footer", footerDisplay === "none", footerDisplay);
 const embedBtn = await page.$("[data-toolbar-embed]");
 check("toolbar has embed button", Boolean(embedBtn));
+const embedCrumbDisplay = await page.$eval("[data-tool-breadcrumbs]", (el) => getComputedStyle(el).display).catch(() => "missing");
+const embedToolbarDisplay = await page.$eval("[data-tool-toolbar]", (el) => getComputedStyle(el).display).catch(() => "missing");
+const embedSecondaryVisible = await page.$$eval("[data-tool-secondary]", (els) =>
+  els.filter((el) => getComputedStyle(el).display !== "none").length,
+);
+check("embed mode hides breadcrumbs", embedCrumbDisplay === "none", embedCrumbDisplay);
+check("embed mode hides toolbar", embedToolbarDisplay === "none", embedToolbarDisplay);
+check("embed mode hides secondary sections", embedSecondaryVisible === 0, `got ${embedSecondaryVisible}`);
 
 await page.goto(`${BASE}/date-calculator/`, { waitUntil: "networkidle" });
 const noEmbedAttr = await page.evaluate(() => document.documentElement.dataset.embed);
@@ -437,6 +445,13 @@ await page.waitForTimeout(150);
 const clearedRows = await page.$$eval("[data-history-page-list] li", (els) => els.length);
 check("history page clear empties list", clearedRows === 0, `got ${clearedRows}`);
 
+await page.goto(`${BASE}/date-calculator/?restore=123456`, { waitUntil: "networkidle" });
+await page.waitForTimeout(300);
+const missingRestoreUrl = page.url();
+const missingRestoreToast = await page.$eval("[data-toast-root]", (el) => el.textContent?.trim() ?? "").catch(() => "");
+check("missing restore strips query param", !missingRestoreUrl.includes("restore="), missingRestoreUrl);
+check("missing restore shows feedback toast", missingRestoreToast.length > 0, missingRestoreToast);
+
 // 10j. Persona onboarding personalises the homepage.
 await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
 await page.evaluate(() => {
@@ -444,6 +459,9 @@ await page.evaluate(() => {
   localStorage.removeItem("chronova-persona");
 });
 await page.reload({ waitUntil: "networkidle" });
+const personaEmptyVisible = await page.$eval("[data-persona-empty]", (el) => !el.hidden);
+const personaPanelsInitial = await page.$$eval("[data-persona-panel]", (els) => els.filter((el) => !el.hidden).length);
+check("persona picker shows empty state before choosing", personaEmptyVisible && personaPanelsInitial === 0, `empty=${personaEmptyVisible} panels=${personaPanelsInitial}`);
 const personaButtons = await page.$$("[data-onboard-persona]");
 check("onboarding offers persona choices", personaButtons.length >= 4, `got ${personaButtons.length}`);
 if (personaButtons.length > 0) {
@@ -453,6 +471,22 @@ if (personaButtons.length > 0) {
   const personaPanelVisible = await page.$$eval("[data-persona-panel]", (els) => els.filter((el) => !el.hidden).length);
   check("persona section appears on homepage", personaSectionVisible);
   check("exactly one persona panel is shown", personaPanelVisible === 1, `got ${personaPanelVisible}`);
+  const emptyHiddenAfter = await page.$eval("[data-persona-empty]", (el) => el.hidden);
+  check("persona empty state hides after picking", emptyHiddenAfter);
+}
+const freelancerOption = await page.$("[data-persona-option='freelancer']");
+check("homepage persona picker is available", Boolean(freelancerOption));
+if (freelancerOption) {
+  await freelancerOption.click();
+  await page.waitForTimeout(200);
+  const activePanels = await page.$$eval("[data-persona-panel]", (els) =>
+    els.filter((el) => !el.hidden).map((el) => el.getAttribute("data-persona-panel")),
+  );
+  const pickedPressed = await page.$eval("[data-persona-option='freelancer']", (el) => el.getAttribute("aria-pressed"));
+  const storedPersona = await page.evaluate(() => localStorage.getItem("chronova-persona"));
+  check("persona can be changed after onboarding", activePanels.length === 1 && activePanels[0] === "freelancer", activePanels.join(","));
+  check("persona picker marks selection pressed", pickedPressed === "true", String(pickedPressed));
+  check("persona change is saved locally", storedPersona === "freelancer", String(storedPersona));
 }
 
 // 11. OG images exist for the new tools (served from public/).

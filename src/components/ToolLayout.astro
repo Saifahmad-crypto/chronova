@@ -85,6 +85,7 @@ const toolStrings = {
   embed: t(locale, "toolbar.embed"),
   embedCopied: t(locale, "toolbar.embedCopied"),
   embedFailed: t(locale, "toolbar.embedFailed"),
+  restoreMissing: t(locale, "toolbar.restoreMissing"),
   noResult: t(locale, "toolbar.noResult"),
   linkCopied: t(locale, "toolbar.linkCopied"),
   copyFailed: t(locale, "toolbar.copyFailed"),
@@ -164,15 +165,17 @@ const jsonLd = [
 <BaseLayout title={seoTitle} description={seoDescription} path={tool.route} image={ogImage} jsonLd={jsonLd}>
   <span data-tool-usage data-tool-slug={tool.slug} data-tool-name={toolName} hidden aria-hidden="true"></span>
   <div class="container-page pt-8 sm:pt-10">
-    <Breadcrumbs
-      items={[
-        { label: t(locale, "crumb.home"), href: "/" },
-        { label: t(locale, "crumb.tools"), href: "/tools" },
-        { label: toolName },
-      ]}
-    />
+    <div data-tool-breadcrumbs>
+      <Breadcrumbs
+        items={[
+          { label: t(locale, "crumb.home"), href: "/" },
+          { label: t(locale, "crumb.tools"), href: "/tools" },
+          { label: toolName },
+        ]}
+      />
+    </div>
 
-    <div class="mx-auto mt-6 max-w-4xl" data-tool-strings={JSON.stringify(toolStrings)}>
+    <div class="mx-auto mt-6 max-w-4xl" data-tool-strings={JSON.stringify(toolStrings)} data-tool-shell>
       <header>
         <div class="flex items-start gap-4">
           <span
@@ -184,7 +187,7 @@ const jsonLd = [
           <div class="min-w-0 flex-1">
             {
               category && (
-                <p class="eyebrow">
+                <p class="eyebrow" data-tool-category>
                   <a href={href(`/categories/${category.slug}/`)} class="transition-colors hover:text-ink">
                     {category.name}
                   </a>
@@ -210,11 +213,11 @@ const jsonLd = [
           </button>
         </div>
 
-        <p class="mt-4 text-pretty text-[16px] leading-relaxed text-ink-secondary sm:text-[17px]">
+        <p class="mt-4 text-pretty text-[16px] leading-relaxed text-ink-secondary sm:text-[17px]" data-tool-intro>
           {intro}
         </p>
 
-        <div class="mt-4 flex flex-wrap gap-2">
+        <div class="mt-4 flex flex-wrap gap-2" data-tool-badges>
           <span class="badge">{t(locale, "tool.free")}</span>
           <span class="badge">{t(locale, "tool.noSignup")}</span>
           <span class="badge">{t(locale, "tool.inBrowser")}</span>
@@ -280,6 +283,7 @@ const jsonLd = [
         class="mt-8 rounded-card border border-line bg-surface-subtle p-5"
         aria-labelledby="tool-history-heading"
         data-tool-history
+        data-tool-secondary
         hidden
       >
         <div class="flex items-center justify-between gap-3">
@@ -299,7 +303,7 @@ const jsonLd = [
         </div>
       </noscript>
 
-      <section class="reveal mt-14 border-t border-line pt-8" aria-labelledby="how-to-heading">
+      <section class="reveal mt-14 border-t border-line pt-8" aria-labelledby="how-to-heading" data-tool-secondary>
         <h2 id="how-to-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
           {t(locale, "tool.howToHeading", { name: toolName })}
         </h2>
@@ -320,7 +324,7 @@ const jsonLd = [
         </ol>
       </section>
 
-      <section class="reveal mt-12" aria-labelledby="faq-heading">
+      <section class="reveal mt-12" aria-labelledby="faq-heading" data-tool-secondary>
         <h2 id="faq-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
           {t(locale, "tool.faqs")}
         </h2>
@@ -350,7 +354,7 @@ const jsonLd = [
           const relatedGuides = guides.filter((guide) => guide.relatedTools.includes(slug));
           if (relatedGuides.length === 0) return null;
           return (
-            <section class="reveal mt-12" aria-labelledby="guides-heading">
+            <section class="reveal mt-12" aria-labelledby="guides-heading" data-tool-secondary>
               <h2 id="guides-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
                 {t(locale, "tool.relatedGuides")}
               </h2>
@@ -375,7 +379,7 @@ const jsonLd = [
         })()
       }
 
-      <section class="reveal mt-12" aria-labelledby="related-heading">
+      <section class="reveal mt-12" aria-labelledby="related-heading" data-tool-secondary>
         <div class="flex items-end justify-between gap-4">
           <h2 id="related-heading" class="text-xl font-semibold tracking-[-0.02em] text-ink">
             {t(locale, "tool.related")}
@@ -664,16 +668,28 @@ const jsonLd = [
       };
       renderHistory();
       // Deep link from the History page: /tool/?restore=<timestamp>
-      const restoreAt = Number(new URLSearchParams(window.location.search).get("restore") || "");
-      if (Number.isFinite(restoreAt) && restoreAt > 0) {
-        const entry = getHistoryForPath(normalizeHistoryPath(window.location.pathname)).find(
-          (item) => item.at === restoreAt,
+      const restoreParams = new URLSearchParams(window.location.search);
+      if (restoreParams.has("restore")) {
+        const restoreAt = Number(restoreParams.get("restore") || "");
+        const entry =
+          Number.isFinite(restoreAt) && restoreAt > 0
+            ? getHistoryForPath(normalizeHistoryPath(window.location.pathname)).find(
+                (item) => item.at === restoreAt,
+              )
+            : undefined;
+        restoreParams.delete("restore");
+        const query = restoreParams.toString();
+        window.history.replaceState(
+          {},
+          "",
+          `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
         );
         if (entry) {
-          const url = new URL(window.location.href);
-          url.searchParams.delete("restore");
-          window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
           window.setTimeout(() => restoreEntry(entry), 160);
+        } else {
+          const message = strings.restoreMissing || "That saved snapshot is no longer available.";
+          showToast(message, "default");
+          announce(message);
         }
       }
       if (clearHistoryBtn && clearHistoryBtn.dataset.boundHistory !== "1") {

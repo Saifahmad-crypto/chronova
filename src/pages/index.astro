@@ -248,8 +248,8 @@ const whyChronova = [
     <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-usage-list></div>
   </section>
 
-  <!-- Persona-based recommendations (shown once a persona is picked during onboarding) -->
-  <section class="container-page pt-12 sm:pt-16" data-persona-section hidden aria-labelledby="persona-heading">
+  <!-- Persona-based recommendations; change the chosen workflow at any time -->
+  <section class="container-page pt-12 sm:pt-16" data-persona-section aria-labelledby="persona-heading">
     <div>
       <p class="eyebrow">
         <span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>
@@ -261,7 +261,27 @@ const whyChronova = [
       <p class="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
         {t(locale, "home.personaDesc")}
       </p>
+      <p class="mt-4 text-xs font-medium text-ink" id="persona-pick-label">
+        {t(locale, "home.personaPick")}
+      </p>
+      <div class="mt-2 flex flex-wrap gap-1.5" role="group" aria-labelledby="persona-pick-label">
+        {
+          personaPanels.map((panel) => (
+            <button
+              type="button"
+              class="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:border-accent-line hover:bg-accent-soft hover:text-accent-strong aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-accent-strong"
+              data-persona-option={panel.id}
+              aria-pressed="false"
+            >
+              {panel.label}
+            </button>
+          ))
+        }
+      </div>
     </div>
+    <p class="mt-4 text-sm leading-relaxed text-ink-muted" data-persona-empty>
+      {t(locale, "home.personaEmpty")}
+    </p>
     {
       personaPanels.map((panel) => (
         <div class="mt-6" data-persona-panel={panel.id} hidden>
@@ -671,8 +691,24 @@ const whyChronova = [
     }
     const panels = Array.from(section.querySelectorAll<HTMLElement>("[data-persona-panel]"));
     const match = panels.find((panel) => panel.dataset.personaPanel === persona) ?? null;
-    section.hidden = !match;
+    const empty = section.querySelector<HTMLElement>("[data-persona-empty]");
+    if (empty) empty.hidden = Boolean(match);
     for (const panel of panels) panel.hidden = panel !== match;
+    const options = Array.from(section.querySelectorAll<HTMLButtonElement>("[data-persona-option]"));
+    for (const button of options) {
+      button.setAttribute("aria-pressed", String(button.dataset.personaOption === persona));
+      if (button.dataset.personaBound === "1") continue;
+      button.dataset.personaBound = "1";
+      button.addEventListener("click", () => {
+        const picked = button.dataset.personaOption ?? "";
+        try {
+          localStorage.setItem("chronova-persona", picked);
+        } catch {
+          /* ignore */
+        }
+        window.dispatchEvent(new CustomEvent("chronova:persona", { detail: picked }));
+      });
+    }
   };
 
   initYourDay();
